@@ -407,12 +407,12 @@
 
 | Field                  | Data type | Description                                                                           |
 | :--------------------- | :-------- | :------------------------------------------------------------------------------------ |
-| `event_id`           | STRING    | Unique identifier (e.g., UUID) for each drift event                                   |
-| `event_type`         | STRING    | Event category, e.g., `drift_detected` or `drift_check_ok`                        |
+| `event_id`           | STRING    | stream_id｜detector｜event_type｜sample_index                                   |
+| `event_type`         | STRING    | `drift_detected`, `drift_check_ok`, or `drift_warning`                        |
 | `model_name`         | STRING    | Name of the PM2.5 forecasting model (e.g., `pm25_1h_forecaster`)                    |
 | `model_version`      | STRING    | Version of the active model being monitored                                           |
-| `detector`           | STRING    | Drift detection method used (e.g., `ADWIN`, `DDM`, `PSI`, or `mae_threshold`) |
-| `drift_type`         | STRING    | Type of drift observed, e.g., `concept_drift`, `data_drift`, or `none`          |
+| `detector`           | STRING    | `ADWIN`, `DDM`, `PSI`, `mae_threshold` + `IsolationForest`, `PCA`, `KS` |
+| `drift_type`         | STRING    |  `concept_drift`, `data_drift`, or `none`          |
 | `timestamp`          | TIMESTAMP | ISO-8601 timestamp when the drift event occurred                                      |
 | `trigger_retraining` | BOOLEAN   | Whether MLOps should initiate a model retraining job (`true`/`false`)             |
 
