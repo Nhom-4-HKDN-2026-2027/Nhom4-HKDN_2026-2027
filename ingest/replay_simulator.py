@@ -1,0 +1,604 @@
+"""Hourly replay and delayed-label simulator for Beijing Multi-Site and Vietnam data.
+
+Reads normalized 8-column observations (from MinIO ``s3://raw/beijing_pm25/``, a local
+Parquet/CSV directory, or Vietnam OpenAQ + Open-Meteo CSVs) and releases them hour by
+hour together with delayed actual PM2.5 labels (configurable delay: 0h, 24h, 72h, ...).
+"""
+
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import logging
+import time
+from collections.abc import Callable, Iterator
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pandas as pd
+
+from ingest.feature_contract import (
+    FEATURE_COLUMNS,
+    build_vietnam_features,
+    normalize_feature_table,
+)
+from ingest.minio_storage import create_client, ensure_buckets
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_START_UTC = "2016-01-01T00:00:00Z"
+DEFAULT_END_UTC = "2016-04-01T00:00:00Z"
+DEFAULT_DELAY_HOURS = 24
+DEFAULT_FORECAST_HORIZON_HOURS = 1
+DEFAULT_DATASET_PREFIX = "beijing_pm25"
+DEFAULT_RAW_BUCKET = "raw"
+DEFAULT_STAGING_BUCKET = "staging"
+
+LABEL_COLUMNS = [
+    "station_id",
+    "target_time",
+    "actual_pm25_ug_m3",
+    "label_available_at",
+    "delay_hours",
+]
+
+
+@dataclass(frozen=True)
+class ReplayStep:
+    """One simulated hour emitted by the replay engine."""
+
+    sim_time: pd.Timestamp
+    hourly_batch: pd.DataFrame
+    released_labels: pd.DataFrame
+
+
+@dataclass(frozen=True)
+class ReplaySummary:
+    """Summary metadata written to ``replay_manifest.json`` after a replay run."""
+
+    source_type: str
+    start_utc: str
+    end_utc: str
+    delay_hours: int
+    forecast_horizon_hours: int
+    speed_hours_per_sec: float
+    total_hours_simulated: int
+    total_batch_rows: int
+    total_released_labels: int
+    total_pending_labels: int
+    stations: list[str]
+    batch_columns: list[str]
+    label_columns: list[str]
+    output_dir: str
+    hourly_batches_file: str
+    delayed_labels_file: str
+    created_at_utc: str
+
+
+def _parse_utc_timestamp(value: str | pd.Timestamp) -> pd.Timestamp:
+    ts = pd.Timestamp(value)
+    if pd.isna(ts) or ts.tzinfo is None:
+        raise ValueError(f"Timestamp must be timezone-aware ISO 8601 UTC: {value!r}")
+    ts = ts.tz_convert("UTC")
+    if ts != ts.floor("h"):
+        raise ValueError(f"Timestamp must align to whole hours: {value!r}")
+    return ts
+
+
+def _validate_replay_params(
+    start_utc: str | pd.Timestamp,
+    end_utc: str | pd.Timestamp,
+    delay_hours: int,
+    forecast_horizon_hours: int,
+    speed: float,
+) -> tuple[pd.Timestamp, pd.Timestamp]:
+    start = _parse_utc_timestamp(start_utc)
+    end = _parse_utc_timestamp(end_utc)
+    if end <= start:
+        raise ValueError("end_utc must be strictly greater than start_utc")
+    if delay_hours < 0:
+        raise ValueError("delay_hours must be >= 0")
+    if forecast_horizon_hours < 1:
+        raise ValueError("forecast_horizon_hours must be >= 1")
+    if speed < 0:
+        raise ValueError("speed must be >= 0 (0 disables sleeping)")
+    return start, end
+
+
+def _filter_window(
+    frame: pd.DataFrame,
+    start: pd.Timestamp,
+    end: pd.Timestamp,
+    forecast_horizon_hours: int,
+) -> pd.DataFrame:
+    """Keep observations needed for the replay window plus trailing target horizon."""
+    normalized = normalize_feature_table(frame)
+    upper_bound = end + pd.Timedelta(hours=forecast_horizon_hours)
+    subset = normalized[
+        (normalized["event_time"] >= start) & (normalized["event_time"] < upper_bound)
+    ]
+    return subset.sort_values(["event_time", "station_id"]).reset_index(drop=True)
+
+
+def load_beijing_from_minio(
+    start_utc: str | pd.Timestamp,
+    end_utc: str | pd.Timestamp,
+    *,
+    bucket: str = DEFAULT_RAW_BUCKET,
+    dataset_prefix: str = DEFAULT_DATASET_PREFIX,
+    forecast_horizon_hours: int = DEFAULT_FORECAST_HORIZON_HOURS,
+    client=None,
+) -> pd.DataFrame:
+    """Load only the required UTC-year Parquet partitions for Beijing from MinIO."""
+    start = _parse_utc_timestamp(start_utc)
+    end = _parse_utc_timestamp(end_utc)
+    upper_bound = end + pd.Timedelta(hours=forecast_horizon_hours)
+    needed_years = set(range(start.year, upper_bound.year + 1))
+
+    s3 = client or create_client()
+    manifest_key = f"{dataset_prefix}/manifest.json"
+    response = s3.get_object(Bucket=bucket, Key=manifest_key)
+    with response["Body"] as body:
+        manifest = json.loads(body.read())
+
+    frames: list[pd.DataFrame] = []
+    for rel_path in sorted(manifest.get("sha256_checksum", {})):
+        if not rel_path.endswith(".parquet"):
+            continue
+        # Partition layout: year=<YYYY>/station_id=<id>/data.parquet
+        year_part = next((p for p in rel_path.split("/") if p.startswith("year=")), None)
+        if year_part is not None:
+            year_val = int(year_part.split("=", 1)[1])
+            if year_val not in needed_years:
+                continue
+        obj = s3.get_object(Bucket=bucket, Key=f"{dataset_prefix}/{rel_path}")
+        with obj["Body"] as body:
+            frames.append(pd.read_parquet(io.BytesIO(body.read()), columns=FEATURE_COLUMNS))
+
+    if not frames:
+        raise ValueError(
+            f"No Parquet partitions found in s3://{bucket}/{dataset_prefix}/ "
+            f"covering years {sorted(needed_years)}"
+        )
+    combined = pd.concat(frames, ignore_index=True)
+    return _filter_window(combined, start, end, forecast_horizon_hours)
+
+
+def load_from_local_parquet(
+    directory: Path,
+    start_utc: str | pd.Timestamp,
+    end_utc: str | pd.Timestamp,
+    *,
+    forecast_horizon_hours: int = DEFAULT_FORECAST_HORIZON_HOURS,
+) -> pd.DataFrame:
+    """Load 8-column Parquet partitions (or a single Parquet/CSV file) from local disk."""
+    path = Path(directory)
+    start = _parse_utc_timestamp(start_utc)
+    end = _parse_utc_timestamp(end_utc)
+    if path.is_file():
+        if path.suffix.lower() == ".csv":
+            frame = pd.read_csv(path, dtype={"station_id": "string"})
+        else:
+            frame = pd.read_parquet(path, columns=FEATURE_COLUMNS)
+        return _filter_window(frame, start, end, forecast_horizon_hours)
+
+    upper_bound = end + pd.Timedelta(hours=forecast_horizon_hours)
+    needed_years = set(range(start.year, upper_bound.year + 1))
+    parquet_files = sorted(path.rglob("*.parquet"))
+    selected: list[Path] = []
+    for file_path in parquet_files:
+        year_part = next((p for p in file_path.parts if p.startswith("year=")), None)
+        if year_part is None or int(year_part.split("=", 1)[1]) in needed_years:
+            selected.append(file_path)
+    if not selected:
+        raise FileNotFoundError(f"No Parquet files found under {path}")
+    frames = [pd.read_parquet(file_path, columns=FEATURE_COLUMNS) for file_path in selected]
+    return _filter_window(pd.concat(frames, ignore_index=True), start, end, forecast_horizon_hours)
+
+
+def load_vietnam_csvs(
+    pm25_csv: Path,
+    weather_csv: Path,
+    start_utc: str | pd.Timestamp,
+    end_utc: str | pd.Timestamp,
+    *,
+    forecast_horizon_hours: int = DEFAULT_FORECAST_HORIZON_HOURS,
+) -> pd.DataFrame:
+    """Load Vietnam OpenAQ + Open-Meteo CSVs via the shared 8-column contract adapter."""
+    start = _parse_utc_timestamp(start_utc)
+    end = _parse_utc_timestamp(end_utc)
+    pm25 = pd.read_csv(pm25_csv, dtype={"station_id": "string"})
+    weather = pd.read_csv(weather_csv, dtype={"station_id": "string"})
+    joined = build_vietnam_features(pm25, weather)
+    return _filter_window(joined, start, end, forecast_horizon_hours)
+
+
+def build_delayed_label_schedule(
+    observations: pd.DataFrame,
+    start_utc: str | pd.Timestamp,
+    end_utc: str | pd.Timestamp,
+    *,
+    delay_hours: int = DEFAULT_DELAY_HOURS,
+    forecast_horizon_hours: int = DEFAULT_FORECAST_HORIZON_HOURS,
+) -> pd.DataFrame:
+    """Build the full delayed-label schedule for forecasts made in ``[start_utc, end_utc)``.
+
+    For each forecast issued at ``event_time`` (with target ``target_time = event_time +
+    forecast_horizon_hours``), the true ``pm25_ug_m3`` observed at ``target_time`` becomes
+    available only at ``label_available_at = target_time + delay_hours``.
+    Missing actual PM2.5 values remain ``NaN`` and are never imputed.
+    """
+    start, end = _validate_replay_params(
+        start_utc, end_utc, delay_hours, forecast_horizon_hours, speed=0.0
+    )
+    normalized = normalize_feature_table(observations)
+    horizon = pd.Timedelta(hours=forecast_horizon_hours)
+    delay = pd.Timedelta(hours=delay_hours)
+
+    target_start = start + horizon
+    target_end = end + horizon
+    targets = normalized[
+        (normalized["event_time"] >= target_start) & (normalized["event_time"] < target_end)
+    ][["station_id", "event_time", "pm25_ug_m3"]].copy()
+
+    if targets.empty:
+        return pd.DataFrame(columns=LABEL_COLUMNS)
+
+    targets = targets.rename(
+        columns={"event_time": "target_time", "pm25_ug_m3": "actual_pm25_ug_m3"}
+    )
+    targets["label_available_at"] = targets["target_time"] + delay
+    targets["delay_hours"] = int(delay_hours)
+    targets = targets[LABEL_COLUMNS].sort_values(
+        ["label_available_at", "target_time", "station_id"]
+    )
+    return targets.reset_index(drop=True)
+
+
+def iter_hourly_replay(
+    observations: pd.DataFrame,
+    start_utc: str | pd.Timestamp,
+    end_utc: str | pd.Timestamp,
+    *,
+    delay_hours: int = DEFAULT_DELAY_HOURS,
+    forecast_horizon_hours: int = DEFAULT_FORECAST_HORIZON_HOURS,
+    speed: float = 0.0,
+    sleep_fn: Callable[[float], None] = time.sleep,
+) -> Iterator[ReplayStep]:
+    """Yield one ``ReplayStep`` per simulated UTC hour in ``[start_utc, end_utc)``.
+
+    At each simulated clock tick ``sim_time``:
+    - ``hourly_batch`` contains the 8-column observations whose ``event_time == sim_time``.
+    - ``released_labels`` contains the actual labels whose ``label_available_at == sim_time``
+      (guaranteed never to leak future labels where ``label_available_at > sim_time``).
+    """
+    start, end = _validate_replay_params(
+        start_utc, end_utc, delay_hours, forecast_horizon_hours, speed
+    )
+    normalized = normalize_feature_table(observations)
+    window_obs = normalized[
+        (normalized["event_time"] >= start) & (normalized["event_time"] < end)
+    ].copy()
+    label_schedule = build_delayed_label_schedule(
+        normalized,
+        start,
+        end,
+        delay_hours=delay_hours,
+        forecast_horizon_hours=forecast_horizon_hours,
+    )
+
+    obs_by_hour = {
+        ts: grp.sort_values("station_id").reset_index(drop=True)
+        for ts, grp in window_obs.groupby("event_time", sort=True)
+    }
+    labels_by_release = (
+        {
+            ts: grp.sort_values(["target_time", "station_id"]).reset_index(drop=True)
+            for ts, grp in label_schedule.groupby("label_available_at", sort=True)
+        }
+        if not label_schedule.empty
+        else {}
+    )
+
+    empty_batch = pd.DataFrame(columns=FEATURE_COLUMNS)
+    empty_labels = pd.DataFrame(columns=LABEL_COLUMNS)
+    hours = pd.date_range(start, end, freq="h", inclusive="left", tz="UTC")
+    sleep_seconds = (1.0 / speed) if speed > 0 else 0.0
+
+    for idx, sim_time in enumerate(hours):
+        if idx > 0 and sleep_seconds > 0:
+            sleep_fn(sleep_seconds)
+        batch = obs_by_hour.get(sim_time, empty_batch.copy())
+        released = labels_by_release.get(sim_time, empty_labels.copy())
+        yield ReplayStep(sim_time=sim_time, hourly_batch=batch, released_labels=released)
+
+
+def run_replay(
+    observations: pd.DataFrame,
+    output_dir: Path,
+    start_utc: str | pd.Timestamp = DEFAULT_START_UTC,
+    end_utc: str | pd.Timestamp = DEFAULT_END_UTC,
+    *,
+    source_type: str = "minio_beijing",
+    delay_hours: int = DEFAULT_DELAY_HOURS,
+    forecast_horizon_hours: int = DEFAULT_FORECAST_HORIZON_HOURS,
+    speed: float = 0.0,
+    write_per_hour_files: bool = False,
+    upload_minio: bool = False,
+    staging_bucket: str = DEFAULT_STAGING_BUCKET,
+    minio_prefix: str = "replay/beijing_2016",
+    client=None,
+    sleep_fn: Callable[[float], None] = time.sleep,
+) -> ReplaySummary:
+    """Execute the hourly replay, write feature-ready Parquet outputs, and record a manifest."""
+    start, end = _validate_replay_params(
+        start_utc, end_utc, delay_hours, forecast_horizon_hours, speed
+    )
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    batches_dir = out / "hourly_batches"
+    labels_dir = out / "delayed_labels"
+    if write_per_hour_files:
+        batches_dir.mkdir(parents=True, exist_ok=True)
+        labels_dir.mkdir(parents=True, exist_ok=True)
+
+    full_schedule = build_delayed_label_schedule(
+        observations,
+        start,
+        end,
+        delay_hours=delay_hours,
+        forecast_horizon_hours=forecast_horizon_hours,
+    )
+
+    batch_frames: list[pd.DataFrame] = []
+    label_frames: list[pd.DataFrame] = []
+    hours_simulated = 0
+
+    for step in iter_hourly_replay(
+        observations,
+        start,
+        end,
+        delay_hours=delay_hours,
+        forecast_horizon_hours=forecast_horizon_hours,
+        speed=speed,
+        sleep_fn=sleep_fn,
+    ):
+        hours_simulated += 1
+        tag = step.sim_time.strftime("%Y%m%dT%H00Z")
+        if not step.hourly_batch.empty:
+            batch_frames.append(step.hourly_batch)
+            if write_per_hour_files:
+                step.hourly_batch.to_parquet(
+                    batches_dir / f"hour={tag}.parquet", index=False, compression="snappy"
+                )
+        if not step.released_labels.empty:
+            label_frames.append(step.released_labels)
+            if write_per_hour_files:
+                step.released_labels.to_parquet(
+                    labels_dir / f"hour={tag}.parquet", index=False, compression="snappy"
+                )
+
+    all_batches = (
+        pd.concat(batch_frames, ignore_index=True)
+        if batch_frames
+        else pd.DataFrame(columns=FEATURE_COLUMNS)
+    )
+    all_labels = (
+        pd.concat(label_frames, ignore_index=True)
+        if label_frames
+        else pd.DataFrame(columns=LABEL_COLUMNS)
+    )
+
+    batches_path = out / "hourly_batches.parquet"
+    labels_path = out / "delayed_labels.parquet"
+    all_batches.to_parquet(batches_path, index=False, compression="snappy")
+    all_labels.to_parquet(labels_path, index=False, compression="snappy")
+
+    stations = (
+        sorted(all_batches["station_id"].astype(str).unique().tolist())
+        if not all_batches.empty
+        else []
+    )
+    summary = ReplaySummary(
+        source_type=source_type,
+        start_utc=start.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        end_utc=end.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        delay_hours=int(delay_hours),
+        forecast_horizon_hours=int(forecast_horizon_hours),
+        speed_hours_per_sec=float(speed),
+        total_hours_simulated=hours_simulated,
+        total_batch_rows=len(all_batches),
+        total_released_labels=len(all_labels),
+        total_pending_labels=max(0, len(full_schedule) - len(all_labels)),
+        stations=stations,
+        batch_columns=FEATURE_COLUMNS,
+        label_columns=LABEL_COLUMNS,
+        output_dir=str(out),
+        hourly_batches_file=str(batches_path),
+        delayed_labels_file=str(labels_path),
+        created_at_utc=datetime.now(UTC).isoformat(),
+    )
+    manifest_path = out / "replay_manifest.json"
+    manifest_path.write_text(json.dumps(asdict(summary), indent=2) + "\n", encoding="utf-8")
+
+    if upload_minio:
+        s3 = client or create_client()
+        ensure_buckets(s3, buckets=(staging_bucket,))
+        prefix = minio_prefix.strip("/")
+        for local_file in (batches_path, labels_path, manifest_path):
+            s3.upload_file(str(local_file), staging_bucket, f"{prefix}/{local_file.name}")
+
+    return summary
+
+
+def read_available_labels(
+    labels_path: Path,
+    as_of_utc: str | pd.Timestamp,
+) -> pd.DataFrame:
+    """Read delayed labels that are already available at or before ``as_of_utc``."""
+    as_of = _parse_utc_timestamp(as_of_utc)
+    frame = pd.read_parquet(labels_path)
+    if frame.empty:
+        return frame
+    frame["label_available_at"] = pd.to_datetime(frame["label_available_at"], utc=True)
+    return frame[frame["label_available_at"] <= as_of].reset_index(drop=True)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description=(
+            "Replay hourly 8-column air-quality/weather observations from MinIO (Beijing) "
+            "or local CSV/Parquet (Beijing/Vietnam) and emit delayed actual PM2.5 labels."
+        )
+    )
+    parser.add_argument(
+        "--source",
+        choices=("minio", "local-parquet", "vietnam-csv"),
+        default="minio",
+        help="Input source mode (default: minio).",
+    )
+    parser.add_argument("--bucket", default=DEFAULT_RAW_BUCKET, help="MinIO raw bucket name.")
+    parser.add_argument(
+        "--dataset-prefix",
+        default=DEFAULT_DATASET_PREFIX,
+        help="Dataset prefix inside MinIO raw bucket (default: beijing_pm25).",
+    )
+    parser.add_argument(
+        "--local-path",
+        type=Path,
+        help="Local Parquet directory/file or 8-column CSV (for --source local-parquet).",
+    )
+    parser.add_argument(
+        "--pm25-csv",
+        type=Path,
+        default=Path("data/sample/openaq_pm25_hanoi_hcmc.csv"),
+        help="Vietnam PM2.5 CSV path (for --source vietnam-csv).",
+    )
+    parser.add_argument(
+        "--weather-csv",
+        type=Path,
+        default=Path("data/sample/openmeteo_weather_hanoi_hcmc.csv"),
+        help="Vietnam weather CSV path (for --source vietnam-csv).",
+    )
+    parser.add_argument(
+        "--start",
+        default=DEFAULT_START_UTC,
+        help=f"Replay start timestamp in ISO 8601 UTC (default: {DEFAULT_START_UTC}).",
+    )
+    parser.add_argument(
+        "--end",
+        default=DEFAULT_END_UTC,
+        help=f"Replay end timestamp in ISO 8601 UTC, exclusive (default: {DEFAULT_END_UTC}).",
+    )
+    parser.add_argument(
+        "--delay-hours",
+        type=int,
+        default=DEFAULT_DELAY_HOURS,
+        help="Label delay in hours, e.g. 0, 24, or 72 (default: 24).",
+    )
+    parser.add_argument(
+        "--horizon-hours",
+        type=int,
+        default=DEFAULT_FORECAST_HORIZON_HOURS,
+        help="Forecast horizon in hours (default: 1).",
+    )
+    parser.add_argument(
+        "--speed",
+        type=float,
+        default=0.0,
+        help="Simulated hours per real second; 0 runs as fast as possible (default: 0).",
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=Path("data/raw/replay/beijing_2016_q1"),
+        help="Directory for output Parquet files and replay_manifest.json.",
+    )
+    parser.add_argument(
+        "--write-per-hour",
+        action="store_true",
+        help="Also write one Parquet file per simulated hour under hourly_batches/ & delayed_labels/.",
+    )
+    parser.add_argument(
+        "--upload-minio",
+        action="store_true",
+        help="Upload output Parquet files and replay_manifest.json to MinIO staging bucket.",
+    )
+    parser.add_argument(
+        "--staging-bucket",
+        default=DEFAULT_STAGING_BUCKET,
+        help="MinIO staging bucket for --upload-minio (default: staging).",
+    )
+    parser.add_argument(
+        "--minio-prefix",
+        default="replay/beijing_2016_q1",
+        help="Object prefix inside the MinIO staging bucket.",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> ReplaySummary:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+
+    if args.source == "minio":
+        observations = load_beijing_from_minio(
+            args.start,
+            args.end,
+            bucket=args.bucket,
+            dataset_prefix=args.dataset_prefix,
+            forecast_horizon_hours=args.horizon_hours,
+        )
+        source_type = f"minio://{args.bucket}/{args.dataset_prefix}"
+    elif args.source == "local-parquet":
+        if args.local_path is None:
+            parser.error("--local-path is required when --source local-parquet")
+        observations = load_from_local_parquet(
+            args.local_path,
+            args.start,
+            args.end,
+            forecast_horizon_hours=args.horizon_hours,
+        )
+        source_type = f"local:{args.local_path}"
+    else:
+        observations = load_vietnam_csvs(
+            args.pm25_csv,
+            args.weather_csv,
+            args.start,
+            args.end,
+            forecast_horizon_hours=args.horizon_hours,
+        )
+        source_type = "vietnam_csv"
+
+    summary = run_replay(
+        observations,
+        args.output_dir,
+        start_utc=args.start,
+        end_utc=args.end,
+        source_type=source_type,
+        delay_hours=args.delay_hours,
+        forecast_horizon_hours=args.horizon_hours,
+        speed=args.speed,
+        write_per_hour_files=args.write_per_hour,
+        upload_minio=args.upload_minio,
+        staging_bucket=args.staging_bucket,
+        minio_prefix=args.minio_prefix,
+    )
+    logger.info(
+        "Replay complete (%s): %d hours, %d batch rows, %d released labels (%d pending due to %dh delay) -> %s",
+        summary.source_type,
+        summary.total_hours_simulated,
+        summary.total_batch_rows,
+        summary.total_released_labels,
+        summary.total_pending_labels,
+        summary.delay_hours,
+        summary.output_dir,
+    )
+    return summary
+
+
+if __name__ == "__main__":
+    main()

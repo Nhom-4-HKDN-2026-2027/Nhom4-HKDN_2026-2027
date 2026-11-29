@@ -47,6 +47,19 @@ set -e openaq_key
 
 Keep the key out of TOML, notebooks, reports and command history. Run the remaining steps in the same terminal.
 
+### OpenAQ API v3 Rate Limits & Quota
+
+According to the [OpenAQ v3 rate-limit documentation](https://docs.openaq.org/using-the-api/rate-limits), standard free API keys are subject to the following default quotas:
+
+- **Per-minute limit:** `60 requests / minute`
+- **Per-hour limit:** `2,000 requests / hour`
+
+Every OpenAQ API response returns live quota headers (`x-ratelimit-limit`, `x-ratelimit-remaining`, `x-ratelimit-reset`, and `Retry-After` on HTTP `429`). `ingest/fetch_openaq.py` automatically respects `Retry-After` / `x-ratelimit-reset` with bounded exponential backoff so 2-year backfills stay within quota without manual throttling. To inspect your active key's exact quota headers without running a full backfill:
+
+```fish
+curl -sI -H "X-API-Key: $OPENAQ_API_KEY" "https://api.openaq.org/v3/locations?limit=1" | grep -iE "x-ratelimit|retry-after"
+```
+
 ## 3. Fetch the two-year dataset
 
 The handoff samples are `data/sample/openaq_pm25_hanoi_hcmc.csv` (815 rows) and `data/sample/openmeteo_weather_hanoi_hcmc.csv` (840 rows), from the 2026-11-16 backfill. Preserve them when testing a new fetch. Use **new raw and sample output paths**, such as the following; choose different names if these already exist:
