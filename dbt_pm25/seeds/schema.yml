@@ -1,0 +1,34 @@
+version: 2
+
+seeds:
+  - name: cn_holidays
+    description: "China / Beijing public holidays and adjusted makeup workdays (2013-2017)"
+    columns:
+      - name: holiday_date
+        data_tests:
+          - not_null
+          - unique
+
+      - name: holiday_name
+        data_tests:
+          - not_null
+
+      - name: is_day_off
+        data_tests:
+          - not_null
+
+  - name: vn_holidays
+    description: "Vietnam public holidays and traditional/commemorative dates (2024-2026)"
+    columns:
+      - name: holiday_date
+        data_tests:
+          - not_null
+          - unique
+
+      - name: holiday_name
+        data_tests:
+          - not_null
+
+      - name: is_day_off
+        data_tests:
+          - not_null
