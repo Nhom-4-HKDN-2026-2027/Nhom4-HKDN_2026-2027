@@ -3,6 +3,17 @@
 Reads normalized 8-column observations (from MinIO ``s3://raw/beijing_pm25/``, a local
 Parquet/CSV directory, or Vietnam OpenAQ + Open-Meteo CSVs) and releases them hour by
 hour together with delayed actual PM2.5 labels (configurable delay: 0h, 24h, 72h, ...).
+
+Working assumption on delay (pending team ratification in ``docs/CONTRACTS.md``):
+- A 1-hour-ahead forecast issued at ``event_time`` targets ``target_time = event_time + 1h``.
+- ``delay_hours`` applies to the ground-truth label stream (``delayed_labels``) used for
+  forecast scoring, drift detection, and label-based model updating:
+  ``label_available_at = target_time + delay_hours``.
+- Observed ``pm25_ug_m3`` remains in the 8-column ``hourly_batches`` schema so the feature
+  step can compute lag/rolling features strictly up to the replay clock (``event_time <= as_of_utc``
+  via ``read_available_batches`` or dbt ``as_of_utc``). Scoring and retraining consumers MUST
+  read ground-truth targets from ``delayed_labels`` via ``read_available_labels`` /
+  ``join_predictions_with_available_labels`` (never via ``shift(-1)`` on ``hourly_batches``).
 """
 
 from __future__ import annotations
@@ -67,6 +78,8 @@ class ReplaySummary:
     total_hours_simulated: int
     total_batch_rows: int
     total_released_labels: int
+    total_valid_released_labels: int
+    total_missing_released_labels: int
     total_pending_labels: int
     stations: list[str]
     batch_columns: list[str]
@@ -77,12 +90,14 @@ class ReplaySummary:
     created_at_utc: str
 
 
-def _parse_utc_timestamp(value: str | pd.Timestamp) -> pd.Timestamp:
+def _parse_utc_timestamp(
+    value: str | pd.Timestamp, *, require_whole_hour: bool = True
+) -> pd.Timestamp:
     ts = pd.Timestamp(value)
     if pd.isna(ts) or ts.tzinfo is None:
         raise ValueError(f"Timestamp must be timezone-aware ISO 8601 UTC: {value!r}")
     ts = ts.tz_convert("UTC")
-    if ts != ts.floor("h"):
+    if require_whole_hour and ts != ts.floor("h"):
         raise ValueError(f"Timestamp must align to whole hours: {value!r}")
     return ts
 
@@ -105,6 +120,26 @@ def _validate_replay_params(
     if speed < 0:
         raise ValueError("speed must be >= 0 (0 disables sleeping)")
     return start, end
+
+
+def _atomic_write_parquet(frame: pd.DataFrame, target_path: Path) -> None:
+    """Write Parquet atomically via a temporary sibling file for safe live polling."""
+    tmp_path = target_path.with_suffix(target_path.suffix + ".tmp")
+    frame.to_parquet(tmp_path, index=False, compression="snappy")
+    tmp_path.replace(target_path)
+
+
+def _read_parquet_source(path: Path, columns: list[str]) -> pd.DataFrame:
+    """Read either a single Parquet file or all ``hour=*.parquet`` files in a directory."""
+    resolved = Path(path)
+    if resolved.is_file():
+        return pd.read_parquet(resolved)
+    if resolved.is_dir():
+        hour_files = sorted(resolved.glob("hour=*.parquet"))
+        if not hour_files:
+            return pd.DataFrame(columns=columns)
+        return pd.concat([pd.read_parquet(f) for f in hour_files], ignore_index=True)
+    raise FileNotFoundError(f"Replay Parquet path does not exist: {resolved}")
 
 
 def _filter_window(
@@ -228,7 +263,8 @@ def build_delayed_label_schedule(
     For each forecast issued at ``event_time`` (with target ``target_time = event_time +
     forecast_horizon_hours``), the true ``pm25_ug_m3`` observed at ``target_time`` becomes
     available only at ``label_available_at = target_time + delay_hours``.
-    Missing actual PM2.5 values remain ``NaN`` and are never imputed.
+    Missing actual PM2.5 values remain ``NaN`` in the raw schedule and are never imputed;
+    scoring consumers filter them out via ``read_available_labels(..., drop_missing=True)``.
     """
     start, end = _validate_replay_params(
         start_utc, end_utc, delay_hours, forecast_horizon_hours, speed=0.0
@@ -370,15 +406,11 @@ def run_replay(
         if not step.hourly_batch.empty:
             batch_frames.append(step.hourly_batch)
             if write_per_hour_files:
-                step.hourly_batch.to_parquet(
-                    batches_dir / f"hour={tag}.parquet", index=False, compression="snappy"
-                )
+                _atomic_write_parquet(step.hourly_batch, batches_dir / f"hour={tag}.parquet")
         if not step.released_labels.empty:
             label_frames.append(step.released_labels)
             if write_per_hour_files:
-                step.released_labels.to_parquet(
-                    labels_dir / f"hour={tag}.parquet", index=False, compression="snappy"
-                )
+                _atomic_write_parquet(step.released_labels, labels_dir / f"hour={tag}.parquet")
 
     all_batches = (
         pd.concat(batch_frames, ignore_index=True)
@@ -393,8 +425,13 @@ def run_replay(
 
     batches_path = out / "hourly_batches.parquet"
     labels_path = out / "delayed_labels.parquet"
-    all_batches.to_parquet(batches_path, index=False, compression="snappy")
-    all_labels.to_parquet(labels_path, index=False, compression="snappy")
+    _atomic_write_parquet(all_batches, batches_path)
+    _atomic_write_parquet(all_labels, labels_path)
+
+    valid_released = (
+        int(all_labels["actual_pm25_ug_m3"].notna().sum()) if not all_labels.empty else 0
+    )
+    missing_released = len(all_labels) - valid_released
 
     stations = (
         sorted(all_batches["station_id"].astype(str).unique().tolist())
@@ -411,6 +448,8 @@ def run_replay(
         total_hours_simulated=hours_simulated,
         total_batch_rows=len(all_batches),
         total_released_labels=len(all_labels),
+        total_valid_released_labels=valid_released,
+        total_missing_released_labels=missing_released,
         total_pending_labels=max(0, len(full_schedule) - len(all_labels)),
         stations=stations,
         batch_columns=FEATURE_COLUMNS,
@@ -433,17 +472,84 @@ def run_replay(
     return summary
 
 
+def read_available_batches(
+    batches_path: Path,
+    as_of_utc: str | pd.Timestamp | None = None,
+) -> pd.DataFrame:
+    """Read 8-column observation batches emitted up to ``as_of_utc`` (file or hourly dir).
+
+    Ensures downstream feature computation at forecast time ``as_of_utc`` only sees
+    observations with ``event_time <= as_of_utc``.
+    """
+    frame = _read_parquet_source(batches_path, FEATURE_COLUMNS)
+    if frame.empty:
+        return pd.DataFrame(columns=FEATURE_COLUMNS)
+    normalized = normalize_feature_table(frame)
+    if as_of_utc is not None:
+        as_of = _parse_utc_timestamp(as_of_utc)
+        normalized = normalized[normalized["event_time"] <= as_of]
+    return normalized.sort_values(["station_id", "event_time"]).reset_index(drop=True)
+
+
 def read_available_labels(
     labels_path: Path,
     as_of_utc: str | pd.Timestamp,
+    *,
+    drop_missing: bool = True,
 ) -> pd.DataFrame:
-    """Read delayed labels that are already available at or before ``as_of_utc``."""
+    """Read delayed labels that are already available at or before ``as_of_utc``.
+
+    By default (``drop_missing=True``), rows with missing ``actual_pm25_ug_m3`` (``NaN``)
+    are excluded so scoring and retraining only use valid ground-truth measurements
+    per ``docs/CONTRACTS.md`` §1.3 & §5. Pass ``drop_missing=False`` to inspect all
+    scheduled rows whose ``label_available_at <= as_of_utc``.
+    """
     as_of = _parse_utc_timestamp(as_of_utc)
-    frame = pd.read_parquet(labels_path)
+    frame = _read_parquet_source(labels_path, LABEL_COLUMNS)
     if frame.empty:
-        return frame
+        return pd.DataFrame(columns=LABEL_COLUMNS)
+    frame = frame.copy()
+    frame["station_id"] = frame["station_id"].astype("string").str.strip()
+    frame["target_time"] = pd.to_datetime(frame["target_time"], utc=True)
     frame["label_available_at"] = pd.to_datetime(frame["label_available_at"], utc=True)
-    return frame[frame["label_available_at"] <= as_of].reset_index(drop=True)
+    frame["actual_pm25_ug_m3"] = pd.to_numeric(frame["actual_pm25_ug_m3"], errors="coerce")
+    matured = frame[frame["label_available_at"] <= as_of]
+    if drop_missing:
+        matured = matured[matured["actual_pm25_ug_m3"].notna()]
+    return (
+        matured[LABEL_COLUMNS]
+        .sort_values(["label_available_at", "target_time", "station_id"])
+        .reset_index(drop=True)
+    )
+
+
+def join_predictions_with_available_labels(
+    predictions: pd.DataFrame,
+    labels_path: Path,
+    as_of_utc: str | pd.Timestamp,
+) -> pd.DataFrame:
+    """Match forecast predictions against matured, non-null labels on ``(station_id, target_time)``."""
+    missing_cols = {"station_id", "target_time"} - set(predictions.columns)
+    if missing_cols:
+        raise ValueError(f"predictions missing required columns: {sorted(missing_cols)}")
+    preds = predictions.copy()
+    preds["station_id"] = preds["station_id"].astype("string").str.strip()
+    preds["target_time"] = pd.to_datetime(preds["target_time"], utc=True)
+
+    available = read_available_labels(labels_path, as_of_utc, drop_missing=True)
+    if preds.empty or available.empty:
+        merged = preds.iloc[:0].copy()
+        for col in ("actual_pm25_ug_m3", "label_available_at", "delay_hours"):
+            if col not in merged.columns:
+                merged[col] = pd.Series(dtype="float64" if col == "actual_pm25_ug_m3" else "object")
+        return merged
+
+    return preds.merge(
+        available,
+        on=["station_id", "target_time"],
+        how="inner",
+        validate="many_to_one",
+    ).reset_index(drop=True)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -588,11 +694,14 @@ def main(argv: list[str] | None = None) -> ReplaySummary:
         minio_prefix=args.minio_prefix,
     )
     logger.info(
-        "Replay complete (%s): %d hours, %d batch rows, %d released labels (%d pending due to %dh delay) -> %s",
+        "Replay complete (%s): %d hours, %d batch rows, %d released labels "
+        "(%d valid, %d missing NaN; %d pending due to %dh delay) -> %s",
         summary.source_type,
         summary.total_hours_simulated,
         summary.total_batch_rows,
         summary.total_released_labels,
+        summary.total_valid_released_labels,
+        summary.total_missing_released_labels,
         summary.total_pending_labels,
         summary.delay_hours,
         summary.output_dir,

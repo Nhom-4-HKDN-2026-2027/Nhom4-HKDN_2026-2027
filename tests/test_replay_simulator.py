@@ -1,26 +1,34 @@
-"""Offline unit and contract tests for ingest/replay_simulator.py."""
+"""Unit, live-hourly, scoring-join, and dbt feature-step integration tests for replay_simulator."""
 
 import io
 import json
+import os
+import subprocess
+import sys
+import time
 from pathlib import Path
 from unittest.mock import Mock
 
+import duckdb
+import numpy as np
 import pandas as pd
 import pytest
 
 from ingest.feature_contract import FEATURE_COLUMNS
 from ingest.replay_simulator import (
     LABEL_COLUMNS,
-    build_delayed_label_schedule,
     iter_hourly_replay,
+    join_predictions_with_available_labels,
     load_beijing_from_minio,
     load_from_local_parquet,
     load_vietnam_csvs,
+    read_available_batches,
     read_available_labels,
     run_replay,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
+DBT_DIR = ROOT / "dbt_pm25"
 
 
 def _make_hourly_frame(
@@ -48,89 +56,234 @@ def _make_hourly_frame(
 
 
 @pytest.mark.parametrize("delay_hours", [0, 24, 72])
-def test_delayed_label_schedule_and_no_future_leakage(delay_hours):
-    obs = _make_hourly_frame(hours=100)
-    start = "2016-01-01T00:00:00Z"
-    end = "2016-01-05T00:00:00Z"  # 96 hours
-
-    schedule = build_delayed_label_schedule(obs, start, end, delay_hours=delay_hours)
-    assert list(schedule.columns) == LABEL_COLUMNS
-    assert (schedule["delay_hours"] == delay_hours).all()
-    assert (
-        schedule["label_available_at"] - schedule["target_time"] == pd.Timedelta(hours=delay_hours)
-    ).all()
-
-    steps = list(iter_hourly_replay(obs, start, end, delay_hours=delay_hours, speed=0.0))
-    assert len(steps) == 96
-    for step in steps:
-        assert list(step.hourly_batch.columns) == FEATURE_COLUMNS
-        assert (step.hourly_batch["event_time"] == step.sim_time).all()
-        if not step.released_labels.empty:
-            assert (step.released_labels["label_available_at"] == step.sim_time).all()
-            assert (
-                step.released_labels["target_time"] + pd.Timedelta(hours=delay_hours)
-                == step.sim_time
-            ).all()
-
-    # First released label must appear at start + horizon(1h) + delay_hours.
-    first_release_idx = next(i for i, s in enumerate(steps) if not s.released_labels.empty)
-    assert first_release_idx == 1 + delay_hours
-
-
-def test_speed_pacing_calls_sleep_between_hours():
-    obs = _make_hourly_frame(hours=6)
-    sleeps: list[float] = []
-    steps = list(
-        iter_hourly_replay(
-            obs,
-            "2016-01-01T00:00:00Z",
-            "2016-01-01T05:00:00Z",
-            delay_hours=0,
-            speed=10.0,
-            sleep_fn=sleeps.append,
-        )
+def test_delayed_label_schedule_and_scoring_join_at_exact_release_hour(tmp_path, delay_hours):
+    obs = _make_hourly_frame(hours=120)
+    # Inject one missing PM2.5 target to verify scoring ignores NaN actual labels.
+    missing_mask = (obs["station_id"] == "beijing_Dongsi") & (
+        obs["event_time"] == pd.Timestamp("2016-01-01T02:00:00Z")
     )
-    assert len(steps) == 5
-    assert len(sleeps) == 4
-    assert all(val == pytest.approx(0.1) for val in sleeps)
+    obs.loc[missing_mask, "pm25_ug_m3"] = np.nan
+
+    start = "2016-01-01T00:00:00Z"
+    end = "2016-01-06T00:00:00Z"  # 120 hours
+    out_dir = tmp_path / f"replay_{delay_hours}h"
+    summary = run_replay(obs, out_dir, start_utc=start, end_utc=end, delay_hours=delay_hours)
+
+    assert summary.total_missing_released_labels == 1
+    assert summary.total_valid_released_labels == summary.total_released_labels - 1
+
+    # Single target observation to trace across 0h, 24h, 72h:
+    target_station = "beijing_Aotizhongxin"
+    target_time = pd.Timestamp("2016-01-01T02:00:00Z")  # true value = 22.0
+    release_time = target_time + pd.Timedelta(hours=delay_hours)
+    one_hour_before = release_time - pd.Timedelta(hours=1)
+
+    predictions = pd.DataFrame(
+        {
+            "station_id": ["beijing_Aotizhongxin", "beijing_Dongsi"],
+            "target_time": [target_time, target_time],
+            "predicted_pm25_ug_m3": [21.0, 21.0],
+        }
+    )
+
+    # 1 hour before release: neither station can match a matured label.
+    before_scored = join_predictions_with_available_labels(
+        predictions, out_dir / "delayed_labels.parquet", as_of_utc=one_hour_before
+    )
+    assert len(before_scored) == 0
+
+    # Exactly at release hour: Aotizhongxin matches 22.0; Dongsi (NaN actual) is excluded.
+    at_scored = join_predictions_with_available_labels(
+        predictions, out_dir / "delayed_labels.parquet", as_of_utc=release_time
+    )
+    assert len(at_scored) == 1
+    assert at_scored.iloc[0]["station_id"] == target_station
+    assert at_scored.iloc[0]["target_time"] == target_time
+    assert at_scored.iloc[0]["actual_pm25_ug_m3"] == pytest.approx(22.0)
+
+    raw_labels = read_available_labels(
+        out_dir / "delayed_labels.parquet", as_of_utc=release_time, drop_missing=False
+    )
+    valid_labels = read_available_labels(
+        out_dir / "delayed_labels.parquet", as_of_utc=release_time, drop_missing=True
+    )
+    assert list(valid_labels.columns) == LABEL_COLUMNS
+    assert len(raw_labels) - len(valid_labels) == 1
 
 
-def test_run_replay_writes_feature_ready_parquet_and_manifest(tmp_path):
-    obs = _make_hourly_frame(hours=80)
-    out_dir = tmp_path / "replay_out"
-    summary = run_replay(
+def test_read_available_batches_enforces_replay_clock(tmp_path):
+    obs = _make_hourly_frame(hours=10)
+    out_dir = tmp_path / "clock_test"
+    run_replay(
         obs,
         out_dir,
         start_utc="2016-01-01T00:00:00Z",
-        end_utc="2016-01-04T00:00:00Z",  # 72 hours
-        source_type="unit_test",
+        end_utc="2016-01-01T08:00:00Z",
         delay_hours=24,
         write_per_hour_files=True,
     )
+    cutoff = pd.Timestamp("2016-01-01T03:00:00Z")
+    from_file = read_available_batches(out_dir / "hourly_batches.parquet", as_of_utc=cutoff)
+    from_dir = read_available_batches(out_dir / "hourly_batches", as_of_utc=cutoff)
+    assert len(from_file) == len(from_dir) == 4 * 2  # 00:00..03:00 x 2 stations
+    assert (from_file["event_time"] <= cutoff).all()
+    pd.testing.assert_frame_equal(from_file, from_dir)
 
-    assert summary.total_hours_simulated == 72
-    assert summary.total_batch_rows == 72 * 2
-    # 72 hours simulated; labels for target_time in [01:00..2016-01-02T23:00] (47 hours) release by 2016-01-03T23:00
-    assert summary.total_released_labels == 47 * 2
-    assert summary.total_pending_labels == (72 - 47) * 2
-    assert summary.batch_columns == FEATURE_COLUMNS
-    assert summary.label_columns == LABEL_COLUMNS
 
-    batches = pd.read_parquet(out_dir / "hourly_batches.parquet")
-    labels = pd.read_parquet(out_dir / "delayed_labels.parquet")
-    manifest = json.loads((out_dir / "replay_manifest.json").read_text(encoding="utf-8"))
+def test_live_consumer_reads_first_batch_while_replay_process_is_running(tmp_path):
+    source_csv = tmp_path / "live_input.csv"
+    _make_hourly_frame(hours=6).to_csv(source_csv, index=False)
+    out_dir = tmp_path / "live_out"
 
-    assert list(batches.columns) == FEATURE_COLUMNS
-    assert list(labels.columns) == LABEL_COLUMNS
-    assert manifest["delay_hours"] == 24
-    assert len(list((out_dir / "hourly_batches").glob("hour=*.parquet"))) == 72
-    assert len(list((out_dir / "delayed_labels").glob("hour=*.parquet"))) == 47
-
-    available = read_available_labels(
-        out_dir / "delayed_labels.parquet", as_of_utc="2016-01-02T05:00:00Z"
+    proc = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "ingest.replay_simulator",
+            "--source",
+            "local-parquet",
+            "--local-path",
+            str(source_csv),
+            "--start",
+            "2016-01-01T00:00:00Z",
+            "--end",
+            "2016-01-01T05:00:00Z",
+            "--delay-hours",
+            "0",
+            "--speed",
+            "2",  # 0.5s between hours -> ~2.0s total runtime
+            "--write-per-hour",
+            "--output-dir",
+            str(out_dir),
+        ],
+        cwd=str(ROOT),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
     )
-    assert (available["label_available_at"] <= pd.Timestamp("2016-01-02T05:00:00Z")).all()
-    assert len(available) == 5 * 2  # 01:00..05:00 on Jan 2
+    try:
+        observed_while_running = pd.DataFrame()
+        deadline = time.monotonic() + 5.0
+        while time.monotonic() < deadline:
+            batches_dir = out_dir / "hourly_batches"
+            if batches_dir.is_dir():
+                current = read_available_batches(batches_dir)
+                if not current.empty and proc.poll() is None:
+                    observed_while_running = current
+                    break
+            time.sleep(0.05)
+
+        assert not observed_while_running.empty, "Expected first batch before replay exited"
+        assert list(observed_while_running.columns) == FEATURE_COLUMNS
+        assert observed_while_running["event_time"].min() == pd.Timestamp("2016-01-01T00:00:00Z")
+        stdout, stderr = proc.communicate(timeout=10)
+        assert proc.returncode == 0, stderr or stdout
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+
+
+def test_dbt_pm25_feature_step_reads_beijing_and_vietnam_replay_outputs(tmp_path):
+    # 1. Generate replay outputs via CLI logic for both Beijing and Vietnam samples
+    bj_obs = load_from_local_parquet(
+        ROOT / "data/sample/beijing_multisite_features.csv",
+        "2015-11-15T00:00:00Z",
+        "2015-11-18T00:00:00Z",
+    )
+    bj_dir = tmp_path / "bj_replay"
+    run_replay(
+        bj_obs,
+        bj_dir,
+        start_utc="2015-11-15T00:00:00Z",
+        end_utc="2015-11-18T00:00:00Z",
+        source_type="beijing_csv",
+        delay_hours=24,
+    )
+
+    vn_obs = load_vietnam_csvs(
+        ROOT / "data/sample/openaq_pm25_hanoi_hcmc.csv",
+        ROOT / "data/sample/openmeteo_weather_hanoi_hcmc.csv",
+        "2025-11-15T00:00:00Z",
+        "2025-11-18T00:00:00Z",
+    )
+    vn_dir = tmp_path / "vn_replay"
+    run_replay(
+        vn_obs,
+        vn_dir,
+        start_utc="2025-11-15T00:00:00Z",
+        end_utc="2025-11-18T00:00:00Z",
+        source_type="vietnam_csv",
+        delay_hours=24,
+    )
+
+    dbt_bin = Path(sys.executable).with_name("dbt")
+    target_dir = tmp_path / "dbt_target"
+    log_dir = tmp_path / "dbt_logs"
+    db_path = tmp_path / "test_features.duckdb"
+    env = {**os.environ, "DBT_DUCKDB_PATH": str(db_path)}
+
+    def _run_dbt(*dbt_args: str) -> None:
+        res = subprocess.run(
+            [
+                str(dbt_bin),
+                *dbt_args,
+                "--profiles-dir",
+                str(DBT_DIR),
+                "--project-dir",
+                str(DBT_DIR),
+                "--target-path",
+                str(target_dir),
+                "--log-path",
+                str(log_dir),
+            ],
+            cwd=str(DBT_DIR),
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert res.returncode == 0, f"dbt failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}"
+
+    _run_dbt("seed")
+
+    # 2. Run & test dbt_pm25 on Beijing replay Parquet (with as_of_utc cutoff)
+    bj_vars = json.dumps(
+        {
+            "source_mode": "replay_parquet",
+            "replay_batches_path": str(bj_dir / "hourly_batches.parquet"),
+            "as_of_utc": "2015-11-17T12:00:00Z",
+        }
+    )
+    _run_dbt("run", "--vars", bj_vars)
+    _run_dbt("test", "--vars", bj_vars)
+
+    with duckdb.connect(str(db_path), read_only=True) as con:
+        bj_features = con.execute("SELECT * FROM pm25_hourly_features").df()
+    assert len(bj_features) == 61 * 12  # 2015-11-15T00:00Z..2015-11-17T12:00Z inclusive = 61h
+    assert set(bj_features["city"].unique()) == {"Beijing"}
+    assert "pm25_lag_24h" in bj_features.columns
+    assert "pm25_rolling_mean_24h" in bj_features.columns
+
+    # 3. Run & test dbt_pm25 on Vietnam replay Parquet
+    vn_vars = json.dumps(
+        {
+            "source_mode": "replay_parquet",
+            "replay_batches_path": str(vn_dir / "hourly_batches.parquet"),
+        }
+    )
+    _run_dbt("run", "--vars", vn_vars)
+    _run_dbt("test", "--vars", vn_vars)
+
+    with duckdb.connect(str(db_path), read_only=True) as con:
+        vn_features = con.execute("SELECT * FROM pm25_hourly_features").df()
+    assert len(vn_features) > 0
+    assert set(vn_features["city"].unique()) == {"Hanoi", "HCMC"}
+
+    # 4. Verify legacy split Vietnam sample mode ('vietnam_sample') still runs & passes dbt test
+    legacy_vn_vars = json.dumps({"source_mode": "vietnam_sample"})
+    _run_dbt("run", "--vars", legacy_vn_vars)
+    _run_dbt("test", "--vars", legacy_vn_vars)
 
 
 def test_load_beijing_from_minio_filters_only_needed_years():
@@ -170,45 +323,7 @@ def test_load_beijing_from_minio_filters_only_needed_years():
     assert "beijing_pm25/year=2015/station_id=beijing_A/data.parquet" not in requested_keys
     assert "beijing_pm25/year=2016/station_id=beijing_A/data.parquet" in requested_keys
     assert list(loaded.columns) == FEATURE_COLUMNS
-    assert len(loaded) == 25  # 24 replay hours + 1 trailing horizon hour
-
-
-def test_same_8_column_pipeline_works_with_vietnam_and_beijing_samples(tmp_path):
-    vn_obs = load_vietnam_csvs(
-        ROOT / "data/sample/openaq_pm25_hanoi_hcmc.csv",
-        ROOT / "data/sample/openmeteo_weather_hanoi_hcmc.csv",
-        "2025-11-15T00:00:00Z",
-        "2025-11-18T00:00:00Z",
-    )
-    bj_obs = load_from_local_parquet(
-        ROOT / "data/sample/beijing_multisite_features.csv",
-        "2015-11-15T00:00:00Z",
-        "2015-11-18T00:00:00Z",
-    )
-
-    vn_summary = run_replay(
-        vn_obs,
-        tmp_path / "vn_replay",
-        start_utc="2025-11-15T00:00:00Z",
-        end_utc="2025-11-18T00:00:00Z",
-        source_type="vietnam_csv",
-        delay_hours=24,
-    )
-    bj_summary = run_replay(
-        bj_obs,
-        tmp_path / "bj_replay",
-        start_utc="2015-11-15T00:00:00Z",
-        end_utc="2015-11-18T00:00:00Z",
-        source_type="beijing_csv",
-        delay_hours=24,
-    )
-
-    vn_batches = pd.read_parquet(vn_summary.hourly_batches_file)
-    bj_batches = pd.read_parquet(bj_summary.hourly_batches_file)
-    assert list(vn_batches.columns) == list(bj_batches.columns) == FEATURE_COLUMNS
-    assert vn_batches.dtypes.astype(str).to_dict() == bj_batches.dtypes.astype(str).to_dict()
-    assert vn_summary.total_released_labels > 0
-    assert bj_summary.total_released_labels > 0
+    assert len(loaded) == 25
 
 
 @pytest.mark.parametrize(

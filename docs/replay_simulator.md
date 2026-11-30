@@ -2,67 +2,107 @@
 
 This guide explains how to run `ingest/replay_simulator.py` to replay historical hourly
 observations (Beijing Multi-Site from MinIO or local Parquet, and Vietnam OpenAQ +
-Open-Meteo CSVs) and emit delayed actual PM2.5 labels for downstream feature engineering,
-drift detection, and model evaluation.
-
-## 1. Design & Schema Compatibility
-
-- **Input Contract (8 base columns from `docs/CONTRACTS.md` §1.2):**
-  `station_id`, `event_time` (ISO 8601 UTC), `pm25_ug_m3`, `temperature_c`,
-  `relative_humidity_pct`, `wind_speed_m_s`, `wind_direction_deg`, `precipitation_mm`.
-  Both Beijing (`s3://raw/beijing_pm25/`) and Vietnam (`openaq_pm25_hanoi_hcmc.csv` +
-  `openmeteo_weather_hanoi_hcmc.csv`) pass through `ingest/feature_contract.py` so the
-  exact same replay and downstream feature pipeline works for both datasets.
-- **Delayed Label Semantics (1-hour-ahead forecast by default):**
-  - At simulated clock tick `sim_time`, the simulator emits:
-    1. `hourly_batch`: observations with `event_time == sim_time` (8 columns).
-    2. `released_labels`: actual PM2.5 labels whose `label_available_at == sim_time`,
-       where `target_time = forecast_issue_time + horizon_hours` and
-       `label_available_at = target_time + delay_hours`.
-  - Labels with `label_available_at > sim_time` are **never** emitted early, preventing
-    future-label leakage when testing `0h`, `24h`, or `72h` label delays.
-  - Missing numeric measurements remain `NaN` (no imputation).
-
-### Output Schema
-
-1. **`hourly_batches.parquet`** (and optional `hourly_batches/hour=YYYYMMDDTHH00Z.parquet`):
-   Exact 8 base columns from `docs/CONTRACTS.md`.
-2. **`delayed_labels.parquet`** (and optional `delayed_labels/hour=YYYYMMDDTHH00Z.parquet`):
-
-| Column | Type | Description |
-|---|---|---|
-| `station_id` | STRING | Monitoring station identifier |
-| `target_time` | TIMESTAMP (UTC) | Forecast target observation timestamp |
-| `actual_pm25_ug_m3` | FLOAT | True observed PM2.5 at `target_time` (`NaN` if missing) |
-| `label_available_at` | TIMESTAMP (UTC) | Timestamp when label becomes available (`target_time + delay_hours`) |
-| `delay_hours` | INTEGER | Configured label delay (`0`, `24`, `72`, ...) |
-
-3. **`replay_manifest.json`**: Records source, window, delay, speed, row counts, pending
-   label count, station list, and output file paths.
+Open-Meteo CSVs), emit delayed actual PM2.5 labels, and feed the replay output directly
+into the `dbt_pm25` feature step.
 
 ---
 
-## 2. Prerequisites (MinIO)
+## 1. Delay Convention & Working Assumptions
 
-Start only MinIO (lightweight, ~150 MB RAM) and ensure `s3://raw/beijing_pm25/` is populated:
+### 1.1. Reversible Working Assumption (Pending Team Confirmation in `docs/CONTRACTS.md`)
 
-```bash
-docker compose up -d minio minio-init
-```
+`docs/CONTRACTS.md` (§1.3, §2.1, §6.2) defines 1-hour-ahead forecasting (`target_time = event_time + 1h`)
+and states that model errors must be computed only when the actual label becomes available,
+but does not yet specify how the `0h / 24h / 72h` experimental delay interacts with the
+8-column observation stream. Until ratified by all teams, this simulator uses the following
+**reversible working assumption**:
 
-If `raw/beijing_pm25/` is empty, populate it once using `docs/STORAGE_LAYOUT.md`:
+1. **Label availability anchor:**
+   For a forecast issued at `event_time` targeting `target_time = event_time + horizon_hours`
+   (default `1h`), the ground-truth label arrives at:
+   `label_available_at = target_time + delay_hours` (`delay_hours` in `{0, 24, 72, ...}`).
+2. **Where delay applies:**
+   - `delay_hours` governs the **ground-truth label stream (`delayed_labels`)** used for
+     forecast evaluation (MAE/RMSE), label-based drift detection, and supervised retraining.
+   - Observed `pm25_ug_m3` is **retained** in the 8-column `hourly_batches` schema so the
+     feature step (`dbt_pm25`) can compute historical lag and rolling-mean features up to
+     the simulated replay clock (`event_time <= as_of_utc`).
+3. **Strict Anti-Leakage Rules:**
+   - **Feature step:** Must only read observations emitted at or before the forecast clock
+     (`read_available_batches(path, as_of_utc)` in Python, or `--vars '{"as_of_utc": "..."}'`
+     in `dbt_pm25`).
+   - **Scoring & retraining:** Must **never** construct targets via `shift(-1)` on
+     `hourly_batches`. Instead, join predictions against matured, non-null labels from
+     `delayed_labels` on `(station_id, target_time)` using
+     `read_available_labels(path, as_of_utc, drop_missing=True)` or
+     `join_predictions_with_available_labels(...)`.
+   - *(Reversibility)*: If the team later decides raw sensor `pm25_ug_m3` itself arrives
+     `delay_hours` late, only `read_available_batches` / `stg_replay_hourly_batches.sql`
+     needs to mask `pm25_ug_m3 = NULL` where `event_time + delay_hours > as_of_utc`.
 
-```bash
-python -m ingest.historical_datasets --all
-```
+### 1.2. Boundary Rule for `--start`, `--end`, and Pending Labels (`>= --end`)
+
+- The replay clock ticks over the half-open UTC interval **`[start, end)`** (`inclusive="left"`).
+- Any forecast issued near the end of the window whose `label_available_at = target_time + delay_hours >= end`
+  has **not matured** before the replay stops at `end - 1h`:
+  - Those labels are **not** written to `delayed_labels.parquet` and are counted under
+    `total_pending_labels` in `replay_manifest.json`.
+  - Even at `--delay-hours 0`, forecasts issued at the final simulated hour `end - 1h` target
+    `target_time = end` (`label_available_at = end`), so `1 hour × N_stations` (`12` rows for
+    Beijing) remain pending at `end - 1h`.
+  - Increasing `--delay-hours` by `D` hours increases `total_pending_labels` by `D × N_stations`
+    (`(1 + delay_hours) × 12` for Beijing: `12` at `0h`, `300` at `24h`, `876` at `72h`).
+- **Released vs. Valid Scorable Labels:**
+  `replay_manifest.json` separates:
+  - `total_released_labels`: all scheduled label rows with `label_available_at < end` (retaining
+    raw `NaN` when the physical station had a missing observation at `target_time`).
+  - `total_valid_released_labels`: released rows with finite, non-null `actual_pm25_ug_m3`
+    eligible for error calculation (`CONTRACTS.md` §1.3 & §5).
+  - `total_missing_released_labels`: released rows where `actual_pm25_ug_m3` is `NaN`.
 
 ---
 
-## 3. Running the Simulator
+## 2. Prerequisites
 
-### A. Replay 3 Months of 2016 Beijing Data from MinIO (Deliverable)
+1. Python 3.11 virtual environment with development dependencies (includes `dbt-duckdb`):
+   ```bash
+   python3.11 -m venv .venv
+   .venv/bin/python -m pip install -r requirements-dev.txt
+   ```
+2. Start MinIO and populate `s3://raw/beijing_pm25/` (if not already populated):
+   ```bash
+   docker compose up -d minio minio-init
+   MINIO_ENDPOINT=http://localhost:9000 \
+   MINIO_ROOT_USER=minioadmin \
+   MINIO_ROOT_PASSWORD=minioadmin123 \
+   .venv/bin/python -m ingest.historical_datasets --all
+   ```
 
-**With 24-hour label delay (default, fast batch mode `--speed 0`):**
+---
+
+## 3. Running the Replay Simulator
+
+### 3.1. Replay 3 Months of 2016 Beijing Data from MinIO (`0h`, `24h`, `72h`)
+
+**Bash / Zsh:**
+
+```bash
+export MINIO_ENDPOINT=http://localhost:9000
+export MINIO_ROOT_USER=minioadmin
+export MINIO_ROOT_PASSWORD=minioadmin123
+
+for delay in 0 24 72; do
+  .venv/bin/python -m ingest.replay_simulator \
+    --source minio \
+    --start 2016-01-01T00:00:00Z \
+    --end 2016-04-01T00:00:00Z \
+    --delay-hours "$delay" \
+    --speed 0 \
+    --output-dir "data/raw/replay/beijing_2016_q1_delay${delay}h"
+done
+```
+
+**fish:**
 
 ```fish
 set -lx MINIO_ENDPOINT http://localhost:9000
@@ -77,34 +117,30 @@ set -lx MINIO_ROOT_PASSWORD minioadmin123
   --output-dir data/raw/replay/beijing_2016_q1_delay24h
 ```
 
-**Test other delay scenarios (`0h` or `72h`) or simulated live pacing (`--speed 24` = 24 simulated hours per real second):**
+### 3.2. Live Hour-by-Hour Pacing (`--speed > 0` with `--write-per-hour`)
 
-```fish
-# 0h delay (immediate labels)
+When simulating live arrival (`--speed > 0`), pass `--write-per-hour` so each simulated hour
+is atomically written to `hourly_batches/hour=YYYYMMDDTHH00Z.parquet` and
+`delayed_labels/hour=YYYYMMDDTHH00Z.parquet` as the clock advances (allowing downstream
+consumers to read batches while the replay process is still running):
+
+```bash
+MINIO_ENDPOINT=http://localhost:9000 \
+MINIO_ROOT_USER=minioadmin \
+MINIO_ROOT_PASSWORD=minioadmin123 \
 .venv/bin/python -m ingest.replay_simulator \
   --source minio \
   --start 2016-01-01T00:00:00Z \
-  --end 2016-04-01T00:00:00Z \
-  --delay-hours 0 \
-  --output-dir data/raw/replay/beijing_2016_q1_delay0h
-
-# 72h delay + upload outputs to MinIO staging bucket (s3://staging/replay/beijing_2016_q1_delay72h/)
-.venv/bin/python -m ingest.replay_simulator \
-  --source minio \
-  --start 2016-01-01T00:00:00Z \
-  --end 2016-04-01T00:00:00Z \
-  --delay-hours 72 \
-  --upload-minio \
-  --minio-prefix replay/beijing_2016_q1_delay72h \
-  --output-dir data/raw/replay/beijing_2016_q1_delay72h
+  --end 2016-01-02T00:00:00Z \
+  --delay-hours 24 \
+  --speed 4 \
+  --write-per-hour \
+  --output-dir data/raw/replay/beijing_live_demo
 ```
 
-Pass `--write-per-hour` if you also want one Parquet file per simulated hour under
-`hourly_batches/` and `delayed_labels/`.
+### 3.3. Replay Vietnam Data (Same 8-Column Contract)
 
-### B. Replay Vietnam Sample Data (Same 8-Column Pipeline)
-
-```fish
+```bash
 .venv/bin/python -m ingest.replay_simulator \
   --source vietnam-csv \
   --pm25-csv data/sample/openaq_pm25_hanoi_hcmc.csv \
@@ -117,28 +153,90 @@ Pass `--write-per-hour` if you also want one Parquet file per simulated hour und
 
 ---
 
-## 4. Reading Outputs from the Feature Step (Python / DuckDB / dbt)
+## 4. Running the `dbt_pm25` Feature Step on Replay Outputs
+
+`dbt_pm25` supports `source_mode: 'replay_parquet'` (via `stg_replay_hourly_batches.sql`)
+while preserving `'beijing_sample'` and `'vietnam_sample'`.
+
+### 4.1. Build `pm25_hourly_features` from 3-Month 2016 Beijing Replay Output
+
+```bash
+cd dbt_pm25
+../.venv/bin/dbt seed --profiles-dir .
+../.venv/bin/dbt run --profiles-dir . --vars '{
+  "source_mode": "replay_parquet",
+  "replay_batches_path": "../data/raw/replay/beijing_2016_q1_delay24h/hourly_batches.parquet",
+  "as_of_utc": "2016-03-31T23:00:00Z"
+}'
+../.venv/bin/dbt test --profiles-dir . --vars '{
+  "source_mode": "replay_parquet",
+  "replay_batches_path": "../data/raw/replay/beijing_2016_q1_delay24h/hourly_batches.parquet",
+  "as_of_utc": "2016-03-31T23:00:00Z"
+}'
+cd ..
+```
+
+*(For live per-hour replay directories, pass `"replay_batches_path": "../data/raw/replay/beijing_live_demo/hourly_batches/hour=*.parquet"`).*
+
+### 4.2. Build `pm25_hourly_features` from Vietnam Replay Output
+
+```bash
+cd dbt_pm25
+../.venv/bin/dbt run --profiles-dir . --vars '{
+  "source_mode": "replay_parquet",
+  "replay_batches_path": "../data/raw/replay/vietnam_sample_delay24h/hourly_batches.parquet"
+}'
+../.venv/bin/dbt test --profiles-dir . --vars '{
+  "source_mode": "replay_parquet",
+  "replay_batches_path": "../data/raw/replay/vietnam_sample_delay24h/hourly_batches.parquet"
+}'
+cd ..
+```
+
+---
+
+## 5. Reading Batches & Scoring Against Matured Non-Null Labels
 
 ```python
 from pathlib import Path
 import pandas as pd
-from ingest.replay_simulator import read_available_labels
-
-# Read 8-column hourly observation batches
-batches = pd.read_parquet("data/raw/replay/beijing_2016_q1_delay24h/hourly_batches.parquet")
-
-# Read only labels that have arrived by a specific simulated timestamp
-labels = read_available_labels(
-    Path("data/raw/replay/beijing_2016_q1_delay24h/delayed_labels.parquet"),
-    as_of_utc="2016-01-10T00:00:00Z",
+from ingest.replay_simulator import (
+    join_predictions_with_available_labels,
+    read_available_batches,
+    read_available_labels,
 )
+
+replay_dir = Path("data/raw/replay/beijing_2016_q1_delay24h")
+as_of = "2016-01-03T00:00:00Z"
+
+# 1. Read observations strictly up to as_of (works on file OR live hourly_batches/ directory)
+obs = read_available_batches(replay_dir / "hourly_batches.parquet", as_of_utc=as_of)
+
+# 2. Example persistence forecast made at 2016-01-01T23:00:00Z for target_time = 2016-01-02T00:00:00Z
+issued = obs[obs["event_time"] == pd.Timestamp("2016-01-01T23:00:00Z")].copy()
+predictions = pd.DataFrame(
+    {
+        "station_id": issued["station_id"],
+        "target_time": issued["event_time"] + pd.Timedelta(hours=1),
+        "predicted_pm25_ug_m3": issued["pm25_ug_m3"],
+    }
+).dropna(subset=["predicted_pm25_ug_m3"])
+
+# 3. Join ONLY matured, non-null actual labels (skips NaN actual_pm25_ug_m3 automatically)
+scored = join_predictions_with_available_labels(
+    predictions,
+    replay_dir / "delayed_labels.parquet",
+    as_of_utc=as_of,
+)
+mae = (scored["predicted_pm25_ug_m3"] - scored["actual_pm25_ug_m3"]).abs().mean()
+print(f"Matched {len(scored)} valid station labels as of {as_of}; MAE = {mae:.3f} µg/m³")
+
+# Inspect raw vs valid matured label counts if needed:
+all_released = read_available_labels(
+    replay_dir / "delayed_labels.parquet", as_of, drop_missing=False
+)
+valid_released = read_available_labels(
+    replay_dir / "delayed_labels.parquet", as_of, drop_missing=True
+)
+print(f"Released rows: {len(all_released)} | Valid scorable labels: {len(valid_released)}")
 ```
-
-DuckDB / dbt can query the generated Parquet files directly:
-
-```sql
-SELECT *
-FROM read_parquet('../data/raw/replay/beijing_2016_q1_delay24h/hourly_batches.parquet')
-LIMIT 10;
-```
-
