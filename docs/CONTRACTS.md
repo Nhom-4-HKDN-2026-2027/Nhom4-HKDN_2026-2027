@@ -337,9 +337,8 @@
 | :------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------- |
 | **Load model from**                         | MLflow Model Registry using URI `models:/{MODEL_NAME}@{MODEL_ALIAS}` or `MODEL_URI`                           |
 | **Model version selection**                 | Through the model alias (default: `champion`) or the `MODEL_ALIAS` environment variable                       |
-| **Model alias**                             | `champion`                                                                                                      |
-| **Reload after a new version is available** | Call `POST /reload` on the service or restart the API container.                                                |
-| **Model rollback**                          | MLOps changes the `champion` alias in the MLflow UI to the desired previous version and calls `POST /reload`. |
+| **Model alias** | `champion` (active production model) and `previous_champion` (last known good version, automatically updated by `scripts/verify_champion.py` prior to promotion) |
+| **Model rollback** | Automated via `scripts/rollback_champion.py --auto --trigger-reload` (triggered by `scripts/rollback_watchdog.py` on SLA/quality breach): switches `@champion` back to `@previous_champion`, tags the faulty version as `rollback_rejected=true`, calls `POST /reload`, and logs to `logs/rollback_audit.jsonl`. Manual override via `--to-version <ver>` or MLflow UI remains available as fallback. |
 
 *Confirmation: AI: Hoàng Thiện | MLOps: Minh Nguyệt (MLOps Lead)*
 
@@ -367,6 +366,9 @@
 | `process_resident_memory_bytes`                                | Resident RAM currently used by the process                                           | Bytes (Gauge)       | MLOps            | Exported via Prometheus process collector / container cgroup metrics.                                                                                                            |
 | `data_missing_rate`                                            | Proportion of missing data in a batch or time window                                 | % (Gauge)           | Data Pipeline    | Computed offline via `ingest/verify_vietnam_data.py` (to be exported via OTel in streaming pipeline)                                                                           |
 | `data_late_records_total`                                      | Total number of records arriving later than their expected time                      | Records (Counter)   | Data Pipeline    | Tracked in streaming ingestion phase (Sprint 2)                                                                                                                                  |
+| `model_prediction_errors_total` | Total number of failed `/predict` requests (HTTP 5xx) | Requests (Counter) | MLOps | Sprint 2 — Exported by `serving/metrics.py` for Fast-Path SLA rollback |
+| `model_prediction_invalid_total` | Total number of predictions failing output sanity bounds (`NaN`, `Inf`, `< 0`, or `> 1000 µg/m³`) | Predictions (Counter) | MLOps | Sprint 2 — Exported by `serving/metrics.py` before output clamping |
+| `model_rollback_total` | Total number of model rollback events executed (auto or manual) | Events (Counter) | MLOps | Sprint 2 — Exported by `scripts/rollback_champion.py` for Grafana event annotations |
 
 #### 5.2. Metric Labels
 
@@ -383,15 +385,16 @@
 
 #### 5.3. Alert Rules
 
-| Alert Name                      | Trigger Condition                                                           | Responsible Team | Action                                                                                            |
-| :------------------------------ | :-------------------------------------------------------------------------- | :--------------- | :------------------------------------------------------------------------------------------------ |
-| **High Prediction Error** | Rolling 15-minute MAE > 50 µg/m³ or > 2x baseline MAE                     | AI               | Send alert, investigate model performance, and evaluate whether retraining is required.           |
-| **Drift Detected**        | ADWIN or DDM algorithm signals statistically significant distribution shift | AI               | Analyze data/concept drift and trigger model evaluation or retraining if necessary.               |
-| **Retraining Failed**     | Retraining script exits with a non-zero code                                | MLOps            | Send alert to Slack/Email and preserve the current champion model.                                |
-| **High CPU Usage**        | Serving container CPU > 80% for 5 minutes                                   | MLOps            | Send alert, inspect container load, and scale if needed.                                          |
-| **High Memory Usage**     | Serving container RAM > 85% for 5 minutes                                   | MLOps            | Send alert and check for memory leaks during model loading.                                       |
-| **Data Quality Issue**    | Missing value rate > 10% or schema validation failure in incoming batch     | Data Pipeline    | Send alert, investigate data quality issues, and prevent invalid data from entering the pipeline. |
-
+| Alert Name | Trigger Condition | Responsible Team | Action |
+|---|---|---|---|
+| **High Prediction Error** | Rolling 15-minute MAE > 50 µg/m³ or > 2x baseline MAE | AI | Send alert, investigate model performance, and evaluate whether retraining is required. |
+| **Drift Detected** | ADWIN or DDM algorithm signals statistically significant distribution shift | AI | Analyze data/concept drift and trigger model evaluation or retraining if necessary. |
+| **Retraining Failed** | Retraining script exits with a non-zero code | MLOps | Send alert to Slack/Email and preserve the current champion model. |
+| **High CPU Usage** | Serving container CPU > 80% for 5 minutes | MLOps | Send alert, inspect container load, and scale if needed. |
+| **High Memory Usage** | Serving container RAM > 85% for 5 minutes | MLOps | Send alert and check for memory leaks during model loading. |
+| **Data Quality Issue** | Missing value rate > 10% or schema validation failure in incoming batch | Data Pipeline | Send alert, investigate data quality issues, and prevent invalid data from entering the pipeline. |
+| **Serving SLA / Sanity Breach** | P95 latency `> 500 ms`, HTTP 5xx rate `> 1.0%`, or invalid output rate `> 0.1%` for 3 consecutive checks (~90s) or during post-reload smoke test | MLOps | Automatically trigger `scripts/rollback_champion.py --auto --trigger-reload` to restore `@previous_champion` and send P1 alert. |
+| **Post-Promotion Quality Breach** | Rolling 24h MAE `> 22.55 µg/m³`, RMSE `> 38.25 µg/m³`, or `\|Bias\| > 8.00 µg/m³` sustained for `>= 3` consecutive hours within 72h post-promotion bake window | AI / MLOps | Automatically trigger rollback to `@previous_champion` (if within bake window) or emit Drift Event to trigger retraining (if outside bake window). |
 ---
 
 ## PART 6. AI ↔ MLOPS
@@ -409,7 +412,7 @@
 | :--------------------- | :-------- | :------------------------------------------------------------------------------------ |
 | `event_id`           | STRING    | stream_id｜detector｜event_type｜sample_index                                   |
 | `event_type`         | STRING    | `drift_detected`, `drift_check_ok`, or `drift_warning`                        |
-| `model_name`         | STRING    | Name of the PM2.5 forecasting model (e.g., `pm25_1h_forecaster`)                    |
+| `model_name`         | STRING    | Name of the PM2.5 forecasting model (e.g., `pm25_forecasting`)                    |
 | `model_version`      | STRING    | Version of the active model being monitored                                           |
 | `detector`           | STRING    | `ADWIN`, `DDM`, `PSI`, `mae_threshold` + `IsolationForest`, `PCA`, `KS` |
 | `drift_type`         | STRING    |  `concept_drift`, `data_drift`, or `none`          |
@@ -435,7 +438,7 @@
 | Item                                        | Requirement                                                                                                                                                                                                                                                                                                                                    |
 | :------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **New model evaluator(s)**            | AI evaluation module & MLOps runner evaluating candidate vs. `@champion` on recent chronological validation set by MAE                                                                                                                                                                                                                       |
-| **Comparison with current model**     | Benchmark candidate against current `@champion` on the same recent PM2.5 validation window using MAE and serving latency                                                                                                                                                                                                                     |
+| **Rollback condition** | Automated two-speed rollback governed by `scripts/rollback_watchdog.py` and `scripts/rollback_champion.py --auto`: **(1) Fast Path (Immediate SLA/Sanity):** P95 latency `> 500 ms`, HTTP 5xx `> 1.0%`, or invalid outputs `> 0.1%`; **(2) Slow Path (Quality Breach within 72h bake window):** Rolling 24h MAE `> 22.55 µg/m³`, RMSE `> 38.25 µg/m³`, or `|Bias| > 8.00 µg/m³` sustained for `>= 3` consecutive hours (calibrated on Hoàng Thiện's 101,836-sample test set). See Section 6.3.1 for full specification and anti-flapping guardrails. |
 | **Acceptance criteria**               | On the same chronological test set, candidate MAE must be at least 2% lower than champion MAE and candidate RMSE must be no more than 1% higher than champion RMSE. Candidate must also pass schema checks and the 500 ms serving-latency threshold.                                                                                           |
 | **Authority to promote the champion** | MLOps Lead (Nguyệt) and AI Lead (Thiện)                                                                                                                                                                                                                                                                                                      |
 | **Rollback condition**                | Roll back to the previous stable version if serving latency exceeds 500 ms. The quality-based rollback threshold must be calibrated using the champion's error on Hoàng Thiện's 101,836-sample test set; do not derive it from the one-week sample. MLOps switches the `@champion` alias to the previous stable version via the MLflow UI. |
@@ -509,7 +512,7 @@
 | 5   | **Monitoring Metrics** | Set up Python OpenTelemetry SDK → OTel Collector → Prometheus → Grafana. The first test metric is the `prediction_error` histogram. The Grafana dashboard calculates rolling 1-minute MAE using PromQL.                                                                                                                                                                                                                                                                    | MLOps, AI, Data Pipeline | 2026-11-21         |
 | 6   | **Drift Event**        | Pending - Sprint 2 *(ADWIN and DDM have only been tested in the Elec2 notebook; the event schema has not yet been agreed.)*                                                                                                                                                                                                                                                                                                                                                   | AI, MLOps                | Pending - Sprint 2 |
 | 7   | **Retraining Policy**  | Weekly scheduled retraining (every 7 days) and drift-triggered retraining when `trigger_retraining = true`, subject to a 24-hour cooldown. Detailed drift thresholds and automated integration remain pending for Sprint 2.                                                                                                                                                                                                                                                   | AI, MLOps                | 2026-11-25         |
-
+| 8 | **Automated Rollback Policy** | Adopt two-speed automated rollback via `scripts/rollback_watchdog.py` and `scripts/rollback_champion.py --auto`: Fast Path on SLA/sanity breaches (P95 `> 500 ms`, 5xx `> 1%`, invalid outputs `> 0.1%`) and Slow Path on calibrated quality breaches (24h MAE `> 22.55`, RMSE `> 38.25`, `\|Bias\| > 8.00 µg/m³` sustained `>= 3h`) within a 72h post-promotion bake window. Use `@previous_champion` alias as rollback target with 30-minute cooldown, `rollback_rejected=true` tagging, and circuit breaker (max 1 rollback per incident). | MLOps, AI | 2026-11-30 |
 ### Outstanding Issues
 
 | No. | Issue                                                                                                                                                                                                 | Responsible team(s) | Deadline                                                               |
