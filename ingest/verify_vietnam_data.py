@@ -261,6 +261,11 @@ def load_or_fetch_vn_datasets(
             ) from exc
         if manifest_path.is_file():
             manifest = json.loads(manifest_path.read_text())
+            if not isinstance(manifest, dict):
+                raise ValueError("Vietnam cache manifest must be a JSON object")
+            for field in ("sha256", "fetch_status"):
+                if not isinstance(manifest.get(field), dict):
+                    raise ValueError(f"Vietnam cache manifest needs a {field} mapping")
             expected = {
                 "version": 2,
                 "window_start_utc": config.window_start_utc,
@@ -274,13 +279,13 @@ def load_or_fetch_vn_datasets(
                 raise ValueError("Cache configuration incompatible; fetch into a new --raw-dir")
             for path in [stations_csv, pm25_2yr_csv, wx_2yr_csv]:
                 if (
-                    manifest.get("sha256", {}).get(path.name)
+                    manifest["sha256"].get(path.name)
                     != hashlib.sha256(path.read_bytes()).hexdigest()
                 ):
                     raise ValueError(
                         f"Cache checksum mismatch: {path.name}; fetch into a new --raw-dir"
                     )
-            statuses = {int(k): v for k, v in manifest.get("fetch_status", {}).items()}
+            statuses = {int(k): v for k, v in manifest["fetch_status"].items()}
             if set(statuses) != set(df_stations.location_id):
                 raise ValueError("Cache fetch_status inventory mismatch")
             if not set(statuses.values()) <= {
