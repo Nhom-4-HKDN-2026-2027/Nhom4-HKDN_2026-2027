@@ -75,6 +75,19 @@
 | **Data updates / corrections** | Idempotent ingestion keyed by `(station_id, event_time)`. MinIO Parquet uploads skip existing objects by default and overwrite only when explicitly run with `--force` (updating `manifest.json`).                                                                                                           |
 | **Data validation**            | Validate schema, data types, primary keys, and hourly timestamp alignment through `ingest/feature_contract.py`; check data completeness and gaps using `verify_vietnam_data.py`.                                                                                                                               |
 
+**Incoming observation batches.** Call `ingest.sources.load_observations(source, config,
+start_utc=..., end_utc=...)` before passing source observations to processing.
+One batch is all selected station rows in one call, after the source join and
+optional half-open UTC window. The missing rate is the total number of missing
+cells across the six numeric base columns divided by `6 × row count`. Exactly
+10% passes this check. Above 10%, an empty batch, invalid keys, schema or
+physical values block admission. The caller receives an exception and the
+`ingest.sources` logger emits an ERROR named `data_quality_alert` to the
+application log (stderr by default). Historical per-station completeness
+measures valid hours against the expected timeline. Engineered features and
+their warm-up nulls are evaluated downstream.
+See [How to add a new data source](ingest_setup.md#how-to-add-a-new-data-source).
+
 #### 1.4. Handoff Between Teams
 
 - **Data Pipeline provides data at:** MinIO bucket `features` (`s3://features/`) or `data/sample/` (`openaq_pm25_hanoi_hcmc.csv`, `openmeteo_weather_hanoi_hcmc.csv`, `beijing_multisite_features.csv`); Beijing Parquet data at `s3://raw/beijing_pm25/`.
