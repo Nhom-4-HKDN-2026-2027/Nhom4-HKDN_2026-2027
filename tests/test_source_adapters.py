@@ -67,11 +67,24 @@ def plugin(tmp_path, monkeypatch):
 @pytest.mark.parametrize("missing", [5, 6, 7])
 def test_missing_threshold(plugin, missing, caplog):
     frame, run = plugin
-    frame.loc[: missing - 1, "temperature_c"] = float("nan")
+    for idx in range(missing):
+        frame.loc[idx, FEATURE_COLUMNS[2 + (idx % 2)]] = float("nan")
     if missing <= 6:
-        assert run(frame).temperature_c.isna().sum() == missing
+        assert run(frame).isna().sum().sum() == missing
     else:
         with pytest.raises(ValueError, match="7/60"):
+            run(frame)
+        assert "data_quality_alert" in caplog.text and "source=test" in caplog.text
+
+
+@pytest.mark.parametrize("missing", [5, 6])
+def test_per_column_missing_threshold(plugin, missing, caplog):
+    frame, run = plugin
+    frame.loc[: missing - 1, "precipitation_mm"] = float("nan")
+    if missing <= 5:
+        assert run(frame).precipitation_mm.isna().sum() == missing
+    else:
+        with pytest.raises(ValueError, match="precipitation_mm missing 6/10 rows exceed 50%"):
             run(frame)
         assert "data_quality_alert" in caplog.text and "source=test" in caplog.text
 

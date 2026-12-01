@@ -80,8 +80,9 @@ start_utc=..., end_utc=...)` before passing source observations to processing.
 One batch is all selected station rows in one call, after the source join and
 optional half-open UTC window. The missing rate is the total number of missing
 cells across the six numeric base columns divided by `6 × row count`. Exactly
-10% passes this check. Above 10%, an empty batch, invalid keys, schema or
-physical values block admission. The caller receives an exception and the
+10% passes this check, and each numeric column must also have at most 50%
+missing rows. Above 10% overall, above 50% in any single numeric column, an empty
+batch, invalid keys, schema or physical values block admission. The caller receives an exception and the
 `ingest.sources` logger emits an ERROR named `data_quality_alert` to the
 application log (stderr by default). Historical per-station completeness
 measures valid hours against the expected timeline. Engineered features and

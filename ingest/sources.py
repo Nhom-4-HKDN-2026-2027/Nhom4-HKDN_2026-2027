@@ -34,6 +34,10 @@ def _admit(frame):
                 f"{column} outside physical range in {invalid.sum()}/{len(batch)} rows"
             )
     numeric = batch[FEATURE_COLUMNS[2:]]
+    for column in numeric.columns:
+        col_missing = int(numeric[column].isna().sum())
+        if col_missing * 2 > len(batch):
+            raise ValueError(f"{column} missing {col_missing}/{len(batch)} rows exceed 50%")
     missing = int(numeric.isna().sum().sum())
     if missing * 10 > numeric.size:
         raise ValueError(f"missing numeric cells {missing}/{numeric.size} exceed 10%")
