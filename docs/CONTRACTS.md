@@ -199,8 +199,8 @@
 | :--------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Evaluation Metrics**       | MAE (µg/m³), RMSE (µg/m³)                                                                                                                                                                                                                                                   |
 | **Baseline Model**           | Persistence Model                                                                                                                                                                                                                                                               |
-| **Acceptance Condition**     | For initial deployment, the candidate model must achieve a lower MAE than the Persistence baseline on the same test set.                                                                                                                                                        |
-| **Comparison with Champion** | For subsequent updates, evaluate the candidate and current `@champion` on the same chronological test set. The candidate is eligible for promotion when its MAE is at least 2% lower than the champion's MAE and its RMSE is no more than 1% higher than the champion's RMSE. |
+| **Acceptance Condition**     | **Tier 1 (Persistence Gate):** On the same chronological test set, the candidate model must outperform the Persistence baseline on **both** MAE and RMSE (`candidate_mae < persistence_mae` and `candidate_rmse < persistence_rmse`). Candidates failing Tier 1 are rejected immediately without proceeding to Tier 2. |
+| **Comparison with Champion** | **Tier 2 (Champion Gate):** Evaluated sequentially after passing Tier 1 on the same chronological test set. The candidate is eligible for promotion when its MAE is at least 2% lower than the `@champion` MAE, its RMSE is no more than 1% higher than the `@champion` RMSE, and it passes schema checks and the 500 ms serving-latency threshold. |
 | **Model Approver**           | Hoàng Thiện; Minh Nguyệt                                                                                                                                                                                                                                                     |
 | **AI handoff to MLOps:**     |                                                                                                                                                                                                                                                                                 |
 
@@ -248,20 +248,30 @@
 
 #### 3.3. Model Lifecycle
 
-| State / Alias                                | Meaning                                                 | Transition condition                                                                                                                               |
-| :------------------------------------------- | :------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Candidate**                          | A newly logged and registered model awaiting evaluation | Successfully registered in MLflow Registry                                                                                                         |
-| **Champion** *(alias `@champion`)* | The model currently serving production traffic          | Meets evaluation criteria and outperforms the current model                                                                                        |
-| **Archived**                           | A previous model that is no longer serving              | When a Candidate is assigned the `champion` alias, the previous model loses the `champion` alias and is retained in MLflow history as archived |
+| State / Alias                                       | Meaning                                                                             | Transition condition                                                                                                                                                                  |
+| :-------------------------------------------------- | :---------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Candidate**                                 | A newly logged and registered model awaiting evaluation                             | Successfully registered in MLflow Registry without assigning `@champion`                                                                                                            |
+| **Champion** *(alias `@champion`)*          | The model currently serving production traffic                                      | Passes Tier 1 (Persistence Gate) and Tier 2 (Champion Gate) plus schema/latency checks, and Serving reloads cleanly                                                                   |
+| **Previous Champion** *(alias `@previous_champion`)* | The immediately preceding stable `@champion` retained for deterministic rollback | Automatically updated to point to the outgoing `@champion` version whenever a new candidate replaces an existing champion                                                             |
+| **Archived**                                  | A previous model that is no longer serving                                          | Replaced when a new `@champion` is promoted or rolled back; versions rolled back due to post-deployment model quality/latency issues receive rollback rejection tags (see rules below) |
 
 **Approval workflow for a new model:**
 
 1. AI completes model training.
 2. The model is logged to MLflow with parameters, metrics, signature, and artifact.
 3. MLOps validates the artifact and signature.
-4. AI and MLOps evaluate the results against the baseline and champion.
-5. An accepted model is assigned the `champion` alias.
-6. Serving loads and uses the new model.
+4. AI and MLOps evaluate the results sequentially against Persistence (Tier 1) and `@champion` (Tier 2).
+5. Before promoting an accepted candidate, MLOps assigns `@previous_champion` to the outgoing champion (if one exists) and moves the `@champion` alias to the candidate.
+6. Serving loads (`POST /reload`) and verifies the new model version; if reload fails or loads the wrong version, Promotion Compensation (§6.3.1) runs immediately.
+
+**Rollback tagging rules on Model Version:**
+
+- When a promoted Model Version is rolled back due to **model quality degradation or serving-latency violations**, MLOps sets the following tags on that Model Version in MLflow Registry:
+  - `rollback_rejected=true`
+  - `rollback_reason=<short description>`
+  - `rollback_at=<ISO 8601 UTC timestamp>`
+- Any Model Version tagged `rollback_rejected=true` is excluded from automatic re-promotion.
+- **Exception:** Do **not** attach `rollback_rejected=true` when rollback/compensation is triggered solely by a Serving reload failure or infrastructure/configuration error (see §6.3.1).
 
 **Authorized approvers:** Hoàng Thiện; Minh Nguyệt
 
@@ -368,6 +378,8 @@
 | `data_missing_rate`                                            | Proportion of missing data in a batch or time window                                 | % (Gauge)           | Data Pipeline    | Computed offline via `ingest/verify_vietnam_data.py` (to be exported via OTel in streaming pipeline)                                                                           |
 | `data_late_records_total`                                      | Total number of records arriving later than their expected time                      | Records (Counter)   | Data Pipeline    | Tracked in streaming ingestion phase (Sprint 2)                                                                                                                                  |
 
+> **Note — Fast Path Monitoring (Proposed / Pending validation):** A Fast Path evaluation/monitoring mode (using short-window high-frequency error and latency signals to detect severe post-deployment regressions faster) is currently **proposed only**. Specific metrics and thresholds have **not yet been finalized** pending experimental testing.
+
 #### 5.2. Metric Labels
 
 | Label             | Data type | Description                                                                  |
@@ -391,6 +403,7 @@
 | **High CPU Usage**        | Serving container CPU > 80% for 5 minutes                                   | MLOps            | Send alert, inspect container load, and scale if needed.                                          |
 | **High Memory Usage**     | Serving container RAM > 85% for 5 minutes                                   | MLOps            | Send alert and check for memory leaks during model loading.                                       |
 | **Data Quality Issue**    | Missing value rate > 10% or schema validation failure in incoming batch     | Data Pipeline    | Send alert, investigate data quality issues, and prevent invalid data from entering the pipeline. |
+| **Fast Path Regression** *(Proposed)* | *Unfinalized — pending experimental validation (e.g., short-window latency/error spike)* | AI / MLOps       | **Proposed only:** Thresholds and automated Fast Path actions are not finalized yet and await testing. |
 
 ---
 
@@ -427,19 +440,33 @@
 | **Label delay**                 | 1 hour (actual PM2.5 becomes available 1 hour after forecast timestamp)                                        |
 | **Minimum training samples**    | 720 hourly records (~30 days) for PM2.5                                                                        |
 | **Retraining dataset window**   | Last 90 days of hourly data (chronological split; no shuffling)                                                |
-| **Retraining frequency**        | Weekly scheduled; drift-triggered capped at once per 24h cooldown                                              |
-| **Retraining failure handling** | Preserve current @champion model, log stacktrace, and send alert notification to Slack/Email.                  |
+| **Retraining frequency**        | Weekly scheduled; drift-triggered capped at once per 24h retraining cooldown                                                                      |
+| **Cooldown independence**       | The **24-hour retraining cooldown** applies only to drift-triggered retraining and is **independent of the 30-minute rollback cooldown** (§6.3). |
+| **Retraining failure handling** | Preserve current `@champion` model, log stacktrace, and send alert notification to Slack/Email.                                                 |
 
 #### 6.3. Model Replacement
 
 | Item                                        | Requirement                                                                                                                                                                                                                                                                                                                                    |
 | :------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **New model evaluator(s)**            | AI evaluation module & MLOps runner evaluating candidate vs. `@champion` on recent chronological validation set by MAE                                                                                                                                                                                                                       |
-| **Comparison with current model**     | Benchmark candidate against current `@champion` on the same recent PM2.5 validation window using MAE and serving latency                                                                                                                                                                                                                     |
-| **Acceptance criteria**               | On the same chronological test set, candidate MAE must be at least 2% lower than champion MAE and candidate RMSE must be no more than 1% higher than champion RMSE. Candidate must also pass schema checks and the 500 ms serving-latency threshold.                                                                                           |
+| **New model evaluator(s)**            | AI evaluation module & MLOps runner evaluating candidate vs. Persistence (Tier 1) and `@champion` (Tier 2) on recent chronological validation set                                                                                                                                                                                            |
+| **Comparison with current model**     | Benchmark candidate against current `@champion` on the same recent PM2.5 validation window using MAE, RMSE, schema checks, and serving latency                                                                                                                                                                                               |
+| **Acceptance criteria**               | **Tier 1:** Candidate MAE and RMSE must both be lower than Persistence baseline. **Tier 2:** On the same chronological test set, candidate MAE must be at least 2% lower than champion MAE and candidate RMSE must be no more than 1% higher than champion RMSE. Candidate must also pass schema checks and the 500 ms serving-latency threshold. |
 | **Authority to promote the champion** | MLOps Lead (Nguyệt) and AI Lead (Thiện)                                                                                                                                                                                                                                                                                                      |
-| **Rollback condition**                | Roll back to the previous stable version if serving latency exceeds 500 ms. The quality-based rollback threshold must be calibrated using the champion's error on Hoàng Thiện's 101,836-sample test set; do not derive it from the one-week sample. MLOps switches the `@champion` alias to the previous stable version via the MLflow UI. |
-| **Retraining history retention**      | Retain experiment logs, evaluation metrics, and model versions in MLflow for at least 90–180 days (always keeping `@champion` and last known good version)                                                                                                                                                                                  |
+| **Rollback condition**                | Roll back to `@previous_champion` (previous stable version) if serving latency exceeds 500 ms or production quality degrades beyond the calibrated threshold (calibrated using the champion's error on Hoàng Thiện's 101,836-sample test set; do not derive it from the one-week sample). MLOps restores `@champion` to the previous stable version and calls `POST /reload`. |
+| **Rollback cooldown**                 | **30 minutes** between standard post-deployment quality/latency rollbacks (independent of the 24-hour retraining cooldown in §6.2). Promotion Compensation (§6.3.1) is exempt from this cooldown.                                                                                                                                             |
+| **Rollback tagging**                  | When rolling back due to model quality or latency violations, MLOps tags the rejected Model Version in MLflow Registry with `rollback_rejected=true`, `rollback_reason`, and `rollback_at` (ISO 8601 UTC) to prevent automatic re-promotion.                                                                                                    |
+| **Retraining history retention**      | Retain experiment logs, evaluation metrics, and model versions in MLflow for at least 90–180 days (always keeping `@champion`, `@previous_champion`, and last known good version)                                                                                                                                                           |
+
+#### 6.3.1. Promotion Compensation
+
+When `@champion` alias promotion in MLflow Registry has already been attempted or completed, the workflow must protect Serving from remaining in an inconsistent state:
+
+- **Serving reload failure after promotion:** If promotion succeeds in MLflow Registry but `POST /reload` on Serving fails (e.g., timeout, connection error, or HTTP 5xx), immediately restore the prior `@champion` (`@previous_champion`) in MLflow Registry.
+- **Serving loads unexpected version:** If `POST /reload` completes but Serving reports an active `model_version` that does not match the newly promoted candidate version, immediately restore the prior `@champion` (`@previous_champion`).
+- **No prior Champion existed:** If there was no previous `@champion` before the promotion attempt (initial deployment), remove/delete the `@champion` alias from MLflow Registry instead of pointing to a non-existent version.
+- **Post-restore Serving reload and verification:** After restoring the prior `@champion` alias (when a previous Champion existed), immediately call `POST /reload` on Serving and verify (via reload response / `GET /health`) that Serving is actively running the restored previous Champion version.
+- **No rejection tags on infrastructure/Serving errors:** Do **not** attach `rollback_rejected=true` to the candidate Model Version if the failure was caused solely by Serving or infrastructure/configuration issues (rather than model quality or latency defects).
+- **Cooldown exemption vs. Circuit Breaker:** Promotion Compensation bypasses the standard 30-minute rollback cooldown so broken promotions are reverted immediately; however, bypassing the rollback cooldown does **not** disable the Circuit Breaker (repeated compensation or Serving failures must still trip alerts and halt further automated promotions until inspected).
 
 #### 6.4. Retraining Workflow
 
@@ -508,7 +535,7 @@
 | 4   | **Serving API**        | Build the API with FastAPI and package it in Docker. Load the model from MLflow Model Registry through the `@champion` alias. Support `/predict`, `/health`, and `/docs`.                                                                                                                                                                                                                                                                                               | MLOps, AI                | 2026-11-21         |
 | 5   | **Monitoring Metrics** | Set up Python OpenTelemetry SDK → OTel Collector → Prometheus → Grafana. The first test metric is the `prediction_error` histogram. The Grafana dashboard calculates rolling 1-minute MAE using PromQL.                                                                                                                                                                                                                                                                    | MLOps, AI, Data Pipeline | 2026-11-21         |
 | 6   | **Drift Event**        | Pending - Sprint 2 *(ADWIN and DDM have only been tested in the Elec2 notebook; the event schema has not yet been agreed.)*                                                                                                                                                                                                                                                                                                                                                   | AI, MLOps                | Pending - Sprint 2 |
-| 7   | **Retraining Policy**  | Weekly scheduled retraining (every 7 days) and drift-triggered retraining when `trigger_retraining = true`, subject to a 24-hour cooldown. Detailed drift thresholds and automated integration remain pending for Sprint 2.                                                                                                                                                                                                                                                   | AI, MLOps                | 2026-11-25         |
+| 7   | **Retraining Policy, Lifecycle & Compensation** | Weekly scheduled retraining (every 7 days) and drift-triggered retraining (`trigger_retraining = true`) with a 24-hour retraining cooldown (independent of the 30-minute rollback cooldown). Two-tier promotion gate: Tier 1 requires candidate MAE and RMSE both lower than Persistence; Tier 2 requires MAE >= 2% lower than `@champion`, RMSE <= 1% higher, serving latency <= 500 ms, and valid schema. Tracks `@previous_champion`, applies `rollback_rejected=true`/`rollback_reason`/`rollback_at` tags on quality/latency rollbacks, and enforces Promotion Compensation (§6.3.1) on Serving reload failures/version mismatches. | MLOps, AI, Data Pipeline | 2026-12-01 |
 
 ### Outstanding Issues
 
@@ -517,6 +544,7 @@
 | 1   | Agree on extended Feature Table features (the `pm25_lag_*` columns, `rainfall`, and derived `hour` / `weekday` fields), as well as missing-value and outlier handling policies for the model. | Data Pipeline & AI  | Resolved (15 core columns + 8 base columns standardized on 2026-11-21) |
 | 2   | Finalize the official Request/Response schema for the PM2.5 Serving API, replacing the current dummy Breast Cancer schema.                                                                            | MLOps & AI          | Resolved (Implemented in serving/main.py on 2026-11-21)                |
 | 3   | Finalize the Drift Event schema over the Message Queue (Kafka/Redpanda) and the conditions for triggering automated retraining.                                                                       | AI & MLOps          | Pending - Sprint 2                                                     |
+| 4   | Finalize Fast Path monitoring/alerting thresholds (§5.1, §5.3) after experimental validation.                                                                                                          | AI & MLOps          | Proposed — Pending validation                                          |
 
 ---
 
