@@ -2,6 +2,9 @@ import argparse
 import json
 import os
 import sys
+import urllib.error
+import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -13,11 +16,34 @@ from mlflow.tracking import MlflowClient
 
 REQUIRED_METRICS = ("mae", "rmse", "persistence_mae", "persistence_rmse")
 DEFAULT_PREVIOUS_ALIAS = "previous_champion"
-# CỜ gắn metadata để đánh dấu rollback/rejected
+DEFAULT_SERVING_URL = "http://localhost:8000"
+DEFAULT_SERVING_TIMEOUT = 10
+DEFAULT_CIRCUIT_BREAKER_LIMIT = 2
+# Cờ gắn metadata để đánh dấu rollback/rejected và promotion
 TAG_ROLLBACK_REJECTED = "rollback_rejected"
 TAG_PROMOTED_AT = "promoted_at"
 TAG_PROMOTED_FROM = "promoted_from_version"
 TAG_VERIFICATION_STATUS = "verification_status"
+
+EVENT_MODEL_PROMOTION = "MODEL_PROMOTION"
+EVENT_PROMOTION_COMPENSATION = "PROMOTION_COMPENSATION"
+
+
+@dataclass
+class CompensationResult:
+    """Kết quả thực thi Promotion Compensation (§6.3.1 CONTRACTS.md)."""
+
+    compensated: bool
+    had_previous_champion: bool
+    candidate_version: str
+    restored_champion_version: str | None = None
+    restored_previous_alias_version: str | None = None
+    alias_deleted: bool = False
+    reload_status: str = "SKIPPED"
+    health_verified: bool | None = None
+    serving_active_version: str | None = None
+    reason: str = ""
+    details: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -30,6 +56,10 @@ class VerificationResult:
     candidate_run_id: str | None = None
     champion_version: str | None = None
     previous_champion_saved: str | None = None
+    reload_status: str = "SKIPPED"
+    serving_active_version: str | None = None
+    compensated: bool = False
+    compensation_verified: bool | None = None
     reason: str = ""
     details: dict[str, Any] = field(default_factory=dict)
 
@@ -163,6 +193,367 @@ def record_promotion_audit(
         return False
 
 
+def count_consecutive_compensations(
+    model_name: str,
+    audit_file: Path | None = None,
+) -> int:
+    """Đếm số lần PROMOTION_COMPENSATION liên tiếp gần nhất (reset khi có MODEL_PROMOTION)."""
+    target_file = audit_file or get_default_promotion_audit_file()
+    if not target_file.exists():
+        return 0
+
+    try:
+        lines = target_file.read_text(encoding="utf-8").splitlines()
+    except Exception:
+        return 0
+
+    streak = 0
+    for line in reversed(lines):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if record.get("dry_run"):
+            continue
+        if record.get("model_name") != model_name:
+            continue
+
+        event = record.get("event")
+        if event == EVENT_PROMOTION_COMPENSATION:
+            streak += 1
+        elif event == EVENT_MODEL_PROMOTION:
+            break
+    return streak
+
+
+def check_promotion_circuit_breaker(
+    model_name: str,
+    max_consecutive_compensations: int = DEFAULT_CIRCUIT_BREAKER_LIMIT,
+    audit_file: Path | None = None,
+) -> tuple[bool, int, str]:
+    """Kiểm tra Circuit Breaker chống lặp vô hạn khi Promotion Compensation xảy ra liên tiếp."""
+    if max_consecutive_compensations <= 0:
+        return True, 0, "Promotion Circuit Breaker đã tắt."
+
+    streak = count_consecutive_compensations(model_name=model_name, audit_file=audit_file)
+    if streak >= max_consecutive_compensations:
+        msg = (
+            f"CIRCUIT BREAKER OPEN (P1 ALERT): Đã xảy ra {streak} lần Promotion Compensation "
+            f"liên tiếp cho '{model_name}' (ngưỡng: {max_consecutive_compensations}). "
+            "Tạm dừng auto-promotion để MLOps kiểm tra Serving/hạ tầng "
+            "(dùng --force sau khi đã khắc phục sự cố)."
+        )
+        return False, streak, msg
+    return (
+        True,
+        streak,
+        f"Circuit Breaker CLOSED ({streak}/{max_consecutive_compensations} compensation liên tiếp).",
+    )
+
+
+def trigger_serving_reload(
+    serving_url: str,
+    admin_token: str | None = None,
+    timeout: int = DEFAULT_SERVING_TIMEOUT,
+) -> tuple[bool, str | None, str]:
+    """Gửi POST /reload tới Serving API và đọc model_version thực tế sau khi nạp."""
+    reload_url = f"{serving_url.rstrip('/')}/reload"
+    print(f"[*] Đang gửi tín hiệu Hot-Reload đến: {reload_url}...")
+    headers = {"Content-Type": "application/json"}
+    if admin_token:
+        headers["X-Admin-Token"] = admin_token
+
+    try:
+        req = urllib.request.Request(
+            reload_url,
+            data=b"",
+            headers=headers,
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            if resp.status != 200:
+                print(f"[!] Serving API trả về mã HTTP {resp.status} khi reload.")
+                return False, None, f"HTTP_{resp.status}"
+            data = json.loads(resp.read().decode("utf-8"))
+            status = data.get("status")
+            raw_ver = data.get("model_version")
+            reloaded_ver = str(raw_ver) if raw_ver is not None and str(raw_ver).strip() else None
+            if status != "reloaded":
+                print(f"[!] Serving API trả về trạng thái reload bất thường: {status}")
+                return False, reloaded_ver, f"UNEXPECTED_STATUS:{status}"
+            print(
+                f"[*] Serving API phản hồi POST /reload (HTTP 200) | Active Version: {reloaded_ver}"
+            )
+            return True, reloaded_ver, "SUCCESS"
+    except urllib.error.HTTPError as ex:
+        print(f"[!] Lỗi HTTP khi gọi POST {reload_url}: HTTP {ex.code} ({ex.reason})")
+        return False, None, f"HTTP_{ex.code}"
+    except Exception as ex:
+        print(f"[!] Lỗi kết nối/timeout khi gọi POST {reload_url}: {ex}")
+        return False, None, f"FAILED:{ex}"
+
+
+def verify_serving_health(
+    serving_url: str,
+    expected_version: str,
+    timeout: int = DEFAULT_SERVING_TIMEOUT,
+) -> tuple[bool, str | None, str]:
+    """Kiểm tra GET /health để xác nhận Serving đã nạp và chạy đúng model_version."""
+    health_url = f"{serving_url.rstrip('/')}/health"
+    try:
+        req = urllib.request.Request(health_url, method="GET")
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            if resp.status != 200:
+                return False, None, f"HEALTH_HTTP_{resp.status}"
+            data = json.loads(resp.read().decode("utf-8"))
+            model_loaded = data.get("model_loaded") is True
+            raw_ver = data.get("model_version")
+            active_ver = str(raw_ver) if raw_ver is not None and str(raw_ver).strip() else None
+            if not model_loaded:
+                return False, active_ver, "MODEL_NOT_LOADED"
+            if active_ver != str(expected_version):
+                return (
+                    False,
+                    active_ver,
+                    f"HEALTH_VERSION_MISMATCH:expected={expected_version},actual={active_ver}",
+                )
+            return True, active_ver, "VERIFIED"
+    except urllib.error.HTTPError as ex:
+        return False, None, f"HEALTH_HTTP_{ex.code}"
+    except Exception as ex:
+        return False, None, f"HEALTH_FAILED:{ex}"
+
+
+def get_existing_alias_version(
+    client: MlflowClient,
+    model_name: str,
+    alias: str,
+) -> str | None:
+    """Đọc version hiện tại của một alias trên MLflow Registry (trả None nếu chưa tồn tại)."""
+    try:
+        mv = client.get_model_version_by_alias(name=model_name, alias=alias)
+        version = getattr(mv, "version", None)
+        return str(version) if version is not None and str(version) != "None" else None
+    except Exception:
+        return None
+
+
+def _attach_promotion_tags(
+    client: MlflowClient,
+    model_name: str,
+    candidate_version: str,
+    promoted_at: str,
+    previous_champion_version: str | None = None,
+) -> None:
+    """Gắn metadata tags lên phiên bản đã thăng hạng thành công."""
+    tags_to_set = {
+        TAG_PROMOTED_AT: promoted_at,
+        TAG_VERIFICATION_STATUS: "passed",
+    }
+    if previous_champion_version:
+        tags_to_set[TAG_PROMOTED_FROM] = previous_champion_version
+
+    for key, value in tags_to_set.items():
+        try:
+            client.set_model_version_tag(
+                name=model_name,
+                version=candidate_version,
+                key=key,
+                value=value,
+            )
+        except Exception as ex:
+            print(f"[!] Cảnh báo: Không thể gắn tag '{key}' lên Version {candidate_version}: {ex}")
+
+
+def _reload_and_verify_serving(
+    expected_version: str,
+    serving_url: str,
+    admin_token: str | None,
+    serving_timeout: int,
+    reload_fn: Callable[[str, str | None, int], tuple[bool, str | None, str]],
+    health_fn: Callable[[str, str, int], tuple[bool, str | None, str]],
+) -> tuple[bool, str, str | None, str | None]:
+    """Gọi POST /reload và xác minh GET /health khớp expected_version.
+
+    Returns:
+        (verified_ok, reload_status, active_version, failure_reason)
+    """
+    reload_ok, reloaded_ver, reload_detail = reload_fn(serving_url, admin_token, serving_timeout)
+    if not reload_ok:
+        return False, reload_detail, None, f"Serving POST /reload thất bại ({reload_detail})."
+    if reloaded_ver != expected_version:
+        return (
+            False,
+            "VERSION_MISMATCH",
+            reloaded_ver,
+            f"Serving nạp sai version sau POST /reload: "
+            f"mong đợi '{expected_version}', thực tế '{reloaded_ver}'.",
+        )
+    health_ok, health_ver, health_detail = health_fn(serving_url, expected_version, serving_timeout)
+    if not health_ok:
+        return (
+            False,
+            "HEALTH_MISMATCH",
+            health_ver,
+            f"Serving GET /health không xác nhận được Version {expected_version} ({health_detail}).",
+        )
+    return True, "SUCCESS", health_ver or reloaded_ver, None
+
+
+def compensate_failed_promotion(
+    client: MlflowClient,
+    model_name: str,
+    candidate_version: str,
+    reason: str,
+    champion_alias: str = "champion",
+    previous_alias: str = DEFAULT_PREVIOUS_ALIAS,
+    previous_champion_version: str | None = None,
+    prior_previous_alias_version: str | None = None,
+    previous_alias_was_modified: bool = False,
+    serving_url: str = DEFAULT_SERVING_URL,
+    admin_token: str | None = None,
+    serving_timeout: int = DEFAULT_SERVING_TIMEOUT,
+    audit_file: Path | None = None,
+    reload_fn: Callable[[str, str | None, int], tuple[bool, str | None, str]] | None = None,
+    health_fn: Callable[[str, str, int], tuple[bool, str | None, str]] | None = None,
+    candidate_run_id: str | None = None,
+) -> CompensationResult:
+    """Thực thi Promotion Compensation (§6.3.1): khôi phục alias cũ (hoặc xóa @champion),
+    reload + verify /health, KHÔNG gắn rollback_rejected=true, miễn rollback cooldown 30 phút.
+    """
+    active_reload_fn = reload_fn or trigger_serving_reload
+    active_health_fn = health_fn or verify_serving_health
+    had_previous = (
+        previous_champion_version is not None and str(previous_champion_version) != "None"
+    )
+    comp_ts = datetime.now(timezone.utc).isoformat()
+
+    print("\n" + "!" * 85)
+    print(f"{'KÍCH HOẠT PROMOTION COMPENSATION (§6.3.1 CONTRACTS.md)':^85}")
+    print("!" * 85)
+    print(f"[!] Nguyên nhân          : {reason}")
+    print(f"[!] Candidate bị hoàn tác: Version {candidate_version} (KHÔNG gắn rollback_rejected)")
+
+    compensated = False
+    restored_champ_ver: str | None = None
+    restored_prev_ver: str | None = None
+    alias_deleted = False
+    comp_reload_status = "SKIPPED"
+    comp_health_verified: bool | None = False
+    comp_active_ver: str | None = None
+    result_reason = reason
+    details: dict[str, Any] = {}
+
+    if had_previous:
+        prev_champ_str = str(previous_champion_version)
+        try:
+            client.set_registered_model_alias(
+                name=model_name, alias=champion_alias, version=prev_champ_str
+            )
+            restored_champ_ver = prev_champ_str
+            compensated = True
+            print(f"[*] Đã khôi phục '@{champion_alias}' -> Version {prev_champ_str} trên MLflow.")
+        except Exception as ex:
+            result_reason = f"P1 ALERT: Không thể khôi phục '@{champion_alias}': {ex}"
+            print(f"[✗] {result_reason}")
+            details["mlflow_restore_error"] = str(ex)
+
+        if compensated and previous_alias_was_modified:
+            try:
+                if prior_previous_alias_version is not None and str(
+                    prior_previous_alias_version
+                ) not in ("None", prev_champ_str):
+                    restored_prev_ver = str(prior_previous_alias_version)
+                    client.set_registered_model_alias(
+                        name=model_name, alias=previous_alias, version=restored_prev_ver
+                    )
+                    print(f"[*] Đã khôi phục '@{previous_alias}' -> Version {restored_prev_ver}.")
+                else:
+                    client.delete_registered_model_alias(name=model_name, alias=previous_alias)
+                    print(f"[*] Đã gỡ '@{previous_alias}' về trạng thái ban đầu.")
+            except Exception as ex:
+                print(f"[!] Cảnh báo: Không thể khôi phục '@{previous_alias}' ({ex}).")
+                details["previous_alias_restore_warning"] = str(ex)
+
+        if compensated:
+            r_ok, r_ver, r_detail = active_reload_fn(serving_url, admin_token, serving_timeout)
+            h_ok, h_ver, h_detail = active_health_fn(serving_url, prev_champ_str, serving_timeout)
+            comp_active_ver = h_ver if h_ver is not None else r_ver
+            details.update(
+                {"compensation_reload_detail": r_detail, "compensation_health_detail": h_detail}
+            )
+            r_matches = r_ok and r_ver == prev_champ_str
+            comp_reload_status = (
+                f"VERSION_MISMATCH:{r_ver}"
+                if (r_ok and r_ver != prev_champ_str)
+                else ("SUCCESS" if r_ok else r_detail)
+            )
+            comp_health_verified = r_matches and h_ok
+            if comp_health_verified:
+                print(
+                    f"[✓] XÁC MINH BÙ TRỪ THÀNH CÔNG: Serving đang chạy đúng Version {prev_champ_str}."
+                )
+            else:
+                print(
+                    f"[!!!] P1 ALERT: MLflow đã về Version {prev_champ_str}, NHƯNG Serving không "
+                    f"xác minh được (reload={comp_reload_status}, health={h_detail})."
+                )
+    else:
+        try:
+            client.delete_registered_model_alias(name=model_name, alias=champion_alias)
+            compensated = True
+            alias_deleted = True
+            comp_reload_status = "NOT_REQUIRED"
+            comp_health_verified = None
+            print(f"[*] Lần deploy đầu -> Đã xóa alias '@{champion_alias}' khỏi MLflow.")
+        except Exception as ex:
+            result_reason = f"P1 ALERT: Không thể xóa alias '@{champion_alias}': {ex}"
+            print(f"[✗] {result_reason}")
+            details["mlflow_delete_alias_error"] = str(ex)
+
+    record_promotion_audit(
+        {
+            "timestamp": comp_ts,
+            "event": EVENT_PROMOTION_COMPENSATION,
+            "dry_run": False,
+            "model_name": model_name,
+            "champion_alias": champion_alias,
+            "previous_alias": previous_alias,
+            "candidate_version": candidate_version,
+            "candidate_run_id": candidate_run_id,
+            "had_previous_champion": had_previous,
+            "compensated": compensated,
+            "restored_champion_version": restored_champ_ver,
+            "restored_previous_alias_version": restored_prev_ver,
+            "alias_deleted": alias_deleted,
+            "reason": reason,
+            "rejected_tagged": False,
+            "compensation_reload_status": comp_reload_status,
+            "compensation_health_verified": comp_health_verified,
+            "serving_active_version": comp_active_ver,
+        },
+        audit_file=audit_file,
+    )
+    print("!" * 85 + "\n")
+
+    return CompensationResult(
+        compensated=compensated,
+        had_previous_champion=had_previous,
+        candidate_version=candidate_version,
+        restored_champion_version=restored_champ_ver,
+        restored_previous_alias_version=restored_prev_ver,
+        alias_deleted=alias_deleted,
+        reload_status=comp_reload_status,
+        health_verified=comp_health_verified,
+        serving_active_version=comp_active_ver,
+        reason=result_reason,
+        details=details,
+    )
+
+
 # lưu @previous_champion trước rồi mới gán @champion cho phiên bản mới
 def promote_candidate_version(
     client: MlflowClient,
@@ -174,6 +565,8 @@ def promote_candidate_version(
     candidate_run_id: str | None = None,
     dry_run: bool = False,
     audit_file: Path | None = None,
+    attach_metadata: bool = True,
+    record_audit: bool = True,
 ) -> tuple[bool, str | None]:
     prev_saved: str | None = None
     should_save_previous = (
@@ -211,46 +604,44 @@ def promote_candidate_version(
         version=candidate_version,
     )
     print(
-        f"[★] ĐÃ THĂNG HẠNG THÀNH CÔNG: Model '{model_name}' Version {candidate_version} "
-        f"đã được gán alias '@{champion_alias}' trong MLflow Model Registry."
+        f"[★] ĐÃ GÁN ALIAS THĂNG HẠNG: Model '{model_name}' Version {candidate_version} "
+        f"-> '@{champion_alias}' trong MLflow Model Registry."
     )
 
-    # Bước 3: Gắn metadata tags phục vụ Bake Window và truy vết
     promoted_at = datetime.now(timezone.utc).isoformat()
-    tags_to_set = {
-        TAG_PROMOTED_AT: promoted_at,
-        TAG_VERIFICATION_STATUS: "passed",
-    }
-    if prev_saved:
-        tags_to_set[TAG_PROMOTED_FROM] = prev_saved
+    if attach_metadata:
+        # Bước 3: Gắn metadata tags phục vụ Bake Window và truy vết
+        _attach_promotion_tags(
+            client=client,
+            model_name=model_name,
+            candidate_version=candidate_version,
+            promoted_at=promoted_at,
+            previous_champion_version=prev_saved,
+        )
 
-    for key, value in tags_to_set.items():
-        try:
-            client.set_model_version_tag(
-                name=model_name,
-                version=candidate_version,
-                key=key,
-                value=value,
-            )
-        except Exception as ex:
-            print(f"[!] Cảnh báo: Không thể gắn tag '{key}' lên Version {candidate_version}: {ex}")
+    if record_audit:
+        # Bước 4: Ghi Audit Trail
+        record_promotion_audit(
+            {
+                "timestamp": promoted_at,
+                "event": EVENT_MODEL_PROMOTION,
+                "dry_run": False,
+                "model_name": model_name,
+                "champion_alias": champion_alias,
+                "previous_alias": previous_alias,
+                "promoted_version": candidate_version,
+                "previous_champion_version": prev_saved,
+                "candidate_run_id": candidate_run_id,
+                "reload_triggered": False,
+                "reload_status": "SKIPPED",
+            },
+            audit_file=audit_file,
+        )
+        print(
+            "[*] Gợi ý: Hãy gửi 'POST /reload' (hoặc chạy kèm --trigger-reload) "
+            "để kích hoạt model mới và bật Promotion Compensation."
+        )
 
-    # Bước 4: Ghi Audit Trail
-    record_promotion_audit(
-        {
-            "timestamp": promoted_at,
-            "event": "MODEL_PROMOTION",
-            "model_name": model_name,
-            "champion_alias": champion_alias,
-            "previous_alias": previous_alias,
-            "promoted_version": candidate_version,
-            "previous_champion_version": prev_saved,
-            "candidate_run_id": candidate_run_id,
-        },
-        audit_file=audit_file,
-    )
-
-    print("[*] Gợi ý: Hãy gửi 'POST /reload' đến API Serving để kích hoạt model mới tức thì.")
     return True, prev_saved
 
 
@@ -265,6 +656,14 @@ def verify_and_promote(
     allow_rejected: bool = False,
     dry_run: bool = False,
     audit_file: Path | None = None,
+    trigger_reload: bool = False,
+    serving_url: str = DEFAULT_SERVING_URL,
+    serving_timeout: int = DEFAULT_SERVING_TIMEOUT,
+    admin_token: str | None = None,
+    max_consecutive_compensations: int = DEFAULT_CIRCUIT_BREAKER_LIMIT,
+    force: bool = False,
+    reload_fn: Callable[[str, str | None, int], tuple[bool, str | None, str]] | None = None,
+    health_fn: Callable[[str, str, int], tuple[bool, str | None, str]] | None = None,
 ) -> VerificationResult:
     """Thực thi trọn gói quy trình kiểm chứng 2 lớp và (tùy chọn) thăng hạng."""
     print(f"[*] Kiểm chứng Model: {model_name}")
@@ -367,6 +766,23 @@ def verify_and_promote(
         return VerificationResult(
             passed=False,
             gate_failed="blacklisted_version",
+            candidate_version=resolved_ver_str,
+            candidate_run_id=resolved_run_id,
+            champion_version=champion_ver_str,
+            reason=msg,
+        )
+
+    # Guardrail: Chỉ chấp nhận Model Version ở trạng thái READY (đồng bộ rollback_champion.py)
+    cand_status = getattr(cand_model_obj, "status", None) if cand_model_obj is not None else None
+    if cand_status not in ("READY", None):
+        msg = (
+            f"Candidate Version {resolved_ver_str} đang ở trạng thái '{cand_status}', "
+            "chưa sẵn sàng để phục vụ (chỉ chấp nhận 'READY')."
+        )
+        print(f"[✗] CHẶN BỞI GUARDRAIL: {msg}")
+        return VerificationResult(
+            passed=False,
+            gate_failed="candidate_not_ready",
             candidate_version=resolved_ver_str,
             candidate_run_id=resolved_run_id,
             champion_version=champion_ver_str,
@@ -533,8 +949,40 @@ def verify_and_promote(
 
     promoted = False
     prev_saved: str | None = None
+    reload_status = "SKIPPED"
+    serving_active_ver: str | None = None
     if promote:
         if resolved_ver_str and resolved_ver_str != "Candidate":
+            if trigger_reload and not force:
+                cb_ok, cb_streak, cb_msg = check_promotion_circuit_breaker(
+                    model_name=model_name,
+                    max_consecutive_compensations=max_consecutive_compensations,
+                    audit_file=audit_file,
+                )
+                if not cb_ok:
+                    print(f"[✗] {cb_msg}")
+                    return VerificationResult(
+                        passed=False,
+                        dry_run=dry_run,
+                        gate_failed="circuit_breaker_open",
+                        candidate_version=resolved_ver_str,
+                        candidate_run_id=resolved_run_id,
+                        champion_version=champion_ver_str,
+                        reload_status="BLOCKED_CIRCUIT_BREAKER",
+                        reason=cb_msg,
+                        details={**eval_res, "consecutive_compensations": cb_streak},
+                    )
+
+            prior_previous_ver: str | None = None
+            if (
+                trigger_reload
+                and not dry_run
+                and champion_ver_str not in (None, "None", resolved_ver_str)
+            ):
+                prior_previous_ver = get_existing_alias_version(client, model_name, previous_alias)
+                if prior_previous_ver == champion_ver_str:
+                    prior_previous_ver = None
+
             try:
                 promoted, prev_saved = promote_candidate_version(
                     client=client,
@@ -546,6 +994,8 @@ def verify_and_promote(
                     candidate_run_id=resolved_run_id,
                     dry_run=dry_run,
                     audit_file=audit_file,
+                    attach_metadata=not trigger_reload,
+                    record_audit=not trigger_reload,
                 )
             except Exception as ex:
                 msg = f"Lỗi khi gán alias trên MLflow: {ex}"
@@ -559,6 +1009,104 @@ def verify_and_promote(
                     reason=msg,
                     details=eval_res,
                 )
+
+            if trigger_reload and dry_run:
+                reload_status = "DRY_RUN"
+                print(
+                    f"[DRY-RUN] Sẽ gửi POST {serving_url.rstrip('/')}/reload và xác minh "
+                    f"GET /health == Version {resolved_ver_str}."
+                )
+            elif trigger_reload:
+                active_reload_fn = reload_fn or trigger_serving_reload
+                active_health_fn = health_fn or verify_serving_health
+                verified_ok, reload_status, serving_active_ver, failure_reason = (
+                    _reload_and_verify_serving(
+                        expected_version=resolved_ver_str,
+                        serving_url=serving_url,
+                        admin_token=admin_token,
+                        serving_timeout=serving_timeout,
+                        reload_fn=active_reload_fn,
+                        health_fn=active_health_fn,
+                    )
+                )
+                if verified_ok:
+                    promoted_at = datetime.now(timezone.utc).isoformat()
+                    _attach_promotion_tags(
+                        client, model_name, resolved_ver_str, promoted_at, prev_saved
+                    )
+                    record_promotion_audit(
+                        {
+                            "timestamp": promoted_at,
+                            "event": EVENT_MODEL_PROMOTION,
+                            "dry_run": False,
+                            "model_name": model_name,
+                            "champion_alias": champion_alias,
+                            "previous_alias": previous_alias,
+                            "promoted_version": resolved_ver_str,
+                            "previous_champion_version": prev_saved,
+                            "candidate_run_id": resolved_run_id,
+                            "reload_triggered": True,
+                            "reload_status": "SUCCESS",
+                            "serving_active_version": serving_active_ver,
+                        },
+                        audit_file=audit_file,
+                    )
+                    print(f"[✓] XÁC MINH SERVING THÀNH CÔNG: Version {resolved_ver_str}.\n")
+                else:
+                    comp_res = compensate_failed_promotion(
+                        client=client,
+                        model_name=model_name,
+                        candidate_version=resolved_ver_str,
+                        reason=failure_reason or "Serving reload verification failed.",
+                        champion_alias=champion_alias,
+                        previous_alias=previous_alias,
+                        previous_champion_version=champion_ver_str,
+                        prior_previous_alias_version=prior_previous_ver,
+                        previous_alias_was_modified=prev_saved is not None,
+                        serving_url=serving_url,
+                        admin_token=admin_token,
+                        serving_timeout=serving_timeout,
+                        audit_file=audit_file,
+                        reload_fn=active_reload_fn,
+                        health_fn=active_health_fn,
+                        candidate_run_id=resolved_run_id,
+                    )
+                    comp_verified = comp_res.compensated and (
+                        comp_res.health_verified is True or comp_res.alias_deleted
+                    )
+                    if max_consecutive_compensations > 0:
+                        streak = count_consecutive_compensations(model_name, audit_file)
+                        if streak >= max_consecutive_compensations:
+                            print(
+                                f"[!!!] P1 ALERT: Circuit Breaker OPEN sau {streak} lần "
+                                f"Promotion Compensation liên tiếp cho '{model_name}'."
+                            )
+                    return VerificationResult(
+                        passed=False,
+                        promoted=False,
+                        gate_failed="promotion_compensation",
+                        candidate_version=resolved_ver_str,
+                        candidate_run_id=resolved_run_id,
+                        champion_version=champion_ver_str,
+                        reload_status=reload_status,
+                        serving_active_version=comp_res.serving_active_version,
+                        compensated=comp_res.compensated,
+                        compensation_verified=comp_verified,
+                        reason=f"Promotion thất bại và đã chạy Compensation: {failure_reason}",
+                        details={
+                            **eval_res,
+                            "compensation": {
+                                "had_previous_champion": comp_res.had_previous_champion,
+                                "restored_champion_version": comp_res.restored_champion_version,
+                                "restored_previous_alias_version": (
+                                    comp_res.restored_previous_alias_version
+                                ),
+                                "alias_deleted": comp_res.alias_deleted,
+                                "reload_status": comp_res.reload_status,
+                                "health_verified": comp_res.health_verified,
+                            },
+                        },
+                    )
         else:
             print(
                 "[!] Lưu ý: Model Candidate chưa có Version số cụ thể trong Registry nên "
@@ -573,6 +1121,8 @@ def verify_and_promote(
         candidate_run_id=resolved_run_id,
         champion_version=champion_ver_str,
         previous_champion_saved=prev_saved,
+        reload_status=reload_status,
+        serving_active_version=serving_active_ver,
         reason="Candidate đạt toàn bộ tiêu chuẩn kiểm chứng.",
         details=eval_res,
     )
@@ -626,6 +1176,46 @@ def build_parser() -> argparse.ArgumentParser:
         help="Tự động lưu @previous_champion và cập nhật @champion nếu đạt tiêu chuẩn",
     )
     parser.add_argument(
+        "--trigger-reload",
+        action="store_true",
+        default=os.getenv("TRIGGER_RELOAD", "false").lower() in ("true", "1", "yes"),
+        help=(
+            "Gửi POST /reload và xác minh GET /health sau khi promote; tự động chạy "
+            "Promotion Compensation (§6.3.1) nếu reload lỗi hoặc load sai version"
+        ),
+    )
+    parser.add_argument(
+        "--serving-url",
+        type=str,
+        default=os.getenv("SERVING_URL", DEFAULT_SERVING_URL),
+        help=f"URL của Serving API để reload và kiểm tra /health (mặc định: '{DEFAULT_SERVING_URL}')",
+    )
+    parser.add_argument(
+        "--serving-timeout",
+        type=int,
+        default=int(os.getenv("SERVING_TIMEOUT", str(DEFAULT_SERVING_TIMEOUT))),
+        help=f"Timeout (giây) khi gọi Serving API (mặc định: {DEFAULT_SERVING_TIMEOUT})",
+    )
+    parser.add_argument(
+        "--max-consecutive-compensations",
+        type=int,
+        default=int(
+            os.getenv("PROMOTION_CIRCUIT_BREAKER_LIMIT", str(DEFAULT_CIRCUIT_BREAKER_LIMIT))
+        ),
+        help=(
+            "Ngưỡng Circuit Breaker chặn auto-promotion sau N lần Promotion Compensation "
+            f"liên tiếp (mặc định: {DEFAULT_CIRCUIT_BREAKER_LIMIT}; đặt 0 để tắt)"
+        ),
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help=(
+            "Bỏ qua Promotion Circuit Breaker khi chạy kèm --trigger-reload "
+            "(chỉ dùng sau khi đã khắc phục sự cố Serving/hạ tầng)"
+        ),
+    )
+    parser.add_argument(
         "--allow-rejected",
         action="store_true",
         help="Cho phép kiểm chứng lại phiên bản đang gắn tag rollback_rejected=true",
@@ -661,6 +1251,12 @@ def main(argv: list[str] | None = None) -> int:
         promote=args.promote,
         allow_rejected=args.allow_rejected,
         dry_run=args.dry_run,
+        trigger_reload=args.trigger_reload,
+        serving_url=args.serving_url,
+        serving_timeout=args.serving_timeout,
+        admin_token=os.getenv("ADMIN_API_TOKEN"),
+        max_consecutive_compensations=args.max_consecutive_compensations,
+        force=args.force,
     )
     return 0 if result.passed else 1
 
