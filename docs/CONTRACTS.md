@@ -75,6 +75,20 @@
 | **Data updates / corrections** | Idempotent ingestion keyed by `(station_id, event_time)`. MinIO Parquet uploads skip existing objects by default and overwrite only when explicitly run with `--force` (updating `manifest.json`).                                                                                                           |
 | **Data validation**            | Validate schema, data types, primary keys, and hourly timestamp alignment through `ingest/feature_contract.py`; check data completeness and gaps using `verify_vietnam_data.py`.                                                                                                                               |
 
+**Incoming observation batches.** Call `ingest.sources.load_observations(source, config,
+start_utc=..., end_utc=...)` before passing source observations to processing.
+One batch is all selected station rows in one call, after the source join and
+optional half-open UTC window. The missing rate is the total number of missing
+cells across the six numeric base columns divided by `6 × row count`. Exactly
+10% passes this check, and each numeric column must also have at most 50%
+missing rows. Above 10% overall, above 50% in any single numeric column, an empty
+batch, invalid keys, schema or physical values block admission. The caller receives an exception and the
+`ingest.sources` logger emits an ERROR named `data_quality_alert` to the
+application log (stderr by default). Historical per-station completeness
+measures valid hours against the expected timeline. Engineered features and
+their warm-up nulls are evaluated downstream.
+See [How to add a new data source](ingest_setup.md#how-to-add-a-new-data-source).
+
 #### 1.4. Handoff Between Teams
 
 - **Data Pipeline provides data at:** MinIO bucket `features` (`s3://features/`) or `data/sample/` (`openaq_pm25_hanoi_hcmc.csv`, `openmeteo_weather_hanoi_hcmc.csv`, `beijing_multisite_features.csv`); Beijing Parquet data at `s3://raw/beijing_pm25/`.
@@ -96,10 +110,10 @@
 | Item                         | Agreed Approach                                                                                                                                                                                                                                                                                                             |
 | :--------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Problem type**       | PM2.5 Forecasting                                                                                                                                                                                                                                                                                                           |
-| **Model algorithm**    | - Primary experiment: LightGBM Regressor (`LGBMRegressor`)- Baseline for comparison: Persistence model (uses the current PM2.5 value as the forecast for the future)- Current MLOps mock component: `RandomForestClassifier` trained on the Breast Cancer dataset                                                       |
+| **Model algorithm**    | - Primary experiment: LightGBM Regressor (`LGBMRegressor`)- Baseline for comparison: Persistence model (uses the current PM2.5 value as the forecast for the future)                                                    |
 | **Framework**          | LightGBM / Scikit-Learn                                                                                                                                                                                                                                                                                                     |
 | **Language / version** | Python 3.11                                                                                                                                                                                                                                                                                                                 |
-| **Input features**     | Current baseline notebook experiments use: `pm25_ug_m3`, `hour`, `dayofweek`, PM2.5 lags `pm25_lag1`, `pm25_lag2`, `pm25_lag3`, `pm25_lag6`, `pm25_lag12`, `pm25_lag24`, and weather lags (`temperature_c_lag1`, `relative_humidity_pct_lag1`, `wind_speed_m_s_lag1`, `wind_direction_deg_lag1`). |
+| **Input features**     | Standardized 13-feature schema (`pm25-13-v2-int64-calendar`): `station_id`, `pm25_ug_m3`, three PM2.5 lag features (`pm25_lag_1h`, `pm25_lag_3h`, `pm25_lag_24h`), three time-based features (`hour`, `weekday`, `month`), and five weather features (`temperature_c`, `relative_humidity_pct`, `wind_speed_m_s`, `wind_direction_deg`, `precipitation_mm`). |
 | **Prediction target**  | `predicted_pm25_ug_m3` (PM2.5 concentration at the forecast time)                                                                                                                                                                                                                                                         |
 | **Forecast horizon**   | 1 hour (1-hour-ahead forecast: `target_time = event_time + 1h`)                                                                                                                                                                                                                                                           |
 | **Output type**        | FLOAT (non-negative real number: `np.maximum(prediction, 0)`)                                                                                                                                                                                                                                                             |
@@ -138,9 +152,9 @@
 
 | Item                               | Agreed Approach                                                                                                                                                                                                                                                                                                                                                                                   |
 | :--------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Input schema**             | `station_id` (STRING), `timestamp` (STRING/ISO-8601), `pm25_ug_m3` (FLOAT), `pm25_lag_1h` (FLOAT), plus optional weather/time features (e.g., `temperature` (FLOAT), `humidity` (FLOAT), `wind_speed` (FLOAT)). The API must not restrict requests to a hardcoded list of 12 station IDs.                                                                                           |
+| **Input schema**             | `station_id` (STRING), `pm25_ug_m3` (FLOAT), `pm25_lag_1h` (FLOAT), `pm25_lag_3h` (FLOAT), `pm25_lag_24h` (FLOAT), `hour` (INT), `weekday` (INT), `month` (INT), (`temperature_c`, `relative_humidity_pct`, `wind_speed_m_s`, `wind_direction_deg`, `precipitation_mm`).                                                                             |
 | **Input format**             | JSON / DataFrame                                                                                                                                                                                                                                                                                                                                                                                  |
-| **Output schema**            | `station_id` (STRING), `target_time` (TIMESTAMP), `predicted_pm25_ug_m3` (FLOAT), `model_version` (STRING) *(as proposed in `docs/CONTRACTS.md`)*                                                                                                                                                                                                                                     |
+| **Output schema**            | `request_id` (STRING), `status` (STRING), `model_name` (STRING), `model_version` (STRING), `model_alias` (STRING), `target_time` (STRING / ARRAY), và `predictions` (LIST[FLOAT]) |
 | **Output format**            | JSON                                                                                                                                                                                                                                                                                                                                                                                              |
 | **Batch prediction**         | Supported                                                                                                                                                                                                                                                                                                                                                                                         |
 | **Missing feature handling** | Impute missing `pm25` lags using forward-fill / last known station value (or rolling mean); impute missing weather features using recent station median; reject request with HTTP 422/400 if core identifiers (`station_id`, `timestamp`) or all required features are missing. AI is responsible for encoding `station_id` in the model preprocessing pipeline before logging the model. |
@@ -148,13 +162,38 @@
 **Example input:**
 
 ```json
-{"pm25_ug_m3": 35.2, "pm25_lag_1h": 32.1}
+{
+  "features": [
+    {
+      "station_id": "beijing_Aotizhongxin",
+      "pm25_ug_m3": 193.0,
+      "pm25_lag_1h": 150.0,
+      "pm25_lag_3h": 98.0,
+      "pm25_lag_24h": 22.0,
+      "hour": 23,
+      "weekday": 3,
+      "month": 12,
+      "temperature_c": -3.4,
+      "relative_humidity_pct": 73.26,
+      "wind_speed_m_s": 1.8,
+      "wind_direction_deg": 45.0,
+      "precipitation_mm": 0.0
+    }
+  ]
+}
 ```
-
 **Example output:**
 
 ```json
-{"prediction": 36.5}
+{
+  "request_id": "c1f8d4e2-8b09-4df8-7e41-28e441b209a1",
+  "status": "success",
+  "model_name": "pm25_forecasting",
+  "model_version": "1",
+  "model_alias": "champion",
+  "target_time": "2026-11-28T16:00:00Z",
+  "predictions": [185.4]
+}
 ```
 
 #### 2.4. Model Artifact
@@ -166,7 +205,7 @@
 | **Model serialization** | MLflow flavors (cloudpickle / joblib through `mlflow.sklearn` or `mlflow.lightgbm`)                                                                   |
 | **Model signature**     | Mandatory (inferred using `mlflow.models.infer_signature`)                                                                                              |
 | **Dependencies**        | `requirements.txt` / `conda.yaml` generated automatically by MLflow, and the project lockfile `requirements-py311.lock`                             |
-| **Required metadata**   | `model_name`, `model_version`, `training_timestamp`, `dataset_version`, `model_strategy`, `feature_schema_version`, `mae`, `rmse`, `r2` |
+| **Required metadata**   | `model_name`, `model_version`, `training_timestamp`, `dataset_version`, `model_strategy`, `feature_schema_version`, `mae`, `rmse`, `persistence_mae`, `persistence_rmse` |
 
 #### 2.5. Model Evaluation & Acceptance
 
@@ -174,8 +213,8 @@
 | :--------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Evaluation Metrics**       | MAE (µg/m³), RMSE (µg/m³)                                                                                                                                                                                                                                                   |
 | **Baseline Model**           | Persistence Model                                                                                                                                                                                                                                                               |
-| **Acceptance Condition**     | For initial deployment, the candidate model must achieve a lower MAE than the Persistence baseline on the same test set.                                                                                                                                                        |
-| **Comparison with Champion** | For subsequent updates, evaluate the candidate and current `@champion` on the same chronological test set. The candidate is eligible for promotion when its MAE is at least 2% lower than the champion's MAE and its RMSE is no more than 1% higher than the champion's RMSE. |
+| **Acceptance Condition**     | **Tier 1 (Persistence Gate):** On the same chronological test set, the candidate model must outperform the Persistence baseline on **both** MAE and RMSE (`candidate_mae < persistence_mae` and `candidate_rmse < persistence_rmse`). Candidates failing Tier 1 are rejected immediately without proceeding to Tier 2. |
+| **Comparison with Champion** | **Tier 2 (Champion Gate):** Evaluated sequentially after passing Tier 1 on the same chronological test set. The candidate is eligible for promotion when its MAE is at least 2% lower than the `@champion` MAE, its RMSE is no more than 1% higher than the `@champion` RMSE, and it passes schema checks and the 500 ms serving-latency threshold. |
 | **Model Approver**           | Hoàng Thiện; Minh Nguyệt                                                                                                                                                                                                                                                     |
 | **AI handoff to MLOps:**     |                                                                                                                                                                                                                                                                                 |
 
@@ -205,8 +244,8 @@
 | **MLflow Tracking URI**   | `http://mlflow:5000` (inside Docker) or `http://localhost:5000` (host)                                        |
 | **Backend Store**         | PostgreSQL (`postgresql+psycopg2://mlflow:mlflow123@postgres:5432/mlflow`)                                      |
 | **Artifact Store**        | MinIO (`s3://models/` with endpoint `http://minio:9000`)                                                      |
-| **Experiment name**       | `pm25_forecasting` *(proposed in `docs/CONTRACTS.md`; current mock code uses `adaptive-model-updating`)*  |
-| **Registered model name** | `pm25-forecasting` *(proposed in `docs/CONTRACTS.md`; current mock code uses `BreastCancerRandomForest`)* |
+| **Experiment name**       | `pm25_forecasting`   |
+| **Registered model name** | `pm25_forecasting`  |
 | **Model versioning**      | MLflow version number (auto-incremented: 1, 2, 3, ...)                                                            |
 | **Model artifact format** | MLflow Model                                                                                                      |
 | **Model signature**       | Mandatory                                                                                                         |
@@ -216,27 +255,37 @@
 | Object                     | Naming convention          | Example                                           |
 | :------------------------- | :------------------------- | :------------------------------------------------ |
 | **Experiment**       | snake_case                 | `pm25_forecasting`                              |
-| **Registered model** | kebab-case                 | `pm25-forecasting`                              |
+| **Registered model** | snake_case                 | `pm25_forecasting`                              |
 | **Model version**    | Auto-incrementing integer  | `1`, `2`                                      |
 | **Run name**         | `<model_type>-<purpose>` | `lightgbm-baseline`, `random-forest-baseline` |
 | **Artifact**         | MLflow Model standard      | `model/model.pkl`, `MLmodel`                  |
 
 #### 3.3. Model Lifecycle
 
-| State / Alias                                | Meaning                                                 | Transition condition                                                                                                                               |
-| :------------------------------------------- | :------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Candidate**                          | A newly logged and registered model awaiting evaluation | Successfully registered in MLflow Registry                                                                                                         |
-| **Champion** *(alias `@champion`)* | The model currently serving production traffic          | Meets evaluation criteria and outperforms the current model                                                                                        |
-| **Archived**                           | A previous model that is no longer serving              | When a Candidate is assigned the `champion` alias, the previous model loses the `champion` alias and is retained in MLflow history as archived |
+| State / Alias                                       | Meaning                                                                             | Transition condition                                                                                                                                                                  |
+| :-------------------------------------------------- | :---------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Candidate**                                 | A newly logged and registered model awaiting evaluation                             | Successfully registered in MLflow Registry without assigning `@champion`                                                                                                            |
+| **Champion** *(alias `@champion`)*          | The model currently serving production traffic                                      | Passes Tier 1 (Persistence Gate) and Tier 2 (Champion Gate) plus schema/latency checks, and Serving reloads cleanly                                                                   |
+| **Previous Champion** *(alias `@previous_champion`)* | The immediately preceding stable `@champion` retained for deterministic rollback | Automatically updated to point to the outgoing `@champion` version whenever a new candidate replaces an existing champion                                                             |
+| **Archived**                                  | A previous model that is no longer serving                                          | Replaced when a new `@champion` is promoted or rolled back; versions rolled back due to post-deployment model quality/latency issues receive rollback rejection tags (see rules below) |
 
 **Approval workflow for a new model:**
 
 1. AI completes model training.
 2. The model is logged to MLflow with parameters, metrics, signature, and artifact.
 3. MLOps validates the artifact and signature.
-4. AI and MLOps evaluate the results against the baseline and champion.
-5. An accepted model is assigned the `champion` alias.
-6. Serving loads and uses the new model.
+4. AI and MLOps evaluate the results sequentially against Persistence (Tier 1) and `@champion` (Tier 2).
+5. Before promoting an accepted candidate, MLOps assigns `@previous_champion` to the outgoing champion (if one exists) and moves the `@champion` alias to the candidate.
+6. Serving loads (`POST /reload`) and verifies the new model version; if reload fails or loads the wrong version, Promotion Compensation (§6.3.1) runs immediately.
+
+**Rollback tagging rules on Model Version:**
+
+- When a promoted Model Version is rolled back due to **model quality degradation or serving-latency violations**, MLOps sets the following tags on that Model Version in MLflow Registry:
+  - `rollback_rejected=true`
+  - `rollback_reason=<short description>`
+  - `rollback_at=<ISO 8601 UTC timestamp>`
+- Any Model Version tagged `rollback_rejected=true` is excluded from automatic re-promotion.
+- **Exception:** Do **not** attach `rollback_rejected=true` when rollback/compensation is triggered solely by a Serving reload failure or infrastructure/configuration error (see §6.3.1).
 
 **Authorized approvers:** Hoàng Thiện; Minh Nguyệt
 
@@ -266,19 +315,21 @@
 
 | Field          | Data type      | Required | Description                                                                             |
 | :------------- | :------------- | :------- | :-------------------------------------------------------------------------------------- |
-| `model_name` | STRING         | No       | Name of the model (defaults to `MODEL_NAME` from environment: `pm25-forecasting`)   |
+| `model_name` | STRING         | No       | Name of the model (defaults to `MODEL_NAME` from environment: `pm25_forecasting`)   |
 | `features`   | OBJECT / ARRAY | Yes      | Array of observation feature samples (each sample contains 13 PM2.5 & weather features) |
 | `timestamp`  | STRING         | No       | Request submission timestamp (optional)                                                 |
 
 #### 4.3. API Response
 
-| Field           | Data type   | Description                                                                         |
-| :-------------- | :---------- | :---------------------------------------------------------------------------------- |
-| `request_id`  | STRING      | Unique request identifier (UUID) generated for distributed tracing and log auditing |
-| `status`      | STRING      | Processing status of the prediction request (`"success"`)                         |
-| `model_name`  | STRING      | Name of the registered model serving predictions (`"pm25-forecasting"`)           |
-| `model_alias` | STRING      | Active model registry alias deployed in serving (`"champion"`)                    |
-| `predictions` | LIST[FLOAT] | List of forecasted PM2.5 concentrations in µg/m³ (non-negative floats)            |
+| Field           | Data type             | Description                                                                          |
+| :-------------- | :-------------------- | :----------------------------------------------------------------------------------- |
+| `request_id`    | STRING                | Unique request identifier (UUID) generated for distributed tracing and log auditing  |
+| `status`        | STRING                | Processing status of the prediction request (`"success"`)                          |
+| `model_name`    | STRING                | Name of the registered model serving predictions (`"pm25_forecasting"`)            |
+| `model_version` | STRING                | Specific version of the registered model deployed in serving (e.g. `"1"`, `"2"`)    |
+| `model_alias`   | STRING                | Active model registry alias deployed in serving (`"champion"`)                     |
+| `target_time`   | STRING / LIST[STRING] | Forecast target timestamp (typically `event_time + 1h`, e.g. `"2026-11-28T16:00:00Z"`) |
+| `predictions`   | LIST[FLOAT]           | List of forecasted PM2.5 concentrations in µg/m³ (non-negative floats)             |
 
 **Example response:**
 
@@ -286,8 +337,10 @@
 {
   "request_id": "c1f8d4e2-8b09-4df8-7e41-28e441b209a1",
   "status": "success",
-  "model_name": "pm25-forecasting",
+  "model_name": "pm25_forecasting",
+  "model_version": "1",
   "model_alias": "champion",
+  "target_time": "2026-11-28T16:00:00Z",
   "predictions": [38.5]
 }
 ```
@@ -297,7 +350,7 @@
 | HTTP status   | Scenario                              | Handling                                                                                                                               |
 | :------------ | :------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------- |
 | **400** | Invalid input                         | Return `{"detail": "Features array is empty or invalid format"}`                                                                     |
-| **404** | Model not found                       | Return `{"detail": "Model pm25-forecasting@champion not found in registry"}`                                                         |
+| **404** | Model not found                       | Return `{"detail": "Model pm25_forecasting@champion not found in registry"}`                                                         |
 | **422** | Invalid schema / Unprocessable Entity | Return detailed schema-validation errors from FastAPI/Pydantic (or when the feature dimensionality does not match the expected input). |
 | **500** | Internal error                        | Catch the exception, log the system error, and return `{"detail": str(exc)}`.                                                        |
 | **503** | Model unavailable                     | Return `{"detail": "Model is not loaded"}` when the model has not been initialized successfully.                                     |
@@ -339,11 +392,13 @@
 | `data_missing_rate`                                            | Proportion of missing data in a batch or time window                                 | % (Gauge)           | Data Pipeline    | Computed offline via `ingest/verify_vietnam_data.py` (to be exported via OTel in streaming pipeline)                                                                           |
 | `data_late_records_total`                                      | Total number of records arriving later than their expected time                      | Records (Counter)   | Data Pipeline    | Tracked in streaming ingestion phase (Sprint 2)                                                                                                                                  |
 
+> **Note — Fast Path Monitoring (Proposed / Pending validation):** A Fast Path evaluation/monitoring mode (using short-window high-frequency error and latency signals to detect severe post-deployment regressions faster) is currently **proposed only**. Specific metrics and thresholds have **not yet been finalized** pending experimental testing.
+
 #### 5.2. Metric Labels
 
 | Label             | Data type | Description                                                                  |
 | :---------------- | :-------- | :--------------------------------------------------------------------------- |
-| `model_name`    | STRING    | Model identifier (e.g. `pm25-forecasting`)                                 |
+| `model_name`    | STRING    | Model identifier (e.g. `pm25_forecasting`)                                 |
 | `model_version` | STRING    | Active model version string (e.g. `1`, `2`)                              |
 | `environment`   | STRING    | Deployment environment (`demo`, `staging`, `production`)               |
 | `station_id`    | STRING    | Monitoring station identifier (e.g. `tiantan`, `wanliu`, `us_embassy`) |
@@ -362,6 +417,7 @@
 | **High CPU Usage**        | Serving container CPU > 80% for 5 minutes                                   | MLOps            | Send alert, inspect container load, and scale if needed.                                          |
 | **High Memory Usage**     | Serving container RAM > 85% for 5 minutes                                   | MLOps            | Send alert and check for memory leaks during model loading.                                       |
 | **Data Quality Issue**    | Missing value rate > 10% or schema validation failure in incoming batch     | Data Pipeline    | Send alert, investigate data quality issues, and prevent invalid data from entering the pipeline. |
+| **Fast Path Regression** *(Proposed)* | *Unfinalized — pending experimental validation (e.g., short-window latency/error spike)* | AI / MLOps       | **Proposed only:** Thresholds and automated Fast Path actions are not finalized yet and await testing. |
 
 ---
 
@@ -378,12 +434,12 @@
 
 | Field                  | Data type | Description                                                                           |
 | :--------------------- | :-------- | :------------------------------------------------------------------------------------ |
-| `event_id`           | STRING    | Unique identifier (e.g., UUID) for each drift event                                   |
-| `event_type`         | STRING    | Event category, e.g., `drift_detected` or `drift_check_ok`                        |
+| `event_id`           | STRING    | stream_id｜detector｜event_type｜sample_index                                   |
+| `event_type`         | STRING    | `drift_detected`, `drift_check_ok`, or `drift_warning`                        |
 | `model_name`         | STRING    | Name of the PM2.5 forecasting model (e.g., `pm25_1h_forecaster`)                    |
 | `model_version`      | STRING    | Version of the active model being monitored                                           |
-| `detector`           | STRING    | Drift detection method used (e.g., `ADWIN`, `DDM`, `PSI`, or `mae_threshold`) |
-| `drift_type`         | STRING    | Type of drift observed, e.g., `concept_drift`, `data_drift`, or `none`          |
+| `detector`           | STRING    | `ADWIN`, `DDM`, `PSI`, `mae_threshold` + `IsolationForest`, `PCA`, `KS` |
+| `drift_type`         | STRING    |  `concept_drift`, `data_drift`, or `none`          |
 | `timestamp`          | TIMESTAMP | ISO-8601 timestamp when the drift event occurred                                      |
 | `trigger_retraining` | BOOLEAN   | Whether MLOps should initiate a model retraining job (`true`/`false`)             |
 
@@ -398,19 +454,33 @@
 | **Label delay**                 | 1 hour (actual PM2.5 becomes available 1 hour after forecast timestamp)                                        |
 | **Minimum training samples**    | 720 hourly records (~30 days) for PM2.5                                                                        |
 | **Retraining dataset window**   | Last 90 days of hourly data (chronological split; no shuffling)                                                |
-| **Retraining frequency**        | Weekly scheduled; drift-triggered capped at once per 24h cooldown                                              |
-| **Retraining failure handling** | Preserve current @champion model, log stacktrace, and send alert notification to Slack/Email.                  |
+| **Retraining frequency**        | Weekly scheduled; drift-triggered capped at once per 24h retraining cooldown                                                                      |
+| **Cooldown independence**       | The **24-hour retraining cooldown** applies only to drift-triggered retraining and is **independent of the 30-minute rollback cooldown** (§6.3). |
+| **Retraining failure handling** | Preserve current `@champion` model, log stacktrace, and send alert notification to Slack/Email.                                                 |
 
 #### 6.3. Model Replacement
 
 | Item                                        | Requirement                                                                                                                                                                                                                                                                                                                                    |
 | :------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **New model evaluator(s)**            | AI evaluation module & MLOps runner evaluating candidate vs. `@champion` on recent chronological validation set by MAE                                                                                                                                                                                                                       |
-| **Comparison with current model**     | Benchmark candidate against current `@champion` on the same recent PM2.5 validation window using MAE and serving latency                                                                                                                                                                                                                     |
-| **Acceptance criteria**               | On the same chronological test set, candidate MAE must be at least 2% lower than champion MAE and candidate RMSE must be no more than 1% higher than champion RMSE. Candidate must also pass schema checks and the 500 ms serving-latency threshold.                                                                                           |
+| **New model evaluator(s)**            | AI evaluation module & MLOps runner evaluating candidate vs. Persistence (Tier 1) and `@champion` (Tier 2) on recent chronological validation set                                                                                                                                                                                            |
+| **Comparison with current model**     | Benchmark candidate against current `@champion` on the same recent PM2.5 validation window using MAE, RMSE, schema checks, and serving latency                                                                                                                                                                                               |
+| **Acceptance criteria**               | **Tier 1:** Candidate MAE and RMSE must both be lower than Persistence baseline. **Tier 2:** On the same chronological test set, candidate MAE must be at least 2% lower than champion MAE and candidate RMSE must be no more than 1% higher than champion RMSE. Candidate must also pass schema checks and the 500 ms serving-latency threshold. |
 | **Authority to promote the champion** | MLOps Lead (Nguyệt) and AI Lead (Thiện)                                                                                                                                                                                                                                                                                                      |
-| **Rollback condition**                | Roll back to the previous stable version if serving latency exceeds 500 ms. The quality-based rollback threshold must be calibrated using the champion's error on Hoàng Thiện's 101,836-sample test set; do not derive it from the one-week sample. MLOps switches the `@champion` alias to the previous stable version via the MLflow UI. |
-| **Retraining history retention**      | Retain experiment logs, evaluation metrics, and model versions in MLflow for at least 90–180 days (always keeping `@champion` and last known good version)                                                                                                                                                                                  |
+| **Rollback condition**                | Roll back to `@previous_champion` (previous stable version) if serving latency exceeds 500 ms or production quality degrades beyond the calibrated threshold (calibrated using the champion's error on Hoàng Thiện's 101,836-sample test set; do not derive it from the one-week sample). MLOps restores `@champion` to the previous stable version and calls `POST /reload`. |
+| **Rollback cooldown**                 | **30 minutes** between standard post-deployment quality/latency rollbacks (independent of the 24-hour retraining cooldown in §6.2). Promotion Compensation (§6.3.1) is exempt from this cooldown.                                                                                                                                             |
+| **Rollback tagging**                  | When rolling back due to model quality or latency violations, MLOps tags the rejected Model Version in MLflow Registry with `rollback_rejected=true`, `rollback_reason`, and `rollback_at` (ISO 8601 UTC) to prevent automatic re-promotion.                                                                                                    |
+| **Retraining history retention**      | Retain experiment logs, evaluation metrics, and model versions in MLflow for at least 90–180 days (always keeping `@champion`, `@previous_champion`, and last known good version)                                                                                                                                                           |
+
+#### 6.3.1. Promotion Compensation
+
+When `@champion` alias promotion in MLflow Registry has already been attempted or completed, the workflow must protect Serving from remaining in an inconsistent state:
+
+- **Serving reload failure after promotion:** If promotion succeeds in MLflow Registry but `POST /reload` on Serving fails (e.g., timeout, connection error, or HTTP 5xx), immediately restore the prior `@champion` (`@previous_champion`) in MLflow Registry.
+- **Serving loads unexpected version:** If `POST /reload` completes but Serving reports an active `model_version` that does not match the newly promoted candidate version, immediately restore the prior `@champion` (`@previous_champion`).
+- **No prior Champion existed:** If there was no previous `@champion` before the promotion attempt (initial deployment), remove/delete the `@champion` alias from MLflow Registry instead of pointing to a non-existent version.
+- **Post-restore Serving reload and verification:** After restoring the prior `@champion` alias (when a previous Champion existed), immediately call `POST /reload` on Serving and verify (via reload response / `GET /health`) that Serving is actively running the restored previous Champion version.
+- **No rejection tags on infrastructure/Serving errors:** Do **not** attach `rollback_rejected=true` to the candidate Model Version if the failure was caused solely by Serving or infrastructure/configuration issues (rather than model quality or latency defects).
+- **Cooldown exemption vs. Circuit Breaker:** Promotion Compensation bypasses the standard 30-minute rollback cooldown so broken promotions are reverted immediately; however, bypassing the rollback cooldown does **not** disable the Circuit Breaker (repeated compensation or Serving failures must still trip alerts and halt further automated promotions until inspected).
 
 #### 6.4. Retraining Workflow
 
@@ -479,7 +549,7 @@
 | 4   | **Serving API**        | Build the API with FastAPI and package it in Docker. Load the model from MLflow Model Registry through the `@champion` alias. Support `/predict`, `/health`, and `/docs`.                                                                                                                                                                                                                                                                                               | MLOps, AI                | 2026-11-21         |
 | 5   | **Monitoring Metrics** | Set up Python OpenTelemetry SDK → OTel Collector → Prometheus → Grafana. The first test metric is the `prediction_error` histogram. The Grafana dashboard calculates rolling 1-minute MAE using PromQL.                                                                                                                                                                                                                                                                    | MLOps, AI, Data Pipeline | 2026-11-21         |
 | 6   | **Drift Event**        | Pending - Sprint 2 *(ADWIN and DDM have only been tested in the Elec2 notebook; the event schema has not yet been agreed.)*                                                                                                                                                                                                                                                                                                                                                   | AI, MLOps                | Pending - Sprint 2 |
-| 7   | **Retraining Policy**  | Weekly scheduled retraining (every 7 days) and drift-triggered retraining when `trigger_retraining = true`, subject to a 24-hour cooldown. Detailed drift thresholds and automated integration remain pending for Sprint 2.                                                                                                                                                                                                                                                   | AI, MLOps                | 2026-11-25         |
+| 7   | **Retraining Policy, Lifecycle & Compensation** | Weekly scheduled retraining (every 7 days) and drift-triggered retraining (`trigger_retraining = true`) with a 24-hour retraining cooldown (independent of the 30-minute rollback cooldown). Two-tier promotion gate: Tier 1 requires candidate MAE and RMSE both lower than Persistence; Tier 2 requires MAE >= 2% lower than `@champion`, RMSE <= 1% higher, serving latency <= 500 ms, and valid schema. Tracks `@previous_champion`, applies `rollback_rejected=true`/`rollback_reason`/`rollback_at` tags on quality/latency rollbacks, and enforces Promotion Compensation (§6.3.1) on Serving reload failures/version mismatches. | MLOps, AI, Data Pipeline | 2026-12-01 |
 
 ### Outstanding Issues
 
@@ -488,6 +558,7 @@
 | 1   | Agree on extended Feature Table features (the `pm25_lag_*` columns, `rainfall`, and derived `hour` / `weekday` fields), as well as missing-value and outlier handling policies for the model. | Data Pipeline & AI  | Resolved (15 core columns + 8 base columns standardized on 2026-11-21) |
 | 2   | Finalize the official Request/Response schema for the PM2.5 Serving API, replacing the current dummy Breast Cancer schema.                                                                            | MLOps & AI          | Resolved (Implemented in serving/main.py on 2026-11-21)                |
 | 3   | Finalize the Drift Event schema over the Message Queue (Kafka/Redpanda) and the conditions for triggering automated retraining.                                                                       | AI & MLOps          | Pending - Sprint 2                                                     |
+| 4   | Finalize Fast Path monitoring/alerting thresholds (§5.1, §5.3) after experimental validation.                                                                                                          | AI & MLOps          | Proposed — Pending validation                                          |
 
 ---
 

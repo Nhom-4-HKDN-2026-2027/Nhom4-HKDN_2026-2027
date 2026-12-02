@@ -87,6 +87,28 @@ retain access to data created by the previous image. Ports 9000/9001, the
 Bucket `mlflow` is preserved; the initializer adds `raw`, `staging`, `features`
 and `models`. There is no custom image build or dataset container.
 
+### Credentials outside local development
+
+Replace the default MinIO password before using MinIO outside a local machine.
+In the deployment environment, set `MINIO_ROOT_PASSWORD` to a unique secret and
+`MINIO_ROOT_USER` to the deployment account. Set the corresponding client
+`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` to matching credentials for
+this Compose setup. Keep secret values out of Git. For example:
+
+```dotenv
+MINIO_ROOT_USER=<deployment-user>
+MINIO_ROOT_PASSWORD=<deployment-secret>
+AWS_ACCESS_KEY_ID=<deployment-user>
+AWS_SECRET_ACCESS_KEY=<deployment-secret>
+```
+
+Export the updated environment for host Python as in Step 3. Recreate services
+that consume these settings and restart notebook kernels with the new environment.
+
+```bash
+docker compose up -d --force-recreate minio minio-init mlflow api
+```
+
 ## Buckets and partitions
 
 | Bucket | Producer → consumer | Contents |
@@ -94,8 +116,8 @@ and `models`. There is no custom image build or dataset container.
 | raw | ingest → dbt, AI | Historical source observations |
 | staging | dbt → dbt | Cleaned intermediate observations |
 | features | dbt → models, drift, serving | Feature tables and actual labels |
-| models | models → serving | Model packages and metadata |
-| mlflow | MLflow → serving | Existing MLOps artifacts |
+| models | MLflow → serving | MLflow model packages and run artifacts (`--artifacts-destination s3://models/`) |
+| mlflow | MLOps (legacy) | Preserved legacy bucket (unused by default on fresh setup) |
 
 ```text
 raw/
@@ -115,7 +137,7 @@ raw/
 ```
 
 Beijing has 60 Snappy-compressed files: one per UTC year/station pair. Elec2 has
-one file. There are 63 active objects including the two manifests. Paths are
+one file. The historical upload contributes 63 objects including the two manifests. Paths are
 stable, so repeat runs do not generate new keys. File names use lowercase
 snake_case; station identifiers retain their source case.
 
@@ -258,6 +280,44 @@ python -m ingest.historical_datasets --to-parquet \
 ```
 
 Do not force-upload a preview over the full dataset.
+
+## Notebook CSV inputs
+
+The notebook migration adds three CSV objects to the `raw` bucket, alongside
+the 63 historical Parquet and manifest objects. These CSVs preserve the
+notebooks' original bytes, row order and label formats. They are independent
+of the hourly air-quality adapter and the River Parquet export.
+
+| Original Git path | Key in `raw` | Rows × columns | SHA-256 |
+|---|---|---|---|
+| `data/electricity.csv` | `notebook_inputs/elec2/electricity.csv` | 45,312 × 10 | `b65fe68d54c39d4a50d95b3d611b22dbf70cb0fc7a89748bdbd7bf7a10974e80` |
+| `notebooks/label_free_detection_prototype/electricity-normalized.csv` | `notebook_inputs/elec2/electricity-normalized.csv` | 45,312 × 9 | `2edcdbafd4e402b8d5c59294f6c37c14bac534ac55a18810fb9aa2ca737d8e9f` |
+| `notebooks/label_free_detection_prototype/PRSA_Data_Aotizhongxin_20130301-20170228.csv` | `notebook_inputs/air_quality/PRSA_Data_Aotizhongxin_20130301-20170228.csv` | 35,064 × 18 | `8f8457efef51dea61dd3c38ebbccd9fa25f5a6ba2a23e90e5b500b25015f4f27` |
+
+After bucket initialization and exporting the host credentials, run from the
+repository root:
+
+```bash
+python -m ingest.notebook_inputs
+```
+
+Missing objects are restored from the original Git blobs at revision
+`ff1a08706a706e08c5d043c08b408719c70d3619`. If the revision is missing from
+a shallow clone, fetch it with
+`git fetch origin ff1a08706a706e08c5d043c08b408719c70d3619`.
+Each run reads back all three objects and compares their SHA-256 against the
+table above. A successful repeat prints `Uploaded 0 CSV objects; verified 3 in raw.`
+After an interrupted upload, rerun the same command. A checksum mismatch stops
+the migration and preserves the existing object for investigation.
+
+Start Jupyter from the exported environment. The label-based Elec2 notebook
+caches the verified original under `data/raw/notebook_inputs/elec2/electricity.csv`
+and checks it again on reuse. To recover a damaged cache, move the local file
+aside and rerun the input cell to download a verified copy. The label-free
+notebook reads both objects (`electricity-normalized.csv` and
+`PRSA_Data_Aotizhongxin_20130301-20170228.csv`) directly from `s3://raw/` via
+`ingest.notebook_inputs.read_input`.
+The prediction table used by the label-based notebook is hashed in memory.
 
 ## Checks
 
