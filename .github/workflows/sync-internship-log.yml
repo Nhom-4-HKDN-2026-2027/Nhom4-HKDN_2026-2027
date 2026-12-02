@@ -1,0 +1,108 @@
+name: Sync Internship Log to Google Sheets
+
+on:
+  push:
+    branches:
+      - main
+      - 'feat/**'
+  pull_request:
+    types: [opened, synchronize, closed]
+
+jobs:
+  log-progress:
+    runs-on: ubuntu-latest
+    if: github.actor == 'Frenyaa' || contains(github.head_ref, 'retraining')
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 5
+
+      - name: Gather Git Metadata
+        id: git_info
+        run: |
+          BRANCH_NAME="${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"
+          COMMIT_SHA=$(git rev-parse --short HEAD)
+          COMMIT_MSG=$(git log -1 --pretty=%B | tr '\n' ' ')
+          CHANGED_FILES=$(git diff-tree --no-commit-id --name-only -r HEAD | tr '\n' ', ')
+          PR_NUMBER="${{ github.event.pull_request.number || 'N/A' }}"
+          PR_MERGED="${{ github.event.pull_request.merged || 'false' }}"
+
+          echo "git_ref=${BRANCH_NAME} (${COMMIT_SHA} | PR #${PR_NUMBER} | merged:${PR_MERGED})" >> $GITHUB_OUTPUT
+          echo "msg=$COMMIT_MSG" >> $GITHUB_OUTPUT
+          echo "files=$CHANGED_FILES" >> $GITHUB_OUTPUT
+
+      - name: Summarize with Gemini & Push to Google Sheets
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SHEETS_WEBHOOK_URL: ${{ secrets.SHEETS_WEBHOOK_URL }}
+          SHEETS_WEBHOOK_SECRET: ${{ secrets.SHEETS_WEBHOOK_SECRET }}
+          GIT_REF: ${{ steps.git_info.outputs.git_ref }}
+          COMMIT_MSG: ${{ steps.git_info.outputs.msg }}
+          CHANGED_FILES: ${{ steps.git_info.outputs.files }}
+        run: |
+          python3 - << 'PYEOF'
+          import json
+          import os
+          import urllib.request
+
+          api_key = os.environ["GEMINI_API_KEY"]
+          webhook_url = os.environ["SHEETS_WEBHOOK_URL"]
+          webhook_secret = os.environ["SHEETS_WEBHOOK_SECRET"]
+          git_ref = os.environ["GIT_REF"]
+          commit_msg = os.environ["COMMIT_MSG"]
+          changed_files = os.environ["CHANGED_FILES"]
+
+          prompt = f"""
+          Bạn là trợ lý ghi nhật ký thực tập kỹ thuật cho sinh viên Bùi Yến Nhi (Lead tổng, phụ trách Automated Retraining Workflow).
+          Dựa trên thông tin Git dưới đây, hãy trích xuất nội dung ngắn gọn, khách quan bằng tiếng Việt (không tự suy diễn kết quả chưa có bằng chứng):
+          - Git Ref: {git_ref}
+          - Commit Message: {commit_msg}
+          - Changed Files: {changed_files}
+
+          Trả về duy nhất một JSON hợp lệ với 3 khóa:
+          {{
+            "work_done": "Mô tả ngắn gọn công việc đã thực hiện trong commit/PR này",
+            "evidence": "File thay đổi, commit hash hoặc trạng thái PR ghi nhận được",
+            "next_steps": "Bước kiểm thử hoặc tích hợp tiếp theo hợp lý"
+          }}
+          """
+
+          gemini_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+          req_body = {
+              "contents": [{"parts": [{"text": prompt}]}],
+              "generationConfig": {"responseMimeType": "application/json"}
+          }
+
+          req = urllib.request.Request(
+              gemini_url,
+              data=json.dumps(req_body).encode("utf-8"),
+              headers={"Content-Type": "application/json"}
+          )
+
+          with urllib.request.urlopen(req) as resp:
+              result = json.loads(resp.read().decode("utf-8"))
+              raw_text = result["candidates"][0]["content"]["parts"][0]["text"]
+              summary = json.loads(raw_text)
+
+          sheet_payload = {
+              "secret": webhook_secret,
+              "sprint": "Sprint 2 – Tích hợp & Demo",
+              "git_ref": git_ref,
+              "work_done": summary.get("work_done", commit_msg),
+              "evidence": summary.get("evidence", f"Files: {changed_files}"),
+              "issues": "Theo dõi CI/Test",
+              "next_steps": summary.get("next_steps", ""),
+              "source": "GitHub Actions + Gemini"
+          }
+
+          sheet_req = urllib.request.Request(
+              webhook_url,
+              data=json.dumps(sheet_payload).encode("utf-8"),
+              headers={"Content-Type": "application/json"}
+          )
+
+          with urllib.request.urlopen(sheet_req) as sheet_resp:
+              print("Google Sheets response:", sheet_resp.read().decode("utf-8"))
+          PYEOF

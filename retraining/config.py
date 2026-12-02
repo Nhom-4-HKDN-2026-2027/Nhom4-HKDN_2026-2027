@@ -13,6 +13,7 @@ class RetrainingConfig:
     artifact_store_uri: str = "s3://models/"
 
     training_window_days: int = 90
+    validation_window_days: int = 7
     label_delay_hours: int = 1
     minimum_training_samples: int = 720
     scheduled_interval_days: int = 7
@@ -25,6 +26,7 @@ class RetrainingConfig:
     def __post_init__(self) -> None:
         positive_int_fields = (
             "training_window_days",
+            "validation_window_days",
             "label_delay_hours",
             "minimum_training_samples",
             "scheduled_interval_days",
