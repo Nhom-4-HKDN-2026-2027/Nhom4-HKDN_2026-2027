@@ -1,0 +1,65 @@
+# Public API cho gói giám sát và rollback tự động 2 tốc độ (Rollback Watchdog).
+
+from watchdog.adapters import (
+    get_champion_info,
+    has_incident_already_rolled_back,
+    load_dataframe,
+    load_smoke_payloads,
+    query_prometheus_fast_metrics,
+    read_promoted_at_from_audit,
+    run_serving_smoke_test,
+)
+from watchdog.evaluators import (
+    build_drift_event,
+    build_fast_path_promql,
+    decide_slow_path_action,
+    evaluate_fast_path_snapshot,
+    evaluate_slow_path_df,
+    evaluate_smoke_results,
+    parse_utc_timestamp,
+    resolve_slow_path_thresholds,
+)
+from watchdog.models import (
+    EVENT_MODEL_PROMOTION,
+    TAG_PROMOTED_AT,
+    FastPathConfig,
+    FastPathEvaluation,
+    FastPathMetricsSnapshot,
+    SlowPathConfig,
+    SlowPathEvaluation,
+    SmokeTestEvaluation,
+    WatchdogContext,
+    WatchdogDecision,
+)
+from watchdog.service import run_fast_path_check, run_slow_path_check, run_smoke_check
+
+__all__ = [
+    "EVENT_MODEL_PROMOTION",
+    "TAG_PROMOTED_AT",
+    "FastPathConfig",
+    "FastPathEvaluation",
+    "FastPathMetricsSnapshot",
+    "SlowPathConfig",
+    "SlowPathEvaluation",
+    "SmokeTestEvaluation",
+    "WatchdogContext",
+    "WatchdogDecision",
+    "build_drift_event",
+    "build_fast_path_promql",
+    "decide_slow_path_action",
+    "evaluate_fast_path_snapshot",
+    "evaluate_slow_path_df",
+    "evaluate_smoke_results",
+    "get_champion_info",
+    "has_incident_already_rolled_back",
+    "load_dataframe",
+    "load_smoke_payloads",
+    "parse_utc_timestamp",
+    "query_prometheus_fast_metrics",
+    "read_promoted_at_from_audit",
+    "resolve_slow_path_thresholds",
+    "run_fast_path_check",
+    "run_serving_smoke_test",
+    "run_slow_path_check",
+    "run_smoke_check",
+]
