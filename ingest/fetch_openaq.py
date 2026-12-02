@@ -590,11 +590,14 @@ def classify_station_lifecycle(
 
 def _validate_window(start: str, end: str) -> tuple[pd.Timestamp, pd.Timestamp]:
     bounds = [pd.Timestamp(start), pd.Timestamp(end)]
-    if any(t.tzinfo is None or t != t.floor("h") for t in bounds):
+    if any(t.tzinfo is None for t in bounds):
+        raise ValueError("Window bounds must be timezone-aware whole hours")
+    bounds = [t.tz_convert("UTC") for t in bounds]
+    if any(t != t.floor("h") for t in bounds):
         raise ValueError("Window bounds must be timezone-aware whole hours")
     if bounds[1] <= bounds[0]:
         raise ValueError("window_end_utc must be strictly greater than window_start_utc")
-    return bounds[0].tz_convert("UTC"), bounds[1].tz_convert("UTC")
+    return bounds[0], bounds[1]
 
 
 def compute_completeness_and_gaps(

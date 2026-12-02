@@ -1,0 +1,14 @@
+[sources.vietnam]
+adapter = "vietnam"
+pipeline_config = "ingest/vietnam_pipeline.toml"
+
+[sources.vietnam_sample]
+adapter = "vietnam"
+pm25_csv = "data/sample/openaq_pm25_hanoi_hcmc.csv"
+weather_csv = "data/sample/openmeteo_weather_hanoi_hcmc.csv"
+
+[sources.beijing]
+adapter = "beijing"
+bucket = "raw"
+prefix = "beijing_pm25"
+
