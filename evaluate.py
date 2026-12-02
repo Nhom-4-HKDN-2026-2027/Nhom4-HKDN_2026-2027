@@ -35,7 +35,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-
 DELAYS = (0, 24, 72)
 SEEDS = (42,)
 # These labels must match the policy values written to the CSV files.
@@ -48,24 +47,32 @@ POLICIES = (
 )
 
 PRED_COLS = {
-    "run_id", "policy", "label_delay_hours", "seed", "prediction_id",
-    "forecast_time", "label_available_time", "y_true", "y_pred",
+    "run_id",
+    "policy",
+    "label_delay_hours",
+    "seed",
+    "prediction_id",
+    "forecast_time",
+    "label_available_time",
+    "y_true",
+    "y_pred",
     "y_pred_persistence",
 }
 RUN_COLS = {
-    "run_id", "policy", "label_delay_hours", "seed", "retrain_count",
-    "initial_train_cpu_seconds", "retrain_cpu_seconds",
+    "run_id",
+    "policy",
+    "label_delay_hours",
+    "seed",
+    "retrain_count",
+    "initial_train_cpu_seconds",
+    "retrain_cpu_seconds",
 }
 
 
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--predictions", required=True, help="Prediction-level CSV file."
-    )
-    parser.add_argument(
-        "--runs", required=True, help="Run-level metrics CSV file."
-    )
+    parser.add_argument("--predictions", required=True, help="Prediction-level CSV file.")
+    parser.add_argument("--runs", required=True, help="Run-level metrics CSV file.")
     parser.add_argument(
         "--cutoff",
         default="2017-02-28T15:00:00+00:00",
@@ -83,9 +90,7 @@ def parse_args():
 def require_columns(frame, required, filename):
     missing = sorted(required - set(frame.columns))
     if missing:
-        raise ValueError(
-            f"{filename} is missing required columns: {', '.join(missing)}"
-        )
+        raise ValueError(f"{filename} is missing required columns: {', '.join(missing)}")
 
 
 def require_finite_numeric(frame, columns, filename):
@@ -113,8 +118,11 @@ def load_inputs(args):
     require_finite_numeric(
         runs,
         (
-            "label_delay_hours", "seed", "retrain_count",
-            "initial_train_cpu_seconds", "retrain_cpu_seconds",
+            "label_delay_hours",
+            "seed",
+            "retrain_count",
+            "initial_train_cpu_seconds",
+            "retrain_cpu_seconds",
         ),
         "runs.csv",
     )
@@ -131,9 +139,7 @@ def load_inputs(args):
         raise ValueError("runs.csv.retrain_count must contain integers.")
     runs["retrain_count"] = runs["retrain_count"].astype(int)
 
-    pred["forecast_time"] = pd.to_datetime(
-        pred["forecast_time"], errors="coerce", utc=True
-    )
+    pred["forecast_time"] = pd.to_datetime(pred["forecast_time"], errors="coerce", utc=True)
     pred["label_available_time"] = pd.to_datetime(
         pred["label_available_time"], errors="coerce", utc=True
     )
@@ -156,13 +162,12 @@ def load_inputs(args):
     if runs["run_id"].duplicated().any():
         raise ValueError("runs.csv must contain exactly one row per run_id.")
     if runs.duplicated(["policy", "label_delay_hours", "seed"]).any():
-        raise ValueError(
-            "runs.csv contains more than one run for a policy/delay/seed combination."
-        )
+        raise ValueError("runs.csv contains more than one run for a policy/delay/seed combination.")
     if (
-        runs[["retrain_count", "initial_train_cpu_seconds", "retrain_cpu_seconds"]]
-        < 0
-    ).any().any():
+        (runs[["retrain_count", "initial_train_cpu_seconds", "retrain_cpu_seconds"]] < 0)
+        .any()
+        .any()
+    ):
         raise ValueError("Retraining counts and CPU seconds cannot be negative.")
 
     if not set(pred["label_delay_hours"]).issubset(DELAYS):
@@ -186,9 +191,7 @@ def load_inputs(args):
     if run_ids - pred_run_ids:
         raise ValueError("Some runs.csv entries have no prediction rows.")
 
-    descriptors = pred[
-        ["run_id", "policy", "label_delay_hours", "seed"]
-    ].drop_duplicates()
+    descriptors = pred[["run_id", "policy", "label_delay_hours", "seed"]].drop_duplicates()
     if descriptors["run_id"].duplicated().any():
         raise ValueError("A run_id maps to multiple policy/delay/seed combinations.")
 
@@ -202,15 +205,8 @@ def load_inputs(args):
         if not (check[f"{column}_pred"] == check[f"{column}_run"]).all():
             raise ValueError(f"Prediction/run metadata mismatch for {column}.")
 
-    expected = {
-        (policy, delay, seed)
-        for policy in POLICIES
-        for delay in DELAYS
-        for seed in SEEDS
-    }
-    actual = set(
-        zip(runs["policy"], runs["label_delay_hours"], runs["seed"])
-    )
+    expected = {(policy, delay, seed) for policy in POLICIES for delay in DELAYS for seed in SEEDS}
+    actual = set(zip(runs["policy"], runs["label_delay_hours"], runs["seed"]))
     if not args.allow_incomplete_matrix:
         missing = sorted(expected - actual)
         unexpected = sorted(actual - expected)
@@ -228,8 +224,7 @@ def calculate(pred, runs, dataset_end, allow_incomplete_matrix=False):
     # Apply the same 72-hour forecast cutoff to all three label-delay settings.
     forecast_cutoff = dataset_end - pd.Timedelta(hours=72)
     eligible = pred.loc[
-        (pred["forecast_time"] <= forecast_cutoff)
-        & (pred["label_available_time"] <= dataset_end)
+        (pred["forecast_time"] <= forecast_cutoff) & (pred["label_available_time"] <= dataset_end)
     ].copy()
 
     if eligible.empty:
@@ -240,14 +235,10 @@ def calculate(pred, runs, dataset_end, allow_incomplete_matrix=False):
 
     # For a fair comparison, every policy x delay group must contribute rows.
     common_by_seed = {}
-    expected_groups = {
-        (policy, delay) for policy in POLICIES for delay in DELAYS
-    }
+    expected_groups = {(policy, delay) for policy in POLICIES for delay in DELAYS}
 
     for seed, seed_rows in eligible.groupby("seed"):
-        present_groups = set(
-            zip(seed_rows["policy"], seed_rows["label_delay_hours"])
-        )
+        present_groups = set(zip(seed_rows["policy"], seed_rows["label_delay_hours"]))
         missing_groups = sorted(expected_groups - present_groups)
         if missing_groups and not allow_incomplete_matrix:
             raise ValueError(
@@ -274,8 +265,7 @@ def calculate(pred, runs, dataset_end, allow_incomplete_matrix=False):
             y_true_count=("y_true", "nunique"),
         )
         inconsistent = consistency[
-            (consistency["forecast_time_count"] != 1)
-            | (consistency["y_true_count"] != 1)
+            (consistency["forecast_time_count"] != 1) | (consistency["y_true_count"] != 1)
         ]
         if not inconsistent.empty:
             raise ValueError(
@@ -286,8 +276,7 @@ def calculate(pred, runs, dataset_end, allow_incomplete_matrix=False):
         common_by_seed[int(seed)] = common_ids
 
     eligible["common_sample"] = eligible.apply(
-        lambda row: row["prediction_id"]
-        in common_by_seed.get(int(row["seed"]), set()),
+        lambda row: row["prediction_id"] in common_by_seed.get(int(row["seed"]), set()),
         axis=1,
     )
     scored = eligible.loc[eligible["common_sample"]].copy()
@@ -296,12 +285,8 @@ def calculate(pred, runs, dataset_end, allow_incomplete_matrix=False):
 
     scored["abs_error"] = (scored["y_true"] - scored["y_pred"]).abs()
     scored["squared_error"] = (scored["y_true"] - scored["y_pred"]) ** 2
-    scored["persistence_abs_error"] = (
-        scored["y_true"] - scored["y_pred_persistence"]
-    ).abs()
-    scored["persistence_squared_error"] = (
-        scored["y_true"] - scored["y_pred_persistence"]
-    ) ** 2
+    scored["persistence_abs_error"] = (scored["y_true"] - scored["y_pred_persistence"]).abs()
+    scored["persistence_squared_error"] = (scored["y_true"] - scored["y_pred_persistence"]) ** 2
 
     group_keys = ["run_id", "policy", "label_delay_hours", "seed"]
     metrics = scored.groupby(group_keys, as_index=False).agg(
@@ -317,7 +302,9 @@ def calculate(pred, runs, dataset_end, allow_incomplete_matrix=False):
     metrics = metrics.merge(
         runs[
             [
-                "run_id", "retrain_count", "initial_train_cpu_seconds",
+                "run_id",
+                "retrain_count",
+                "initial_train_cpu_seconds",
                 "retrain_cpu_seconds",
             ]
         ],
@@ -327,12 +314,8 @@ def calculate(pred, runs, dataset_end, allow_incomplete_matrix=False):
     metrics["total_cpu_seconds"] = (
         metrics["initial_train_cpu_seconds"] + metrics["retrain_cpu_seconds"]
     )
-    metrics["mae_delta_vs_persistence"] = (
-        metrics["mae"] - metrics["persistence_mae"]
-    )
-    metrics["rmse_delta_vs_persistence"] = (
-        metrics["rmse"] - metrics["persistence_rmse"]
-    )
+    metrics["mae_delta_vs_persistence"] = metrics["mae"] - metrics["persistence_mae"]
+    metrics["rmse_delta_vs_persistence"] = metrics["rmse"] - metrics["persistence_rmse"]
 
     common_counts = pd.DataFrame(
         [
@@ -341,9 +324,7 @@ def calculate(pred, runs, dataset_end, allow_incomplete_matrix=False):
         ]
     )
     metrics = metrics.merge(common_counts, on="seed", how="left")
-    metrics = metrics.sort_values(
-        ["label_delay_hours", "policy", "seed"]
-    ).reset_index(drop=True)
+    metrics = metrics.sort_values(["label_delay_hours", "policy", "seed"]).reset_index(drop=True)
 
     return metrics, scored, forecast_cutoff
 
@@ -364,20 +345,24 @@ def main():
         )
 
         value_columns = [
-            "n_scored", "mae", "rmse", "persistence_mae", "persistence_rmse",
-            "mae_delta_vs_persistence", "rmse_delta_vs_persistence",
-            "retrain_count", "initial_train_cpu_seconds",
-            "retrain_cpu_seconds", "total_cpu_seconds",
+            "n_scored",
+            "mae",
+            "rmse",
+            "persistence_mae",
+            "persistence_rmse",
+            "mae_delta_vs_persistence",
+            "rmse_delta_vs_persistence",
+            "retrain_count",
+            "initial_train_cpu_seconds",
+            "retrain_cpu_seconds",
+            "total_cpu_seconds",
         ]
 
         # There is one seed (42): report descriptive values only, with no
         # standard deviation or inferential-statistics claim.
-        summary = (
-            metrics.groupby(
-                ["policy", "label_delay_hours"], as_index=False
-            )[value_columns]
-            .mean()
-        )
+        summary = metrics.groupby(["policy", "label_delay_hours"], as_index=False)[
+            value_columns
+        ].mean()
 
         output_dir = Path(args.output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
@@ -392,8 +377,7 @@ def main():
         print(f"Latest eligible forecast timestamp (UTC): {forecast_cutoff}")
         print("Rule: exclude the final 72 forecast-hours from ALL label-delay settings.")
         print(
-            "Common-sample rule: intersect prediction_id across all 12 "
-            "policy/delay combinations."
+            "Common-sample rule: intersect prediction_id across all 12 policy/delay combinations."
         )
         print(f"Scored prediction rows: {len(scored)}")
         print(
@@ -401,9 +385,17 @@ def main():
             "policy CPU reported independently ==="
         )
         per_run_columns = [
-            "policy", "label_delay_hours", "seed", "n_scored", "mae", "rmse",
-            "persistence_mae", "persistence_rmse", "retrain_count",
-            "initial_train_cpu_seconds", "retrain_cpu_seconds",
+            "policy",
+            "label_delay_hours",
+            "seed",
+            "n_scored",
+            "mae",
+            "rmse",
+            "persistence_mae",
+            "persistence_rmse",
+            "retrain_count",
+            "initial_train_cpu_seconds",
+            "retrain_cpu_seconds",
             "total_cpu_seconds",
         ]
         print(
@@ -415,11 +407,7 @@ def main():
             "\n=== Descriptive summary by policy and label delay "
             "(single seed; standard deviation omitted) ==="
         )
-        print(
-            summary.to_string(
-                index=False, float_format=lambda value: f"{value:.4f}"
-            )
-        )
+        print(summary.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
         print(f"\nCSV outputs saved to: {output_dir.resolve()}")
         return 0
 
