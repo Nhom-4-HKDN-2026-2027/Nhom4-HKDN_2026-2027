@@ -229,3 +229,90 @@ Vietnam: `vietnam_pipeline.toml` → `verify_vietnam_data` → OpenAQ observatio
 Beijing: UCI Multi-Site archive → `fetch_beijing` → conversions and seven-day extraction → feature sample and local provenance metadata.
 
 The notebook reads the local sources and recomputes the analysis; the report summarizes the verified findings. `feature_contract` provides the common downstream interface for both datasets. Missing intervals remain visible throughout these flows; they are not filled from other stations.
+
+## How to add a new data source
+
+From the repository root, use Python 3.11 with `requirements-dev.txt` installed.
+Every configured source uses the same call. These examples select the entire
+offline Vietnam sample and one week of Beijing data from MinIO.
+
+```python
+from pathlib import Path
+from ingest.sources import load_observations
+
+config = Path("ingest/sources.toml")
+vietnam = load_observations("vietnam_sample", config)
+beijing = load_observations(
+    "beijing", config, start_utc="2015-11-15T00:00:00Z", end_utc="2015-11-22T00:00:00Z"
+)
+```
+
+| Source name | Input and prerequisites |
+|---|---|
+| `vietnam_sample` | Reads the two tracked handoff CSVs and left-joins weather to PM2.5 by station and hour. Runs offline. |
+| `vietnam` | Loads the backfill configured in `ingest/vietnam_pipeline.toml`. The existing fetch workflow checks the cache, its manifest and checksums. A fresh fetch requires network access, `OPENAQ_API_KEY` and a writable raw directory. |
+| `beijing` | Loads the manifest from `s3://raw/beijing_pm25/` and checks the SHA-256 of each selected Parquet object. Run the historical upload and export `MINIO_ENDPOINT` and client credentials as described in [Storage layout](STORAGE_LAYOUT.md). |
+
+Both bounds may be omitted to read the entire configured input. For replay,
+provide both timezone-aware bounds on whole UTC hours. The start is inclusive
+and the end is exclusive, so adjacent windows can be processed independently.
+
+For the Vietnam backfill, station eligibility is calculated over the full
+configured backfill with the same completeness criteria used to fetch weather.
+The reader then selects stations and hours before joining. Missing and negative
+PM2.5 observations and duplicate keys in scope reach the quality checks.
+An unmatched PM2.5 observation retains its row with five missing weather cells.
+The Sprint 1 helper `extract_one_week_samples` filters and deduplicates PM2.5
+when producing demo files. The backfill adapter reads the observations before
+that sampling step.
+
+### Implement and register a reader
+
+1. Create a module under `ingest/adapters/`. Export
+   `read_observations(settings, *, start_utc, end_utc) -> pd.DataFrame`.
+   The bounds received by the reader are UTC pandas timestamps or both
+   `None`. Read source-specific fields, map units and keys, and select the
+   requested window. Preserve rows and missing measurements in scope.
+2. Add a named table to `ingest/sources.toml`. The `adapter` field is the
+   module name. The remaining settings are passed to that reader. Existing
+   local readers resolve paths relative to the repository root.
+3. Exercise the new source through `load_observations`. The returned frame has
+   a pandas string `station_id`, a timezone-aware UTC `event_time`, and six
+   floats in order: `pm25_ug_m3`, `temperature_c`, `relative_humidity_pct`,
+   `wind_speed_m_s`, `wind_direction_deg`, `precipitation_mm`. Keys are unique.
+   dbt handles lag, rolling and calendar features downstream.
+
+For example, a third source that already stores a contract-shaped CSV could use
+`ingest/adapters/regional.py` and the following registration.
+
+```python
+import pandas as pd
+from ingest.feature_contract import select_window
+from ingest.pipeline_config import PROJECT_ROOT
+
+
+def read_observations(settings, *, start_utc, end_utc) -> pd.DataFrame:
+    frame = pd.read_csv(PROJECT_ROOT / settings["csv"], dtype={"station_id": "string"})
+    return select_window(frame, start_utc, end_utc)
+```
+
+```toml
+[sources.regional]
+adapter = "regional"
+csv = "data/raw/regional.csv"
+```
+
+Run `python -m pytest -q tests/test_source_adapters.py` for the offline adapter
+tests, including a third reader loaded by configuration.
+
+### Batch failures
+
+The raw audit can retain negative measurements for investigation. At pipeline
+admission, a schema violation, a physically invalid value, an empty batch or
+more than 10% missing numeric cells stops the call. For example, seven missing
+cells among ten observations exceed the limit (7 of 60). The caller receives
+an exception and the Python logger `ingest.sources` emits an ERROR containing
+`data_quality_alert`, the source, window, row count when known and reason. It
+appears on standard error with default logging and in the application's log
+handlers when configured. The six-column calculation is defined in
+[the data contract](CONTRACTS.md#13-data-rules).
