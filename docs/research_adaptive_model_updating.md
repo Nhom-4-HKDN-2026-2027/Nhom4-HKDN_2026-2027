@@ -46,12 +46,12 @@ ADWIN applied to an error stream requires labels to calculate errors and must no
 
 | Factor | Configuration | Notes |
 |---|---|---|
-| Retraining policy (5) | (1) No update; (2) every 7 days; (3) rolling-error threshold; (4) upon drift confirmation; (5) periodic + drift. | The error threshold, detector, and cooldown require specification. |
-| Label Delay (3) | 1 hour, 24 hours, 72 hours. | 1 hour is the reference; errors and error-based triggers are considered only after labels become available. |
-| Dataset (1) | Beijing Multi-Site Air Quality. | Time-ordered data; Vietnam datasets are for demonstration only; ELEC2 is separate. |
-| Model | LightGBM Regressor; Persistence baseline. | No additional models unless approved. |
-| Random seed (5) | 11, 22, 33, 42, 55. | Use the same seeds/data streams for paired comparisons. |
-| Total runs | 5 × 3 × 1 × 5 = **75 runs**. | Do not add three drift types to the base matrix; controlled drift scenarios are an extension requiring approval. |
+| Retraining policy (4) | (1) No update; (2) every 7 days; (3) upon drift confirmation; (4) periodic + drift. | Detector, and cooldown require specification. |
+| Label Delay (3) | 0 hour, 24 hours, 72 hours. | The forecasting horizon is fixed at 1 hour ahead. Label delay represents the time between generating a forecast and receiving its actual label. Errors and error-based triggers are considered only after labels become available. |
+| Dataset (2) | Beijing Multi-Site Air Quality; ELEC2. | - Beijing: PM2.5 regression using LightGBM Regressor, with Persistence as the mandatory baseline.<br>- ELEC2: separate classification PoC using Previous-label Baseline as the reference baseline for evaluating the Model Update Policies.<br>- The two branches have separate models, evaluation metrics, and result reports. |
+| Model and baseline | Beijing: LightGBM Regressor with Persistence as the mandatory baseline. ELEC2: Previous-label Baseline as a reference baseline for the separate classification PoC. Previous-label Baseline predicts the next label using the previously observed label; it is not an additional classification model for the Beijing PM2.5 task. Its baseline-only evaluation is reported separately. The reported baseline accuracy is 85.7814%. |
+| Random seed (1) | 42. | Use the same seed and corresponding data streams for paired comparisons. |
+| Total runs | 4 × 3 × 2 × 1 = **24 runs**. | The 24 runs represent adaptive-policy experiments across the two separate dataset branches. Each run is evaluated using its branch-specific model and metrics. Baseline-only evaluations are reported separately and are not counted as adaptive-policy runs. Do not add three drift types to the base matrix; controlled drift scenarios are an extension requiring approval. |
 
 
 ### 4.1.1. Common Evaluation Window for the Three Label Delays
@@ -90,22 +90,26 @@ fair.
 | Category | Metric / Measurement | Interpretation Conditions |
 |---|---|---|
 | Forecast quality | MAE, RMSE (µg/m³). | Calculate only when the corresponding actual label is available. |
+| ELEC2 classification quality | Accuracy, Precision, Recall, F1-score. | Report separately from Beijing PM2.5 regression metrics. |
 | Drift detection | Detection Delay, False Alarm Rate, number of alerts. | Report accurately only when drift ground truth or controlled scenarios are available. |
-| Update cost | Retraining Count; `model_retrain_duration_seconds`. | Measure CPU using `time.process_time()`; separate initial training from each retraining event. |
+| Update cost | Retraining Count; `model_retrain_duration_seconds`. | Record initial-training CPU time and each retraining event separately. Report total CPU seconds for every run, measured using `time.process_time()` | 
 | Operations | `model_prediction_duration_seconds`; CPU/memory if collected. | Do not conflate training CPU time, wall-clock time, and API latency. |
 
-**Baseline CPU estimate:** 75 initial training runs × 9.44 seconds/run ≈ 708 seconds (11 minutes 48 seconds), excluding additional retraining. If runtime and data size are comparable, total CPU ≈ (75 + N_retrain) × 9.44 seconds. Actual measurements are required.
+**Baseline CPU estimate:** The previous estimate was based on 75 initial training runs and is no longer applicable to the revised 24-run experimental matrix. Re-measure the initial-training CPU time under the current configuration. Report actual CPU seconds rather than relying on the previous estimate.
 
 ### 4.4. Analysis and Proposed Criteria
 
-Use paired comparisons on the same data/seeds. Apply a paired t-test if its assumptions are met; otherwise consider Wilcoxon. For three or more policies, use Friedman followed by pairwise post-hoc comparisons with Holm correction. With 5 seeds, report the mean, standard deviation, and effect size, and interpret results cautiously. Autocorrelated time points should not be treated as independent.
+Use the same evaluation instances for all policies and label-delay settings. Since the current experiment uses only one random seed (42), results should primarily be reported descriptively. Mean and standard deviation across independent seeds cannot be estimated from this configuration. Friedman and Wilcoxon tests require an appropriate set of independent, matched experimental units; autocorrelated time points must not be treated as independent observations. Any inferential statistical analysis should be conducted only after the unit of analysis and replication strategy have been agreed upon.
 
-**Proposed criteria:**
-- The initial model must achieve lower MAE than Persistence.
-- The candidate must improve MAE by ≥2%.
-- Its RMSE must increase by no more than 1%.
+**Proposed Acceptance Criteria**
+
+These acceptance criteria apply exclusively to the Beijing PM2.5 regression branch. ELEC2 is evaluated separately using classification-appropriate metrics and is not subject to these regression-specific thresholds.
+
+- The initial model must achieve lower MAE than the Persistence baseline.
+- The candidate model must improve MAE by at least 2% relative to the current champion.
+- The candidate's RMSE must increase by no more than 1% relative to the current champion.
 - API `/predict` latency must be ≤500 ms.
-- Otherwise, retain the champion.
+- If the candidate fails to meet the acceptance criteria, retain the current champion.
 
 ## 5. Conclusion
 
