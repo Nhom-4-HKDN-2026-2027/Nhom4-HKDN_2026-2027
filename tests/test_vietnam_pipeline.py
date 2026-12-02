@@ -1,5 +1,6 @@
 """Offline pipeline, cache provenance, sample handoff and CLI tests."""
 
+import json
 import sys
 from dataclasses import replace
 from pathlib import Path
@@ -21,6 +22,7 @@ from ingest.fetch_openaq import (  # noqa: E402
 )
 from ingest.fetch_openmeteo import WEATHER_COLS  # noqa: E402
 from ingest.pipeline_config import PipelineConfig  # noqa: E402
+from ingest.sources import load_observations  # noqa: E402
 from ingest.verify_vietnam_data import (  # noqa: E402
     USABLE_STATION_IDS,
     build_summary_and_samples,
@@ -409,3 +411,26 @@ def test_custom_window_fetch_manifest_reload_and_samples(tmp_path, monkeypatch):
     assert fetch_weather.call_args.kwargs["end_date"] == "2025-01-01"
     with pytest.raises(ValueError):
         pipeline.load_or_fetch_vn_datasets(raw_dir=raw, config=replace(config, max_gt500_count=2))
+
+
+def test_malformed_backfill_manifest_rejects_public_batch(tmp_path, monkeypatch, caplog):
+    stations, pm, weather = cached_frames()
+    pm.attrs["fetch_status"] = {1: "fetched"}
+    monkeypatch.setenv("OPENAQ_API_KEY", "test")
+    monkeypatch.setattr(pipeline, "fetch_vietnam_pm25_stations", Mock(return_value=stations))
+    monkeypatch.setattr(pipeline, "fetch_all_active_stations_2yr", Mock(return_value=pm))
+    monkeypatch.setattr(pipeline, "fetch_usable_stations_weather_2yr", Mock(return_value=weather))
+    raw = tmp_path / "raw"
+    pipeline.load_or_fetch_vn_datasets(raw_dir=raw)
+    settings = tmp_path / "vietnam.toml"
+    settings.write_text(f'[pipeline]\nraw_dir="{raw}"\n')
+    sources = tmp_path / "sources.toml"
+    sources.write_text(f'[sources.vn]\nadapter="vietnam"\npipeline_config="{settings}"\n')
+    manifest = raw / "fetch_manifest.json"
+    valid = json.loads(manifest.read_text())
+    for invalid in ([], {**valid, "sha256": None}, {**valid, "fetch_status": None}):
+        manifest.write_text(json.dumps(invalid))
+        caplog.clear()
+        with pytest.raises(ValueError, match="manifest"):
+            load_observations("vn", sources)
+        assert "data_quality_alert source=vn" in caplog.text

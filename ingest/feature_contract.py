@@ -18,6 +18,26 @@ FEATURE_COLUMNS = [
 ]
 
 
+def _observation_times(values: pd.Series) -> pd.Series:
+    """Normalize qualified timestamps to UTC without assuming a local timezone."""
+    if not isinstance(values.dtype, pd.DatetimeTZDtype):
+        for value in values:
+            if pd.Timestamp(value).tzinfo is None:
+                raise ValueError("event_time must contain timezone-aware timestamps")
+    times = pd.to_datetime(values, utc=True, format="mixed", errors="raise")
+    if times.isna().any():
+        raise ValueError("event_time must contain timezone-aware timestamps")
+    return times
+
+
+def select_window(frame: pd.DataFrame, start_utc, end_utc) -> pd.DataFrame:
+    """Restrict observations to the half-open window without cleaning their values."""
+    if start_utc is None:
+        return frame
+    times = _observation_times(frame["event_time"])
+    return frame.loc[(times >= start_utc) & (times < end_utc)]
+
+
 def _normalize_keys(frame: pd.DataFrame) -> pd.DataFrame:
     missing = {"station_id", "event_time"} - set(frame.columns)
     if missing:
@@ -26,12 +46,7 @@ def _normalize_keys(frame: pd.DataFrame) -> pd.DataFrame:
     result["station_id"] = result["station_id"].astype("string").str.strip()
     if result.station_id.isna().any() or result.station_id.eq("").any():
         raise ValueError("station_id must be a nonempty string")
-    # Do not silently interpret an unqualified local timestamp as UTC.
-    for value in result.event_time:
-        timestamp = pd.Timestamp(value)
-        if pd.isna(timestamp) or timestamp.tzinfo is None:
-            raise ValueError("event_time must contain timezone-aware timestamps")
-    result["event_time"] = pd.to_datetime(result.event_time, utc=True, errors="raise")
+    result["event_time"] = _observation_times(result.event_time)
     if not result.event_time.equals(result.event_time.dt.floor("h")):
         raise ValueError("event_time must align to whole hours")
     if result.duplicated(["station_id", "event_time"]).any():
