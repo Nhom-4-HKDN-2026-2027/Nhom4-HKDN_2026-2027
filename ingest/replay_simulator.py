@@ -1,25 +1,27 @@
 """Hourly replay and delayed-label simulator for Beijing Multi-Site and Vietnam data.
 
-Reads normalized 8-column observations (from MinIO ``s3://raw/beijing_pm25/``, a local
-Parquet/CSV directory, or Vietnam OpenAQ + Open-Meteo CSVs) and releases them hour by
-hour together with delayed actual PM2.5 labels (configurable delay: 0h, 24h, 72h, ...).
+Reads normalized 8-column observations via ``ingest.sources.load_observations()`` (from
+``ingest/sources.toml``: ``beijing`` on MinIO ``s3://raw/beijing_pm25/``, ``vietnam_sample``,
+``vietnam``, or a local Parquet/CSV path) and releases them hour by hour together with
+delayed actual PM2.5 labels (configurable delay: 0h, 24h, 72h, ...).
 
-Working assumption on delay (pending team ratification in ``docs/CONTRACTS.md``):
+Delay & Fair-Scoring Rules:
 - A 1-hour-ahead forecast issued at ``event_time`` targets ``target_time = event_time + 1h``.
-- ``delay_hours`` applies to the ground-truth label stream (``delayed_labels``) used for
-  forecast scoring, drift detection, and label-based model updating:
+- ``delay_hours`` applies to the ground-truth label stream (``delayed_labels``):
   ``label_available_at = target_time + delay_hours``.
-- Observed ``pm25_ug_m3`` remains in the 8-column ``hourly_batches`` schema so the feature
-  step can compute lag/rolling features strictly up to the replay clock (``event_time <= as_of_utc``
-  via ``read_available_batches`` or dbt ``as_of_utc``). Scoring and retraining consumers MUST
-  read ground-truth targets from ``delayed_labels`` via ``read_available_labels`` /
-  ``join_predictions_with_available_labels`` (never via ``shift(-1)`` on ``hourly_batches``).
+- Labels arriving at or after ``end_utc`` (``label_available_at >= end_utc``) are NOT emitted
+  to ``delayed_labels.parquet``; only their count is recorded under ``total_pending_labels``
+  in ``replay_manifest.json``.
+- When comparing policies across ``0h``, ``24h``, and ``72h`` delays over ``[start_utc, end_utc)``,
+  all three runs MUST evaluate only forecasts whose ``target_time < end_utc - 72h`` (via
+  ``compute_common_target_cutoff(end_utc, 72)`` / ``target_end_utc`` in
+  ``join_predictions_with_available_labels``) so every delay tier is scored on the exact same
+  set of matured ground-truth labels.
 """
 
 from __future__ import annotations
 
 import argparse
-import io
 import json
 import logging
 import time
@@ -36,6 +38,8 @@ from ingest.feature_contract import (
     normalize_feature_table,
 )
 from ingest.minio_storage import create_client, ensure_buckets
+from ingest.pipeline_config import PROJECT_ROOT
+from ingest.sources import load_observations
 
 logger = logging.getLogger(__name__)
 
@@ -43,8 +47,8 @@ DEFAULT_START_UTC = "2016-01-01T00:00:00Z"
 DEFAULT_END_UTC = "2016-04-01T00:00:00Z"
 DEFAULT_DELAY_HOURS = 24
 DEFAULT_FORECAST_HORIZON_HOURS = 1
-DEFAULT_DATASET_PREFIX = "beijing_pm25"
-DEFAULT_RAW_BUCKET = "raw"
+DEFAULT_MAX_COMPARISON_DELAY_HOURS = 72
+DEFAULT_SOURCES_CONFIG = PROJECT_ROOT / "ingest" / "sources.toml"
 DEFAULT_STAGING_BUCKET = "staging"
 
 LABEL_COLUMNS = [
@@ -72,6 +76,7 @@ class ReplaySummary:
     source_type: str
     start_utc: str
     end_utc: str
+    common_eval_target_cutoff_utc: str
     delay_hours: int
     forecast_horizon_hours: int
     speed_hours_per_sec: float
@@ -122,6 +127,22 @@ def _validate_replay_params(
     return start, end
 
 
+def compute_common_target_cutoff(
+    end_utc: str | pd.Timestamp,
+    max_delay_hours: int = DEFAULT_MAX_COMPARISON_DELAY_HOURS,
+) -> pd.Timestamp:
+    """Return ``end_utc - max_delay_hours`` for fair cross-delay forecast scoring.
+
+    For example, with ``max_delay_hours=72``, evaluating only forecasts whose
+    ``target_time < end_utc - 72h`` ensures ``0h``, ``24h``, and ``72h`` replay runs
+    are scored on the exact same set of matured ground-truth labels.
+    """
+    if max_delay_hours < 0:
+        raise ValueError("max_delay_hours must be >= 0")
+    end = _parse_utc_timestamp(end_utc)
+    return end - pd.Timedelta(hours=max_delay_hours)
+
+
 def _atomic_write_parquet(frame: pd.DataFrame, target_path: Path) -> None:
     """Write Parquet atomically via a temporary sibling file for safe live polling."""
     tmp_path = target_path.with_suffix(target_path.suffix + ".tmp")
@@ -157,48 +178,44 @@ def _filter_window(
     return subset.sort_values(["event_time", "station_id"]).reset_index(drop=True)
 
 
+def load_source_for_replay(
+    source: str,
+    start_utc: str | pd.Timestamp,
+    end_utc: str | pd.Timestamp,
+    *,
+    sources_config: Path = DEFAULT_SOURCES_CONFIG,
+    forecast_horizon_hours: int = DEFAULT_FORECAST_HORIZON_HOURS,
+) -> pd.DataFrame:
+    """Load admitted 8-column observations for ``[start_utc, end_utc + horizon)`` via ``load_observations``."""
+    start, end = _validate_replay_params(
+        start_utc, end_utc, delay_hours=0, forecast_horizon_hours=forecast_horizon_hours, speed=0.0
+    )
+    upper_bound = end + pd.Timedelta(hours=forecast_horizon_hours)
+    admitted = load_observations(
+        source,
+        Path(sources_config),
+        start_utc=start.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        end_utc=upper_bound.strftime("%Y-%m-%dT%H:%M:%SZ"),
+    )
+    return admitted.sort_values(["event_time", "station_id"]).reset_index(drop=True)
+
+
 def load_beijing_from_minio(
     start_utc: str | pd.Timestamp,
     end_utc: str | pd.Timestamp,
     *,
-    bucket: str = DEFAULT_RAW_BUCKET,
-    dataset_prefix: str = DEFAULT_DATASET_PREFIX,
+    sources_config: Path = DEFAULT_SOURCES_CONFIG,
+    source_name: str = "beijing",
     forecast_horizon_hours: int = DEFAULT_FORECAST_HORIZON_HOURS,
-    client=None,
 ) -> pd.DataFrame:
-    """Load only the required UTC-year Parquet partitions for Beijing from MinIO."""
-    start = _parse_utc_timestamp(start_utc)
-    end = _parse_utc_timestamp(end_utc)
-    upper_bound = end + pd.Timedelta(hours=forecast_horizon_hours)
-    needed_years = set(range(start.year, upper_bound.year + 1))
-
-    s3 = client or create_client()
-    manifest_key = f"{dataset_prefix}/manifest.json"
-    response = s3.get_object(Bucket=bucket, Key=manifest_key)
-    with response["Body"] as body:
-        manifest = json.loads(body.read())
-
-    frames: list[pd.DataFrame] = []
-    for rel_path in sorted(manifest.get("sha256_checksum", {})):
-        if not rel_path.endswith(".parquet"):
-            continue
-        # Partition layout: year=<YYYY>/station_id=<id>/data.parquet
-        year_part = next((p for p in rel_path.split("/") if p.startswith("year=")), None)
-        if year_part is not None:
-            year_val = int(year_part.split("=", 1)[1])
-            if year_val not in needed_years:
-                continue
-        obj = s3.get_object(Bucket=bucket, Key=f"{dataset_prefix}/{rel_path}")
-        with obj["Body"] as body:
-            frames.append(pd.read_parquet(io.BytesIO(body.read()), columns=FEATURE_COLUMNS))
-
-    if not frames:
-        raise ValueError(
-            f"No Parquet partitions found in s3://{bucket}/{dataset_prefix}/ "
-            f"covering years {sorted(needed_years)}"
-        )
-    combined = pd.concat(frames, ignore_index=True)
-    return _filter_window(combined, start, end, forecast_horizon_hours)
+    """Load Beijing observations from MinIO via ``ingest.sources.load_observations``."""
+    return load_source_for_replay(
+        source_name,
+        start_utc,
+        end_utc,
+        sources_config=sources_config,
+        forecast_horizon_hours=forecast_horizon_hours,
+    )
 
 
 def load_from_local_parquet(
@@ -241,7 +258,7 @@ def load_vietnam_csvs(
     *,
     forecast_horizon_hours: int = DEFAULT_FORECAST_HORIZON_HOURS,
 ) -> pd.DataFrame:
-    """Load Vietnam OpenAQ + Open-Meteo CSVs via the shared 8-column contract adapter."""
+    """Load custom Vietnam OpenAQ + Open-Meteo CSVs via the shared 8-column contract adapter."""
     start = _parse_utc_timestamp(start_utc)
     end = _parse_utc_timestamp(end_utc)
     pm25 = pd.read_csv(pm25_csv, dtype={"station_id": "string"})
@@ -308,7 +325,7 @@ def iter_hourly_replay(
     At each simulated clock tick ``sim_time``:
     - ``hourly_batch`` contains the 8-column observations whose ``event_time == sim_time``.
     - ``released_labels`` contains the actual labels whose ``label_available_at == sim_time``
-      (guaranteed never to leak future labels where ``label_available_at > sim_time``).
+      (labels with ``label_available_at >= end_utc`` are never released).
     """
     start, end = _validate_replay_params(
         start_utc, end_utc, delay_hours, forecast_horizon_hours, speed
@@ -357,9 +374,10 @@ def run_replay(
     start_utc: str | pd.Timestamp = DEFAULT_START_UTC,
     end_utc: str | pd.Timestamp = DEFAULT_END_UTC,
     *,
-    source_type: str = "minio_beijing",
+    source_type: str = "beijing",
     delay_hours: int = DEFAULT_DELAY_HOURS,
     forecast_horizon_hours: int = DEFAULT_FORECAST_HORIZON_HOURS,
+    max_comparison_delay_hours: int = DEFAULT_MAX_COMPARISON_DELAY_HOURS,
     speed: float = 0.0,
     write_per_hour_files: bool = False,
     upload_minio: bool = False,
@@ -432,6 +450,7 @@ def run_replay(
         int(all_labels["actual_pm25_ug_m3"].notna().sum()) if not all_labels.empty else 0
     )
     missing_released = len(all_labels) - valid_released
+    common_cutoff = compute_common_target_cutoff(end, max_comparison_delay_hours)
 
     stations = (
         sorted(all_batches["station_id"].astype(str).unique().tolist())
@@ -442,6 +461,7 @@ def run_replay(
         source_type=source_type,
         start_utc=start.strftime("%Y-%m-%dT%H:%M:%SZ"),
         end_utc=end.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        common_eval_target_cutoff_utc=common_cutoff.strftime("%Y-%m-%dT%H:%M:%SZ"),
         delay_hours=int(delay_hours),
         forecast_horizon_hours=int(forecast_horizon_hours),
         speed_hours_per_sec=float(speed),
@@ -496,13 +516,14 @@ def read_available_labels(
     as_of_utc: str | pd.Timestamp,
     *,
     drop_missing: bool = True,
+    target_end_utc: str | pd.Timestamp | None = None,
 ) -> pd.DataFrame:
     """Read delayed labels that are already available at or before ``as_of_utc``.
 
     By default (``drop_missing=True``), rows with missing ``actual_pm25_ug_m3`` (``NaN``)
     are excluded so scoring and retraining only use valid ground-truth measurements
-    per ``docs/CONTRACTS.md`` §1.3 & §5. Pass ``drop_missing=False`` to inspect all
-    scheduled rows whose ``label_available_at <= as_of_utc``.
+    per ``docs/CONTRACTS.md`` §1.3 & §5. Pass ``target_end_utc`` (e.g. ``end_utc - 72h``)
+    to restrict evaluation to the common target window shared across delay tiers.
     """
     as_of = _parse_utc_timestamp(as_of_utc)
     frame = _read_parquet_source(labels_path, LABEL_COLUMNS)
@@ -514,6 +535,9 @@ def read_available_labels(
     frame["label_available_at"] = pd.to_datetime(frame["label_available_at"], utc=True)
     frame["actual_pm25_ug_m3"] = pd.to_numeric(frame["actual_pm25_ug_m3"], errors="coerce")
     matured = frame[frame["label_available_at"] <= as_of]
+    if target_end_utc is not None:
+        cutoff = _parse_utc_timestamp(target_end_utc)
+        matured = matured[matured["target_time"] < cutoff]
     if drop_missing:
         matured = matured[matured["actual_pm25_ug_m3"].notna()]
     return (
@@ -527,16 +551,28 @@ def join_predictions_with_available_labels(
     predictions: pd.DataFrame,
     labels_path: Path,
     as_of_utc: str | pd.Timestamp,
+    *,
+    target_end_utc: str | pd.Timestamp | None = None,
 ) -> pd.DataFrame:
-    """Match forecast predictions against matured, non-null labels on ``(station_id, target_time)``."""
+    """Match forecast predictions against matured, non-null labels on ``(station_id, target_time)``.
+
+    When comparing ``0h``, ``24h``, and ``72h`` delay policies over ``[start_utc, end_utc)``,
+    pass ``target_end_utc=compute_common_target_cutoff(end_utc, 72)`` so only forecasts with
+    ``target_time < end_utc - 72h`` are scored across all three delay settings.
+    """
     missing_cols = {"station_id", "target_time"} - set(predictions.columns)
     if missing_cols:
         raise ValueError(f"predictions missing required columns: {sorted(missing_cols)}")
     preds = predictions.copy()
     preds["station_id"] = preds["station_id"].astype("string").str.strip()
     preds["target_time"] = pd.to_datetime(preds["target_time"], utc=True)
+    if target_end_utc is not None:
+        cutoff = _parse_utc_timestamp(target_end_utc)
+        preds = preds[preds["target_time"] < cutoff]
 
-    available = read_available_labels(labels_path, as_of_utc, drop_missing=True)
+    available = read_available_labels(
+        labels_path, as_of_utc, drop_missing=True, target_end_utc=target_end_utc
+    )
     if preds.empty or available.empty:
         merged = preds.iloc[:0].copy()
         for col in ("actual_pm25_ug_m3", "label_available_at", "delay_hours"):
@@ -555,21 +591,23 @@ def join_predictions_with_available_labels(
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "Replay hourly 8-column air-quality/weather observations from MinIO (Beijing) "
-            "or local CSV/Parquet (Beijing/Vietnam) and emit delayed actual PM2.5 labels."
+            "Replay hourly 8-column air-quality/weather observations via load_observations() "
+            "(Beijing MinIO, Vietnam) or local CSV/Parquet and emit delayed actual PM2.5 labels."
         )
     )
     parser.add_argument(
         "--source",
-        choices=("minio", "local-parquet", "vietnam-csv"),
-        default="minio",
-        help="Input source mode (default: minio).",
+        default="beijing",
+        help=(
+            "Configured source name in --sources-config ('beijing', 'vietnam_sample', 'vietnam'; "
+            "aliases 'minio' -> 'beijing', 'vietnam-csv' for custom CSVs, or 'local-parquet')."
+        ),
     )
-    parser.add_argument("--bucket", default=DEFAULT_RAW_BUCKET, help="MinIO raw bucket name.")
     parser.add_argument(
-        "--dataset-prefix",
-        default=DEFAULT_DATASET_PREFIX,
-        help="Dataset prefix inside MinIO raw bucket (default: beijing_pm25).",
+        "--sources-config",
+        type=Path,
+        default=DEFAULT_SOURCES_CONFIG,
+        help="Path to sources.toml configuration file (default: ingest/sources.toml).",
     )
     parser.add_argument(
         "--local-path",
@@ -579,14 +617,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--pm25-csv",
         type=Path,
-        default=Path("data/sample/openaq_pm25_hanoi_hcmc.csv"),
-        help="Vietnam PM2.5 CSV path (for --source vietnam-csv).",
+        help="Custom Vietnam PM2.5 CSV path (optional override for --source vietnam-csv).",
     )
     parser.add_argument(
         "--weather-csv",
         type=Path,
-        default=Path("data/sample/openmeteo_weather_hanoi_hcmc.csv"),
-        help="Vietnam weather CSV path (for --source vietnam-csv).",
+        help="Custom Vietnam weather CSV path (optional override for --source vietnam-csv).",
     )
     parser.add_argument(
         "--start",
@@ -650,16 +686,7 @@ def main(argv: list[str] | None = None) -> ReplaySummary:
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 
-    if args.source == "minio":
-        observations = load_beijing_from_minio(
-            args.start,
-            args.end,
-            bucket=args.bucket,
-            dataset_prefix=args.dataset_prefix,
-            forecast_horizon_hours=args.horizon_hours,
-        )
-        source_type = f"minio://{args.bucket}/{args.dataset_prefix}"
-    elif args.source == "local-parquet":
+    if args.source == "local-parquet":
         if args.local_path is None:
             parser.error("--local-path is required when --source local-parquet")
         observations = load_from_local_parquet(
@@ -669,15 +696,32 @@ def main(argv: list[str] | None = None) -> ReplaySummary:
             forecast_horizon_hours=args.horizon_hours,
         )
         source_type = f"local:{args.local_path}"
-    else:
+    elif args.source == "vietnam-csv" and (args.pm25_csv or args.weather_csv):
+        pm25_csv = args.pm25_csv or (PROJECT_ROOT / "data/sample/openaq_pm25_hanoi_hcmc.csv")
+        weather_csv = args.weather_csv or (
+            PROJECT_ROOT / "data/sample/openmeteo_weather_hanoi_hcmc.csv"
+        )
         observations = load_vietnam_csvs(
-            args.pm25_csv,
-            args.weather_csv,
+            pm25_csv,
+            weather_csv,
             args.start,
             args.end,
             forecast_horizon_hours=args.horizon_hours,
         )
         source_type = "vietnam_csv"
+    else:
+        source_name = {
+            "minio": "beijing",
+            "vietnam-csv": "vietnam_sample",
+        }.get(args.source, args.source)
+        observations = load_source_for_replay(
+            source_name,
+            args.start,
+            args.end,
+            sources_config=args.sources_config,
+            forecast_horizon_hours=args.horizon_hours,
+        )
+        source_type = f"source:{source_name}"
 
     summary = run_replay(
         observations,
@@ -695,7 +739,8 @@ def main(argv: list[str] | None = None) -> ReplaySummary:
     )
     logger.info(
         "Replay complete (%s): %d hours, %d batch rows, %d released labels "
-        "(%d valid, %d missing NaN; %d pending due to %dh delay) -> %s",
+        "(%d valid, %d missing NaN; %d pending due to %dh delay; "
+        "common 72h eval cutoff < %s) -> %s",
         summary.source_type,
         summary.total_hours_simulated,
         summary.total_batch_rows,
@@ -704,6 +749,7 @@ def main(argv: list[str] | None = None) -> ReplaySummary:
         summary.total_missing_released_labels,
         summary.total_pending_labels,
         summary.delay_hours,
+        summary.common_eval_target_cutoff_utc,
         summary.output_dir,
     )
     return summary

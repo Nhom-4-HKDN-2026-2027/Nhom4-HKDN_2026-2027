@@ -63,10 +63,8 @@ time_features AS (
 
     SELECT
         *,
-        CASE
-            WHEN city = 'Beijing' THEN event_time AT TIME ZONE 'Asia/Shanghai'
-            ELSE event_time AT TIME ZONE 'Asia/Ho_Chi_Minh'
-        END AS local_event_time
+        event_time AT TIME ZONE 'Asia/Shanghai'
+            AS local_event_time
 
     FROM lag_features
 
@@ -101,17 +99,10 @@ SELECT
     EXTRACT(ISODOW FROM local_event_time) IN (6, 7)
         AS is_weekend,
 
-    CASE
-        WHEN f.city = 'Beijing' THEN EXISTS (
-            SELECT 1
-            FROM {{ ref('cn_holidays') }} AS hc
-            WHERE hc.holiday_date = CAST(f.local_event_time AS DATE)
-        )
-        ELSE EXISTS (
-            SELECT 1
-            FROM {{ ref('vn_holidays') }} AS hv
-            WHERE hv.holiday_date = CAST(f.local_event_time AS DATE)
-        )
-    END AS is_holiday
+    EXISTS (
+        SELECT 1
+        FROM {{ ref('cn_holidays') }} AS h
+        WHERE h.holiday_date = CAST(f.local_event_time AS DATE)
+    ) AS is_holiday
 
 FROM time_features AS f

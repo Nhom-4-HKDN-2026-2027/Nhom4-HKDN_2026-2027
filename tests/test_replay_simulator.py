@@ -1,5 +1,6 @@
-"""Unit, live-hourly, scoring-join, and dbt feature-step integration tests for replay_simulator."""
+"""Unit, live-hourly, fair-scoring, adapter, and dbt integration tests for replay_simulator."""
 
+import hashlib
 import io
 import json
 import os
@@ -7,7 +8,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import duckdb
 import numpy as np
@@ -17,11 +18,12 @@ import pytest
 from ingest.feature_contract import FEATURE_COLUMNS
 from ingest.replay_simulator import (
     LABEL_COLUMNS,
+    compute_common_target_cutoff,
     iter_hourly_replay,
     join_predictions_with_available_labels,
     load_beijing_from_minio,
     load_from_local_parquet,
-    load_vietnam_csvs,
+    load_source_for_replay,
     read_available_batches,
     read_available_labels,
     run_replay,
@@ -71,6 +73,7 @@ def test_delayed_label_schedule_and_scoring_join_at_exact_release_hour(tmp_path,
 
     assert summary.total_missing_released_labels == 1
     assert summary.total_valid_released_labels == summary.total_released_labels - 1
+    assert summary.common_eval_target_cutoff_utc == "2016-01-03T00:00:00Z"
 
     # Single target observation to trace across 0h, 24h, 72h:
     target_station = "beijing_Aotizhongxin"
@@ -109,6 +112,61 @@ def test_delayed_label_schedule_and_scoring_join_at_exact_release_hour(tmp_path,
     )
     assert list(valid_labels.columns) == LABEL_COLUMNS
     assert len(raw_labels) - len(valid_labels) == 1
+
+
+def test_common_72h_scoring_cutoff_aligns_0h_24h_72h_evaluations(tmp_path):
+    """Verify all three delay tiers score the exact same forecast set before (end - 72h)."""
+    obs = _make_hourly_frame(hours=130)  # covers [2016-01-01T00Z, 2016-01-06T10Z)
+    start = "2016-01-01T00:00:00Z"
+    end = "2016-01-06T00:00:00Z"  # 120 simulated hours; last_sim_time = 2016-01-05T23:00:00Z
+    last_sim = "2016-01-05T23:00:00Z"
+    cutoff = compute_common_target_cutoff(end, max_delay_hours=72)
+    assert cutoff == pd.Timestamp("2016-01-03T00:00:00Z")
+
+    in_window = obs[(obs["event_time"] >= start) & (obs["event_time"] < end)].copy()
+    predictions = pd.DataFrame(
+        {
+            "station_id": in_window["station_id"],
+            "target_time": in_window["event_time"] + pd.Timedelta(hours=1),
+            "predicted_pm25_ug_m3": in_window["pm25_ug_m3"],
+        }
+    )
+
+    scored_by_delay = {}
+    unfiltered_counts = {}
+    for delay in (0, 24, 72):
+        out_dir = tmp_path / f"fair_{delay}h"
+        summary = run_replay(obs, out_dir, start_utc=start, end_utc=end, delay_hours=delay)
+        assert summary.total_pending_labels == (1 + delay) * 2
+
+        unfiltered = join_predictions_with_available_labels(
+            predictions, out_dir / "delayed_labels.parquet", as_of_utc=last_sim
+        )
+        unfiltered_counts[delay] = len(unfiltered)
+
+        fair = join_predictions_with_available_labels(
+            predictions,
+            out_dir / "delayed_labels.parquet",
+            as_of_utc=last_sim,
+            target_end_utc=cutoff,
+        )
+        scored_by_delay[delay] = fair.sort_values(["station_id", "target_time"]).reset_index(
+            drop=True
+        )
+
+    # Without cutoff, 0h > 24h > 72h; with (end - 72h) cutoff, all three match 72h's exact set!
+    assert unfiltered_counts[0] > unfiltered_counts[24] > unfiltered_counts[72]
+    assert (
+        len(scored_by_delay[0])
+        == len(scored_by_delay[24])
+        == len(scored_by_delay[72])
+        == unfiltered_counts[72]
+    )
+    for delay in (24, 72):
+        pd.testing.assert_frame_equal(
+            scored_by_delay[0][["station_id", "target_time", "actual_pm25_ug_m3"]],
+            scored_by_delay[delay][["station_id", "target_time", "actual_pm25_ug_m3"]],
+        )
 
 
 def test_read_available_batches_enforces_replay_clock(tmp_path):
@@ -185,7 +243,7 @@ def test_live_consumer_reads_first_batch_while_replay_process_is_running(tmp_pat
 
 
 def test_dbt_pm25_feature_step_reads_beijing_and_vietnam_replay_outputs(tmp_path):
-    # 1. Generate replay outputs via CLI logic for both Beijing and Vietnam samples
+    # 1. Generate replay outputs for both Beijing and Vietnam (via load_observations)
     bj_obs = load_from_local_parquet(
         ROOT / "data/sample/beijing_multisite_features.csv",
         "2015-11-15T00:00:00Z",
@@ -201,9 +259,8 @@ def test_dbt_pm25_feature_step_reads_beijing_and_vietnam_replay_outputs(tmp_path
         delay_hours=24,
     )
 
-    vn_obs = load_vietnam_csvs(
-        ROOT / "data/sample/openaq_pm25_hanoi_hcmc.csv",
-        ROOT / "data/sample/openmeteo_weather_hanoi_hcmc.csv",
+    vn_obs = load_source_for_replay(
+        "vietnam_sample",
         "2025-11-15T00:00:00Z",
         "2025-11-18T00:00:00Z",
     )
@@ -213,7 +270,7 @@ def test_dbt_pm25_feature_step_reads_beijing_and_vietnam_replay_outputs(tmp_path
         vn_dir,
         start_utc="2025-11-15T00:00:00Z",
         end_utc="2025-11-18T00:00:00Z",
-        source_type="vietnam_csv",
+        source_type="source:vietnam_sample",
         delay_hours=24,
     )
 
@@ -286,25 +343,28 @@ def test_dbt_pm25_feature_step_reads_beijing_and_vietnam_replay_outputs(tmp_path
     _run_dbt("test", "--vars", legacy_vn_vars)
 
 
-def test_load_beijing_from_minio_filters_only_needed_years():
+def test_load_beijing_from_minio_delegates_to_load_observations_with_checksum():
     obs_2015 = _make_hourly_frame(start="2015-12-31T00:00:00Z", hours=24, stations=("beijing_A",))
     obs_2016 = _make_hourly_frame(start="2016-01-01T00:00:00Z", hours=48, stations=("beijing_A",))
 
     buf_2015 = io.BytesIO()
     obs_2015.to_parquet(buf_2015, index=False)
+    bytes_2015 = buf_2015.getvalue()
+
     buf_2016 = io.BytesIO()
     obs_2016.to_parquet(buf_2016, index=False)
+    bytes_2016 = buf_2016.getvalue()
 
     manifest = {
         "sha256_checksum": {
-            "year=2015/station_id=beijing_A/data.parquet": "aaa",
-            "year=2016/station_id=beijing_A/data.parquet": "bbb",
+            "year=2015/station_id=beijing_A/data.parquet": hashlib.sha256(bytes_2015).hexdigest(),
+            "year=2016/station_id=beijing_A/data.parquet": hashlib.sha256(bytes_2016).hexdigest(),
         }
     }
     objects = {
         "beijing_pm25/manifest.json": json.dumps(manifest).encode("utf-8"),
-        "beijing_pm25/year=2015/station_id=beijing_A/data.parquet": buf_2015.getvalue(),
-        "beijing_pm25/year=2016/station_id=beijing_A/data.parquet": buf_2016.getvalue(),
+        "beijing_pm25/year=2015/station_id=beijing_A/data.parquet": bytes_2015,
+        "beijing_pm25/year=2016/station_id=beijing_A/data.parquet": bytes_2016,
     }
     requested_keys: list[str] = []
 
@@ -315,15 +375,16 @@ def test_load_beijing_from_minio_filters_only_needed_years():
     client = Mock()
     client.get_object.side_effect = fake_get_object
 
-    loaded = load_beijing_from_minio(
-        "2016-01-01T00:00:00Z",
-        "2016-01-02T00:00:00Z",
-        client=client,
-    )
+    with patch("ingest.adapters.beijing.create_client", return_value=client):
+        loaded = load_beijing_from_minio(
+            "2016-01-01T00:00:00Z",
+            "2016-01-02T00:00:00Z",
+        )
+
     assert "beijing_pm25/year=2015/station_id=beijing_A/data.parquet" not in requested_keys
     assert "beijing_pm25/year=2016/station_id=beijing_A/data.parquet" in requested_keys
     assert list(loaded.columns) == FEATURE_COLUMNS
-    assert len(loaded) == 25
+    assert len(loaded) == 25  # 24 replay hours + 1h horizon
 
 
 @pytest.mark.parametrize(
