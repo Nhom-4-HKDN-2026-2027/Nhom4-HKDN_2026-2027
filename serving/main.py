@@ -1,4 +1,5 @@
 import logging
+import math
 import os
 import time
 from contextlib import asynccontextmanager
@@ -12,14 +13,24 @@ from fastapi.responses import RedirectResponse
 from mlflow.tracking import MlflowClient
 
 try:
-    from serving.metrics import record_prediction_metrics
+    from serving.metrics import (
+        prime_metrics,
+        record_invalid_prediction_metric,
+        record_prediction_error_metric,
+        record_prediction_metrics,
+    )
     from serving.schemas import (
         PredictionRequest,
         PredictionResponse,
         compute_target_time,
     )
 except ImportError:
-    from metrics import record_prediction_metrics
+    from metrics import (
+        prime_metrics,
+        record_invalid_prediction_metric,
+        record_prediction_error_metric,
+        record_prediction_metrics,
+    )
     from schemas import (
         PredictionRequest,
         PredictionResponse,
@@ -63,6 +74,7 @@ def resolve_and_load_model():
             except Exception:
                 model_version = "1"
         logger.info("Model loaded successfully (Version: %s)", model_version)
+        prime_metrics(MODEL_NAME, model_version)
     except Exception:
         logger.exception("Failed to load model")
         raise
@@ -130,7 +142,21 @@ def predict(request: PredictionRequest):
                 target_time = compute_target_time(first_time)
             station_id = str(request.features[0].get("station_id") or "unknown")
 
-        predictions_list = [max(0.0, float(v)) for v in preds]
+        raw_values = [float(v) for v in preds]
+        invalid_count = sum(
+            1 for val in raw_values if not math.isfinite(val) or val < 0.0 or val > 1000.0
+        )
+        if invalid_count > 0:
+            record_invalid_prediction_metric(
+                count=invalid_count,
+                model_name=MODEL_NAME,
+                model_version=model_version,
+                station_id=station_id,
+            )
+        if any(not math.isfinite(val) for val in raw_values):
+            raise ValueError("Model returned non-finite prediction (NaN/Inf)")
+
+        predictions_list = [max(0.0, val) for val in raw_values]
         duration_sec = time.perf_counter() - t0
 
         # Ghi nhận OpenTelemetry Metrics (Mục 5.1 & 5.2 CONTRACTS.md)
@@ -151,6 +177,11 @@ def predict(request: PredictionRequest):
         )
     except Exception as exc:
         logger.exception("Prediction failed")
+        record_prediction_error_metric(
+            model_name=MODEL_NAME,
+            model_version=model_version,
+            status_code=500,
+        )
         raise HTTPException(status_code=500, detail=str(exc))
 
 
