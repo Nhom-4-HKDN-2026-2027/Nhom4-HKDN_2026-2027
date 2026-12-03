@@ -209,6 +209,7 @@ def test_query_prometheus_handles_missing_error_counters_gracefully():
     cfg = FastPathConfig()
     responses = [
         _make_http_resp(200, {"status": "success", "data": {"result": [{"value": [0, "50"]}]}}),
+        _make_http_resp(200, {"status": "success", "data": {"result": [{"value": [0, "50"]}]}}),
         _make_http_resp(200, {"status": "success", "data": {"result": [{"value": [0, "120.5"]}]}}),
         _make_http_resp(200, {"status": "success", "data": {"result": []}}),
         _make_http_resp(200, {"status": "success", "data": {"result": []}}),
@@ -220,6 +221,24 @@ def test_query_prometheus_handles_missing_error_counters_gracefully():
     assert snap.p95_latency_ms == 120.5
     assert cfg.errors_5xx_metric in snap.missing_metrics
     assert cfg.invalid_outputs_metric in snap.missing_metrics
+
+
+def test_query_prometheus_uses_request_denominator_for_5xx_in_batch_mode():
+    # Batch 12 trạm: 95 request OK (1140 predictions) + 5 request lỗi 5xx -> 5xx rate phải là 5.0%, không phải 0.44%
+    cfg = FastPathConfig()
+    responses = [
+        _make_http_resp(200, {"status": "success", "data": {"result": [{"value": [0, "1140"]}]}}),
+        _make_http_resp(200, {"status": "success", "data": {"result": [{"value": [0, "95"]}]}}),
+        _make_http_resp(200, {"status": "success", "data": {"result": [{"value": [0, "35.0"]}]}}),
+        _make_http_resp(200, {"status": "success", "data": {"result": [{"value": [0, "5"]}]}}),
+        _make_http_resp(200, {"status": "success", "data": {"result": [{"value": [0, "11.4"]}]}}),
+    ]
+    with patch("watchdog.adapters.urllib.request.urlopen", side_effect=responses):
+        snap = query_prometheus_fast_metrics("http://localhost:9090", cfg)
+
+    assert snap.total_requests == 100.0
+    assert abs(snap.error_5xx_rate_pct - 5.0) < 1e-6
+    assert abs(snap.invalid_output_rate_pct - 1.0) < 1e-6
 
 
 # ---------------------------------------------------------------------------
