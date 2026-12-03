@@ -60,6 +60,7 @@ def build_fast_path_promql(config: FastPathConfig) -> dict[str, str]:
     win = config.window.strip()
     return {
         "total_requests": f"sum(increase({config.requests_metric}{sel}[{win}]))",
+        "http_requests_ok": f"sum(increase({config.request_count_metric}{sel}[{win}]))",
         "p95_latency_ms": (
             f"histogram_quantile(0.95, "
             f"sum by (le) (rate({config.latency_bucket_metric}{sel}[{win}]))) * 1000"

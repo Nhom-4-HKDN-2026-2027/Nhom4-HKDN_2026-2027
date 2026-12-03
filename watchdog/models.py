@@ -42,6 +42,7 @@ DEFAULT_BAKE_WINDOW_HOURS = 72.0
 
 # Tên metric Prometheus mặc định (ghi đè qua env để khớp OTel Collector của Phú)
 DEFAULT_PROM_REQUESTS_METRIC = "model_predictions_total"
+DEFAULT_PROM_REQUESTS_COUNT_METRIC = "model_prediction_duration_seconds_count"
 DEFAULT_PROM_LATENCY_BUCKET_METRIC = "model_prediction_duration_seconds_bucket"
 DEFAULT_PROM_ERRORS_METRIC = "model_prediction_errors_total"
 DEFAULT_PROM_INVALID_METRIC = "model_prediction_invalid_total"
@@ -85,6 +86,7 @@ class FastPathConfig:
     smoke_max_samples: int = DEFAULT_SMOKE_MAX_SAMPLES
     smoke_timeout_sec: int = DEFAULT_SMOKE_TIMEOUT_SEC
     requests_metric: str = DEFAULT_PROM_REQUESTS_METRIC
+    request_count_metric: str = DEFAULT_PROM_REQUESTS_COUNT_METRIC
     latency_bucket_metric: str = DEFAULT_PROM_LATENCY_BUCKET_METRIC
     errors_5xx_metric: str = DEFAULT_PROM_ERRORS_METRIC
     invalid_outputs_metric: str = DEFAULT_PROM_INVALID_METRIC
@@ -111,6 +113,9 @@ class FastPathConfig:
             smoke_timeout_sec=int(os.getenv("SMOKE_TIMEOUT_SEC", str(DEFAULT_SMOKE_TIMEOUT_SEC))),
             requests_metric=os.getenv(
                 "PROM_METRIC_PREDICTIONS_TOTAL", DEFAULT_PROM_REQUESTS_METRIC
+            ),
+            request_count_metric=os.getenv(
+                "PROM_METRIC_REQUESTS_COUNT", DEFAULT_PROM_REQUESTS_COUNT_METRIC
             ),
             latency_bucket_metric=os.getenv(
                 "PROM_METRIC_LATENCY_BUCKET", DEFAULT_PROM_LATENCY_BUCKET_METRIC

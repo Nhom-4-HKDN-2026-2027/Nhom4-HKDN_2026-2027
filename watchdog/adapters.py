@@ -141,11 +141,24 @@ def _query_prometheus_scalar(
     prometheus_url: str,
     promql: str,
     timeout: int = 5,
+    retries: int = 2,
 ) -> tuple[float | None, bool]:
     url = f"{prometheus_url.rstrip('/')}/api/v1/query?{urllib.parse.urlencode({'query': promql})}"
-    req = urllib.request.Request(url, method="GET")
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        payload = json.loads(resp.read().decode("utf-8"))
+    last_exc: Exception | None = None
+    payload: dict[str, Any] | None = None
+    for attempt in range(retries + 1):
+        req = urllib.request.Request(url, method="GET")
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+            break
+        except Exception as exc:
+            last_exc = exc
+            if attempt < retries:
+                time.sleep(0.5)
+    if payload is None:
+        assert last_exc is not None
+        raise last_exc
     if payload.get("status") != "success":
         raise RuntimeError(f"Prometheus trả lỗi cho query '{promql}': {payload}")
     result = payload.get("data", {}).get("result", [])
@@ -171,6 +184,7 @@ def query_prometheus_fast_metrics(
 
     for key, metric_name in (
         ("total_requests", config.requests_metric),
+        ("http_requests_ok", config.request_count_metric),
         ("p95_latency_ms", config.latency_bucket_metric),
         ("errors_5xx_count", config.errors_5xx_metric),
         ("invalid_outputs_count", config.invalid_outputs_metric),
@@ -182,12 +196,18 @@ def query_prometheus_fast_metrics(
         else:
             values[key] = float(val)
 
-    total_req = values["total_requests"]
-    err_pct = (values["errors_5xx_count"] / total_req * 100.0) if total_req > 0 else 0.0
-    inv_pct = (values["invalid_outputs_count"] / total_req * 100.0) if total_req > 0 else 0.0
+    total_preds = values["total_requests"]
+    http_req_ok = values["http_requests_ok"]
+    err_5xx = values["errors_5xx_count"]
+    # Tách mẫu số: 5xx chia theo số HTTP request (không bị pha loãng khi gọi batch),
+    # còn invalid output chia theo số prediction. Fallback về total_preds nếu chưa có histogram count.
+    http_req_total = (http_req_ok + err_5xx) if (http_req_ok > 0 or err_5xx > 0) else total_preds
+    err_pct = (err_5xx / http_req_total * 100.0) if http_req_total > 0 else 0.0
+    inv_denom = total_preds if total_preds > 0 else http_req_total
+    inv_pct = (values["invalid_outputs_count"] / inv_denom * 100.0) if inv_denom > 0 else 0.0
 
     return FastPathMetricsSnapshot(
-        total_requests=total_req,
+        total_requests=http_req_total,
         p95_latency_ms=values["p95_latency_ms"],
         error_5xx_rate_pct=err_pct,
         invalid_output_rate_pct=inv_pct,
@@ -210,11 +230,33 @@ def load_dataframe(data_path: Path) -> pd.DataFrame:
 
 def load_smoke_payloads(data_path: Path, max_samples: int = 20) -> list[dict[str, Any]]:
     # Nạp batch mẫu chuẩn gửi Post-Reload Smoke Test tới POST /predict.
-    df = load_dataframe(data_path)
+    df = load_dataframe(data_path).copy()
+    if "event_time" in df.columns:
+        parsed_time = pd.to_datetime(df["event_time"], utc=True, errors="coerce")
+        if "hour" not in df.columns:
+            df["hour"] = parsed_time.dt.hour
+        if "weekday" not in df.columns:
+            df["weekday"] = parsed_time.dt.weekday
+        if "month" not in df.columns:
+            df["month"] = parsed_time.dt.month
+        if "station_id" in df.columns:
+            df["_parsed_event_time"] = parsed_time
+            df = df.sort_values(["station_id", "_parsed_event_time"]).drop(
+                columns=["_parsed_event_time"]
+            )
+    if "station_id" in df.columns and "pm25_ug_m3" in df.columns:
+        by_st = df.groupby("station_id")["pm25_ug_m3"]
+        for lag_h in (1, 3, 24):
+            col = f"pm25_lag_{lag_h}h"
+            if col not in df.columns:
+                df[col] = by_st.shift(lag_h)
     cols = [c for c in SMOKE_FEATURE_COLUMNS if c in df.columns]
     if not cols:
         raise ValueError(f"File {data_path} không có cột feature hợp lệ cho Smoke Test.")
     sample_df = df[cols].dropna().head(max_samples)
+    for cal_col in ("hour", "weekday", "month"):
+        if cal_col in sample_df.columns:
+            sample_df[cal_col] = sample_df[cal_col].astype(int)
     return [{"features": [row.to_dict()]} for _, row in sample_df.iterrows()]
 
 
