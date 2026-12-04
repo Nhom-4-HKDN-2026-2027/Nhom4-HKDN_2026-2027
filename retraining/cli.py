@@ -36,8 +36,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--input",
-        required=True,
-        help="Input feature table URI (s3://bucket/prefix/ or local .csv/.parquet)",
+        default="s3://features/pm25_hourly_features/",
+        help="Input feature table URI (default: s3://features/pm25_hourly_features/)",
     )
     parser.add_argument(
         "--trigger",
