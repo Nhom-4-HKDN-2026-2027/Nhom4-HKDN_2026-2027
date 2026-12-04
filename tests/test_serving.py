@@ -58,5 +58,38 @@ def test_predict_endpoint_with_timestamp(mock_mlflow_model):
             assert data["model_version"] is not None
 
 
+def test_predict_records_invalid_output_metric():
+    mock_model = MagicMock()
+    mock_model.predict.return_value = [-12.5, 1250.0, 42.0]
+    with (
+        patch("mlflow.pyfunc.load_model", return_value=mock_model),
+        patch("serving.main.record_invalid_prediction_metric") as mock_invalid,
+    ):
+        from serving.main import app
+
+        with TestClient(app) as client:
+            response = client.post("/predict", json={"features": [[1.0] * 7] * 3})
+            assert response.status_code == 200
+            assert response.json()["predictions"] == [0.0, 1250.0, 42.0]
+            mock_invalid.assert_called_once()
+            assert mock_invalid.call_args.kwargs["count"] == 2
+
+
+def test_predict_records_5xx_error_metric():
+    mock_model = MagicMock()
+    mock_model.predict.side_effect = RuntimeError("boom")
+    with (
+        patch("mlflow.pyfunc.load_model", return_value=mock_model),
+        patch("serving.main.record_prediction_error_metric") as mock_err,
+    ):
+        from serving.main import app
+
+        with TestClient(app) as client:
+            response = client.post("/predict", json={"features": [[1.0] * 7]})
+            assert response.status_code == 500
+            mock_err.assert_called_once()
+            assert mock_err.call_args.kwargs["status_code"] == 500
+
+
 if __name__ == "__main__":
     pytest.main(["-v", __file__])
