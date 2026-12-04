@@ -1,5 +1,18 @@
-
-{{ config(materialized='table') }}
+{{
+    config(
+        materialized='table',
+        post_hook=[
+            "COPY (
+                SELECT
+                    *,
+                    CAST(EXTRACT(YEAR FROM event_time AT TIME ZONE 'UTC') AS INTEGER) AS year
+                FROM {{ this }}
+                ORDER BY station_id, event_time
+            ) TO '{{ var(\"features_output_path\", \"s3://features/pm25_hourly_features\") }}'
+            (FORMAT PARQUET, COMPRESSION SNAPPY, PARTITION_BY (year, station_id), WRITE_PARTITION_COLUMNS 1, OVERWRITE_OR_IGNORE 1)"
+        ]
+    )
+}}
 
 WITH base AS (
 
@@ -63,8 +76,11 @@ time_features AS (
 
     SELECT
         *,
-        event_time AT TIME ZONE 'Asia/Shanghai'
-            AS local_event_time
+        CASE
+            WHEN city = 'Beijing' OR station_id LIKE 'beijing_%'
+                THEN event_time AT TIME ZONE 'Asia/Shanghai'
+            ELSE event_time AT TIME ZONE 'Asia/Ho_Chi_Minh'
+        END AS local_event_time
 
     FROM lag_features
 
@@ -96,13 +112,27 @@ SELECT
     CAST(EXTRACT(ISODOW FROM local_event_time) - 1 AS INTEGER)
         AS weekday,
 
+    CAST(EXTRACT(MONTH FROM local_event_time) AS INTEGER)
+        AS month,
+
     EXTRACT(ISODOW FROM local_event_time) IN (6, 7)
         AS is_weekend,
 
-    EXISTS (
-        SELECT 1
-        FROM {{ ref('cn_holidays') }} AS h
-        WHERE h.holiday_date = CAST(f.local_event_time AS DATE)
-    ) AS is_holiday
+    CASE
+        WHEN f.city = 'Beijing' OR f.station_id LIKE 'beijing_%' THEN
+            EXISTS (
+                SELECT 1
+                FROM {{ ref('cn_holidays') }} AS h
+                WHERE h.holiday_date = CAST(f.local_event_time AS DATE)
+                  AND h.is_day_off = TRUE
+            )
+        ELSE
+            EXISTS (
+                SELECT 1
+                FROM {{ ref('vn_holidays') }} AS h
+                WHERE h.holiday_date = CAST(f.local_event_time AS DATE)
+                  AND h.is_day_off = TRUE
+            )
+    END AS is_holiday
 
 FROM time_features AS f
