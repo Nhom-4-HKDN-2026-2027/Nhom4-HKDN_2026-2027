@@ -27,7 +27,6 @@ class RetrainingConfig:
         positive_int_fields = (
             "training_window_days",
             "validation_window_days",
-            "label_delay_hours",
             "minimum_training_samples",
             "scheduled_interval_days",
             "drift_cooldown_hours",
@@ -35,6 +34,9 @@ class RetrainingConfig:
         for field_name in positive_int_fields:
             if getattr(self, field_name) <= 0:
                 raise ValueError(f"{field_name} must be greater than zero")
+
+        if self.label_delay_hours < 0:
+            raise ValueError("label_delay_hours cannot be negative")
 
         if self.minimum_mae_improvement_pct < 0:
             raise ValueError("minimum_mae_improvement_pct cannot be negative")

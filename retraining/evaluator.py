@@ -1,9 +1,10 @@
 """CandidateEvaluator adapter delegating to scripts/verify_champion.py."""
 
+import os
 import subprocess
 import sys
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Mapping
 
 from retraining.config import RetrainingConfig
 from retraining.types import EvaluationResult, RegisteredCandidate
@@ -18,9 +19,11 @@ class VerifyChampionEvaluator:
         self,
         *,
         script_path: Path | str = DEFAULT_VERIFY_SCRIPT,
+        env: Mapping[str, str] | None = None,
         runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
     ) -> None:
         self.script_path = Path(script_path)
+        self.env = dict(env) if env is not None else None
         self.runner = runner
 
     def evaluate(
@@ -42,7 +45,14 @@ class VerifyChampionEvaluator:
         else:
             cmd.extend(["--candidate-run-id", str(candidate.run_id)])
 
-        completed = self.runner(cmd, capture_output=True, text=True, check=False)
+        merged_env = {**os.environ, **self.env} if self.env is not None else None
+        completed = self.runner(
+            cmd,
+            capture_output=True,
+            text=True,
+            check=False,
+            env=merged_env,
+        )
         accepted = completed.returncode == 0
         output = (completed.stdout or completed.stderr or "").strip()
         summary = (

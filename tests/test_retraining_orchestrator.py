@@ -8,6 +8,8 @@ from retraining.config import RetrainingConfig
 from retraining.cooldown import FileCooldownStore, InMemoryCooldownStore
 from retraining.evaluator import VerifyChampionEvaluator
 from retraining.orchestrator import RetrainingOrchestrator
+from retraining.registry import MlflowRegisterModelRegistry
+from retraining.trainer import TrainPyTrainer
 from retraining.types import (
     EvaluationResult,
     RegisteredCandidate,
@@ -322,3 +324,86 @@ def test_verify_champion_evaluator_rejects_on_nonzero_exit():
 
     assert result.accepted is False
     assert result.checks == {"verify_champion": False}
+
+
+def test_config_allows_zero_label_delay_hours():
+    cfg = RetrainingConfig(label_delay_hours=0)
+    assert cfg.label_delay_hours == 0
+
+    with pytest.raises(ValueError, match="label_delay_hours"):
+        RetrainingConfig(label_delay_hours=-1)
+
+
+def test_train_py_trainer_builds_config_and_returns_artifact():
+    captured: dict = {}
+
+    def fake_train_model(dataset, train_config):  # noqa: ANN001
+        captured["dataset"] = dataset
+        captured["config"] = train_config
+        return {
+            "run_id": "run-abc-123",
+            "model_uri": "models:/m-999",
+            "metrics": {
+                "mae": 10.5,
+                "rmse": 20.1,
+                "persistence_mae": 9.8,
+                "persistence_rmse": 19.0,
+            },
+            "params": {"n_estimators": 300},
+        }
+
+    trainer = TrainPyTrainer(
+        tracking_uri="http://localhost:5000",
+        env={"MLFLOW_S3_ENDPOINT_URL": "http://localhost:9000"},
+        train_fn=fake_train_model,
+    )
+    cfg = RetrainingConfig(label_delay_hours=0, validation_window_days=7, training_window_days=90)
+    req = RetrainingRequest(trigger_type=TriggerType.SCHEDULED, requested_at=NOW)
+
+    artifact = trainer.train({"rows": 100}, config=cfg, request=req)
+
+    assert artifact.run_id == "run-abc-123"
+    assert artifact.model_uri == "models:/m-999"
+    assert captured["config"]["publish"] is True
+    assert captured["config"]["tracking_uri"] == "http://localhost:5000"
+    assert captured["config"]["validation_end"] == NOW.isoformat()
+    assert captured["config"]["validation_start"] == (NOW - timedelta(days=7)).isoformat()
+
+
+def test_mlflow_register_model_registry_passes_env_and_parses_version():
+    captured: dict = {}
+
+    def fake_runner(cmd, **kwargs):  # noqa: ANN001, ANN003
+        captured["cmd"] = cmd
+        captured["env"] = kwargs.get("env", {})
+        return subprocess.CompletedProcess(
+            args=cmd,
+            returncode=0,
+            stdout="[✓] Đã đăng ký thành công Candidate: pm25_forecasting Version 7 (Run ID liên kết: run-abc-123)\n",
+            stderr="",
+        )
+
+    registry = MlflowRegisterModelRegistry(
+        tracking_uri="http://localhost:5000",
+        env={
+            "MLFLOW_S3_ENDPOINT_URL": "http://localhost:9000",
+            "AWS_ACCESS_KEY_ID": "minioadmin",
+            "AWS_SECRET_ACCESS_KEY": "minioadmin123",
+        },
+        runner=fake_runner,
+    )
+    candidate = registry.register_candidate(
+        TrainingArtifact(run_id="run-abc-123", model_uri="models:/m-999"),
+        config=RetrainingConfig(),
+    )
+
+    assert candidate.version == "7"
+    assert candidate.run_id == "run-abc-123"
+    assert "--no-alias" in captured["cmd"]
+    assert "--run-id" in captured["cmd"]
+    assert "--model-uri" in captured["cmd"]
+    assert captured["env"]["MLFLOW_TRACKING_URI"] == "http://localhost:5000"
+    assert captured["env"]["MLFLOW_S3_ENDPOINT_URL"] == "http://localhost:9000"
+    assert captured["env"]["AWS_ACCESS_KEY_ID"] == "minioadmin"
+    assert captured["env"]["RUN_ID"] == "run-abc-123"
+    assert captured["env"]["MODEL_URI"] == "models:/m-999"
