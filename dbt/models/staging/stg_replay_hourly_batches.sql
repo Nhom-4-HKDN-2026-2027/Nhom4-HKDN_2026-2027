@@ -2,7 +2,7 @@
 {% set as_of_cutoff = var('as_of_utc', '') %}
 {% set fallback_city = var('default_city', '') %}
 
-{% if execute and var('source_mode', 'beijing_sample') != 'replay_parquet' %}
+{% if execute and var('source_mode', 'beijing_minio') != 'replay_parquet' %}
 SELECT
     CAST(NULL AS VARCHAR) AS city,
     CAST(NULL AS VARCHAR) AS station_id,
@@ -33,7 +33,7 @@ SELECT
     TRY_CAST(wind_direction_deg AS DOUBLE) AS wind_direction_deg,
     TRY_CAST(precipitation_mm AS DOUBLE) AS precipitation_mm
 
-FROM read_parquet('{{ replay_path }}')
+FROM read_parquet('{{ replay_path }}', hive_partitioning = false)
 
 WHERE TRY_CAST(event_time AS TIMESTAMPTZ) IS NOT NULL
   AND NULLIF(TRIM(CAST(station_id AS VARCHAR)), '') IS NOT NULL
@@ -41,4 +41,3 @@ WHERE TRY_CAST(event_time AS TIMESTAMPTZ) IS NOT NULL
   AND TRY_CAST(event_time AS TIMESTAMPTZ) <= TRY_CAST('{{ as_of_cutoff }}' AS TIMESTAMPTZ)
 {% endif %}
 {% endif %}
-

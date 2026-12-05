@@ -4,7 +4,7 @@ This guide explains how to run `ingest/replay_simulator.py` to load admitted 8-c
 observations through `ingest.sources.load_observations()` (`beijing` from MinIO
 `s3://raw/beijing_pm25/`, `vietnam_sample`, or `vietnam` configured in
 `ingest/sources.toml`), release them hour by hour, emit delayed actual PM2.5 labels
-(`0h`, `24h`, `72h`), and feed the replay output directly into the `dbt_pm25` feature step.
+(`0h`, `24h`, `72h`), and feed the replay output directly into the `dbt/` feature step.
 
 ---
 
@@ -24,12 +24,12 @@ the actual label becomes available:
    - `delay_hours` governs the **ground-truth label stream (`delayed_labels`)** used for
      forecast evaluation (MAE/RMSE), label-based drift detection, and supervised retraining.
    - Observed `pm25_ug_m3` is **retained** in the 8-column `hourly_batches` schema so the
-     feature step (`dbt_pm25`) can compute historical lag and rolling-mean features up to
+     feature step (`dbt/`) can compute historical lag and rolling-mean features up to
      the simulated replay clock (`event_time <= as_of_utc`).
 3. **Strict Anti-Leakage Rules:**
    - **Feature step:** Must only read observations emitted at or before the forecast clock
      (`read_available_batches(path, as_of_utc)` in Python, or `--vars '{"as_of_utc": "..."}'`
-     in `dbt_pm25`).
+     in `dbt/`).
    - **Scoring & retraining:** Must **never** construct targets via `shift(-1)` on
      `hourly_batches`. Instead, join predictions against matured, non-null labels from
      `delayed_labels` on `(station_id, target_time)` using
@@ -156,22 +156,24 @@ is atomically written to `hourly_batches/hour=YYYYMMDDTHH00Z.parquet` and
 
 ---
 
-## 4. Running the `dbt_pm25` Feature Step on Replay Outputs
+## 4. Running the `dbt/` Feature Step on Replay Outputs
 
-`dbt_pm25` supports `source_mode: 'replay_parquet'` (via `stg_replay_hourly_batches.sql`)
-while preserving `'beijing_sample'` and `'vietnam_sample'`.
+`dbt/` defaults to `source_mode: 'beijing_minio'` (reading all 420,768 rows from
+`s3://raw/beijing_pm25/` and exporting partitioned Parquet to
+`s3://features/pm25_hourly_features`), while supporting `source_mode: 'replay_parquet'`
+(via `stg_replay_hourly_batches.sql`), `'beijing_sample'`, and `'vietnam_sample'`.
 
 ```fish
-cd dbt_pm25
+cd dbt
 ../.venv/bin/dbt seed --profiles-dir .
 
 # Build & test pm25_hourly_features on 3-month 2016 Beijing replay output
-../.venv/bin/dbt run --profiles-dir . --vars '{"source_mode": "replay_parquet", "replay_batches_path": "../data/raw/replay/beijing_2016_q1_delay24h/hourly_batches.parquet", "as_of_utc": "2016-03-31T23:00:00Z"}'
-../.venv/bin/dbt test --profiles-dir . --vars '{"source_mode": "replay_parquet", "replay_batches_path": "../data/raw/replay/beijing_2016_q1_delay24h/hourly_batches.parquet", "as_of_utc": "2016-03-31T23:00:00Z"}'
+../.venv/bin/dbt run --profiles-dir . --vars '{"source_mode": "replay_parquet", "replay_batches_path": "../data/raw/replay/beijing_2016_q1_delay24h/hourly_batches.parquet", "as_of_utc": "2016-03-31T23:00:00Z", "features_output_path": "../data/raw/replay/beijing_2016_q1_delay24h/features_parquet"}'
+../.venv/bin/dbt test --profiles-dir . --vars '{"source_mode": "replay_parquet", "replay_batches_path": "../data/raw/replay/beijing_2016_q1_delay24h/hourly_batches.parquet", "as_of_utc": "2016-03-31T23:00:00Z", "features_output_path": "../data/raw/replay/beijing_2016_q1_delay24h/features_parquet"}'
 
 # Build & test pm25_hourly_features on Vietnam replay output
-../.venv/bin/dbt run --profiles-dir . --vars '{"source_mode": "replay_parquet", "replay_batches_path": "../data/raw/replay/vietnam_sample_delay24h/hourly_batches.parquet"}'
-../.venv/bin/dbt test --profiles-dir . --vars '{"source_mode": "replay_parquet", "replay_batches_path": "../data/raw/replay/vietnam_sample_delay24h/hourly_batches.parquet"}'
+../.venv/bin/dbt run --profiles-dir . --vars '{"source_mode": "replay_parquet", "replay_batches_path": "../data/raw/replay/vietnam_sample_delay24h/hourly_batches.parquet", "features_output_path": "../data/raw/replay/vietnam_sample_delay24h/features_parquet"}'
+../.venv/bin/dbt test --profiles-dir . --vars '{"source_mode": "replay_parquet", "replay_batches_path": "../data/raw/replay/vietnam_sample_delay24h/hourly_batches.parquet", "features_output_path": "../data/raw/replay/vietnam_sample_delay24h/features_parquet"}'
 cd ..
 ```
 
