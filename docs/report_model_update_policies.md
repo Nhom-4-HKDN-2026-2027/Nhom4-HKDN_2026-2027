@@ -29046,3 +29046,28 @@ Kết quả không được sử dụng để điều chỉnh lại hyperparamet
 }
 
 ### CASE 13-R03 — Journal Sanitization: PASS
+
+## CASE 14 — CI Dependency Recovery
+
+- Failed commit: 3f9cbe3.
+- GitHub Actions run: 47511759817.
+- Ruff check and formatting: PASS.
+- CI Pytest: 434 passed, 5 failed, 2 warnings.
+- Root cause: ModuleNotFoundError for lightgbm.
+- CI installs requirements-dev.txt.
+- LightGBM is missing from the dependency manifest.
+- Declare the existing experimental LightGBM version.
+- Preserve official trainer and all model algorithms.
+- Do not skip integration tests.
+- No new research training.
+
+### CASE 14-R01 — Local Recovery: PASS
+
+- Declared lightgbm==4.7.0.
+- Dependency consistency check passed.
+- Beijing integration tests passed.
+- Full local regression passed.
+- Ruff check and formatting passed.
+- Docker Compose configuration passed.
+- Official trainer remains unchanged.
+- Remote CI verification pending.
