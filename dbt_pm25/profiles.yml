@@ -1,9 +1,0 @@
-pm25_features:
-  target: dev
-
-  outputs:
-    dev:
-      type: duckdb
-      path: "{{ env_var('DBT_DUCKDB_PATH', 'pm25_features.duckdb') }}"
-      schema: main
-      threads: 4

@@ -30,7 +30,7 @@ from ingest.replay_simulator import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-DBT_DIR = ROOT / "dbt_pm25"
+DBT_DIR = ROOT / "dbt"
 
 
 def _make_hourly_frame(
@@ -242,7 +242,7 @@ def test_live_consumer_reads_first_batch_while_replay_process_is_running(tmp_pat
             proc.wait()
 
 
-def test_dbt_pm25_feature_step_reads_beijing_and_vietnam_replay_outputs(tmp_path):
+def test_dbt_feature_step_reads_beijing_and_vietnam_replay_outputs(tmp_path):
     # 1. Generate replay outputs for both Beijing and Vietnam (via load_observations)
     bj_obs = load_from_local_parquet(
         ROOT / "data/sample/beijing_multisite_features.csv",
@@ -304,12 +304,14 @@ def test_dbt_pm25_feature_step_reads_beijing_and_vietnam_replay_outputs(tmp_path
 
     _run_dbt("seed")
 
-    # 2. Run & test dbt_pm25 on Beijing replay Parquet (with as_of_utc cutoff)
+    # 2. Run & test dbt on Beijing replay Parquet (with as_of_utc cutoff & local post_hook export)
+    bj_features_out = tmp_path / "bj_features_parquet"
     bj_vars = json.dumps(
         {
             "source_mode": "replay_parquet",
             "replay_batches_path": str(bj_dir / "hourly_batches.parquet"),
             "as_of_utc": "2015-11-17T12:00:00Z",
+            "features_output_path": str(bj_features_out),
         }
     )
     _run_dbt("run", "--vars", bj_vars)
@@ -319,14 +321,18 @@ def test_dbt_pm25_feature_step_reads_beijing_and_vietnam_replay_outputs(tmp_path
         bj_features = con.execute("SELECT * FROM pm25_hourly_features").df()
     assert len(bj_features) == 61 * 12  # 2015-11-15T00:00Z..2015-11-17T12:00Z inclusive = 61h
     assert set(bj_features["city"].unique()) == {"Beijing"}
-    assert "pm25_lag_24h" in bj_features.columns
-    assert "pm25_rolling_mean_24h" in bj_features.columns
+    assert {"pm25_lag_24h", "pm25_rolling_mean_24h", "month", "is_holiday"}.issubset(
+        bj_features.columns
+    )
+    assert any(bj_features_out.rglob("*.parquet"))
 
-    # 3. Run & test dbt_pm25 on Vietnam replay Parquet
+    # 3. Run & test dbt on Vietnam replay Parquet
+    vn_features_out = tmp_path / "vn_features_parquet"
     vn_vars = json.dumps(
         {
             "source_mode": "replay_parquet",
             "replay_batches_path": str(vn_dir / "hourly_batches.parquet"),
+            "features_output_path": str(vn_features_out),
         }
     )
     _run_dbt("run", "--vars", vn_vars)
@@ -336,11 +342,27 @@ def test_dbt_pm25_feature_step_reads_beijing_and_vietnam_replay_outputs(tmp_path
         vn_features = con.execute("SELECT * FROM pm25_hourly_features").df()
     assert len(vn_features) > 0
     assert set(vn_features["city"].unique()) == {"Hanoi", "HCMC"}
+    assert "month" in vn_features.columns
 
-    # 4. Verify legacy split Vietnam sample mode ('vietnam_sample') still runs & passes dbt test
-    legacy_vn_vars = json.dumps({"source_mode": "vietnam_sample"})
+    # 4. Verify legacy split Vietnam sample mode ('vietnam_sample') & include_vietnam UNION ALL
+    legacy_vn_vars = json.dumps(
+        {
+            "source_mode": "vietnam_sample",
+            "features_output_path": str(tmp_path / "legacy_vn_parquet"),
+        }
+    )
     _run_dbt("run", "--vars", legacy_vn_vars)
     _run_dbt("test", "--vars", legacy_vn_vars)
+
+    combined_vars = json.dumps(
+        {
+            "source_mode": "beijing_sample",
+            "include_vietnam": True,
+            "features_output_path": str(tmp_path / "combined_parquet"),
+        }
+    )
+    _run_dbt("run", "--vars", combined_vars)
+    _run_dbt("test", "--vars", combined_vars)
 
 
 def test_load_beijing_from_minio_delegates_to_load_observations_with_checksum():

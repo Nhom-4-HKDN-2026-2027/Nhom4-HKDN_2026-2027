@@ -186,6 +186,9 @@ services:
       AWS_DEFAULT_REGION: us-east-1
       MODEL_NAME: ${MODEL_NAME:-pm25_forecasting}
       MODEL_ALIAS: ${MODEL_ALIAS:-champion}
+      ENABLE_OTEL: ${ENABLE_OTEL:-true}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      ENVIRONMENT: ${ENVIRONMENT:-demo}
     ports:
       - "8000:8000"
       

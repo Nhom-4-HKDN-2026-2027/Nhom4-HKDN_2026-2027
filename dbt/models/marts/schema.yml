@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: pm25_hourly_features
-    description: "Hourly PM2.5 feature table for Hanoi and HCMC"
+    description: "Hourly PM2.5 feature table aligned with the 13 AI features, contract rules, and local holiday calendars"
 
     columns:
       - name: city
@@ -31,3 +31,18 @@ models:
           - accepted_values:
               arguments:
                 values: [0, 1, 2, 3, 4, 5, 6]
+
+      - name: month
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+
+      - name: is_weekend
+        data_tests:
+          - not_null
+
+      - name: is_holiday
+        data_tests:
+          - not_null

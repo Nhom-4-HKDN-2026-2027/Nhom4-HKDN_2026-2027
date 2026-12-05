@@ -13,7 +13,7 @@ clean-targets:
   - "dbt_packages"
 
 vars:
-  source_mode: 'beijing_sample'
+  source_mode: 'beijing_minio'
   replay_batches_path: '../data/raw/replay/beijing_2016_q1_delay24h/hourly_batches.parquet'
   as_of_utc: ''
   default_city: ''
