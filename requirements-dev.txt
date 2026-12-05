@@ -8,8 +8,8 @@ python-dotenv>=1.0.0
 jupyter>=1.0.0
 matplotlib>=3.8.0
 seaborn>=0.13.0
-opentelemetry-sdk==1.31.1
-opentelemetry-exporter-otlp-proto-grpc==1.31.1
+opentelemetry-sdk==1.45.2
+opentelemetry-exporter-otlp-proto-grpc==1.45.2
 pyyaml==6.0.3
 pyarrow==22.0.0
 river==0.22.0
