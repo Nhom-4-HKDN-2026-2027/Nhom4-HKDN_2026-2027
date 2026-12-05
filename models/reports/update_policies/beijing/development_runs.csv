@@ -1,0 +1,13 @@
+run_id,policy,label_delay_hours,seed,retrain_count,initial_train_cpu_seconds,retrain_cpu_seconds
+beijing-dev-d0-p1,No update,0,42,0,1.9264912799999996,0.0
+beijing-dev-d0-p2,Weekly,0,42,4,1.79854525,7.832539517000001
+beijing-dev-d0-p3,Drift-triggered,0,42,5,1.8246120559999994,9.630914369999985
+beijing-dev-d0-p4,Periodic + drift,0,42,8,1.8280400830000048,15.602417873999997
+beijing-dev-d24-p1,No update,24,42,0,1.8732621829999943,0.0
+beijing-dev-d24-p2,Weekly,24,42,4,1.8334929130000006,7.661644553000016
+beijing-dev-d24-p3,Drift-triggered,24,42,4,1.953405306999997,7.878123545999983
+beijing-dev-d24-p4,Periodic + drift,24,42,8,1.7663907729999835,15.425107641999972
+beijing-dev-d72-p1,No update,72,42,0,1.9733935350000138,0.0
+beijing-dev-d72-p2,Weekly,72,42,4,1.893253489000017,7.897323658999994
+beijing-dev-d72-p3,Drift-triggered,72,42,4,1.885798158,7.835727903999981
+beijing-dev-d72-p4,Periodic + drift,72,42,8,1.754998153999992,15.923585774000003
