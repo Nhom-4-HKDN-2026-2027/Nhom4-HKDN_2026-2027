@@ -4,7 +4,7 @@ pm25_features:
   outputs:
     dev:
       type: duckdb
-      path: 'pm25_features.duckdb'
+      path: "{{ env_var('DBT_DUCKDB_PATH', 'pm25_features.duckdb') }}"
       schema: main
       threads: 4
       extensions:

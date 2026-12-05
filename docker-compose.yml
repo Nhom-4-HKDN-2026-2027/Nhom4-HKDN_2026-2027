@@ -85,6 +85,8 @@ services:
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin123}
+      REPLAY_DB_NAME: ${POSTGRES_DB:-mlflow}
+      REPLAY_DB_PASSWORD: ${REPLAY_DB_PASSWORD:?Set REPLAY_DB_PASSWORD in .env}
     ports:
       - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"
@@ -188,7 +190,8 @@ services:
       MODEL_ALIAS: ${MODEL_ALIAS:-champion}
       ENABLE_OTEL: ${ENABLE_OTEL:-true}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
-      ENVIRONMENT: ${ENVIRONMENT:-demo}
+      ENVIRONMENT: ${ENVIRONMENT:-replay}
+      
     ports:
       - "8000:8000"
       
