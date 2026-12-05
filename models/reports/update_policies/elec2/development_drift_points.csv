@@ -1,0 +1,107 @@
+policy,delay_hours,timestamp,sample_ids,detector,trigger_retraining,reason,experiment_stage,official_result
+Drift-triggered,0,2000-08-22T23:30:00+00:00,['11280'],ADWIN,True,drift_detected,development,False
+Drift-triggered,0,2000-08-27T15:30:00+00:00,['11504'],ADWIN,True,drift_detected,development,False
+Drift-triggered,0,2000-08-29T15:30:00+00:00,['11600'],ADWIN,True,drift_detected,development,False
+Drift-triggered,0,2000-09-03T07:30:00+00:00,['11824'],ADWIN,True,drift_detected,development,False
+Drift-triggered,0,2000-09-05T23:30:00+00:00,['11952'],ADWIN,True,drift_detected,development,False
+Drift-triggered,0,2000-09-15T23:30:00+00:00,['12432'],ADWIN,True,drift_detected,development,False
+Drift-triggered,0,2000-09-19T23:30:00+00:00,['12624'],ADWIN,True,drift_detected,development,False
+Drift-triggered,0,2000-10-19T23:30:00+00:00,['14064'],ADWIN,True,drift_detected,development,False
+Drift-triggered,0,2000-10-25T23:30:00+00:00,['14352'],ADWIN,True,drift_detected,development,False
+Drift-triggered,0,2000-11-06T23:30:00+00:00,['14928'],ADWIN,True,drift_detected,development,False
+Drift-triggered,0,2000-11-15T15:30:00+00:00,['15344'],ADWIN,True,drift_detected,development,False
+Drift-triggered,0,2000-11-24T23:30:00+00:00,['15792'],ADWIN,True,drift_detected,development,False
+Drift-triggered,0,2000-12-04T07:30:00+00:00,['16240'],ADWIN,True,drift_detected,development,False
+Drift-triggered,0,2000-12-08T07:30:00+00:00,['16432'],ADWIN,True,drift_detected,development,False
+Drift-triggered,0,2000-12-15T15:30:00+00:00,['16784'],ADWIN,True,drift_detected,development,False
+Drift-triggered,0,2000-12-29T15:30:00+00:00,['17456'],ADWIN,True,drift_detected,development,False
+Drift-triggered,0,2001-01-13T07:30:00+00:00,['18160'],ADWIN,True,drift_detected,development,False
+Drift-triggered,0,2001-01-31T23:30:00+00:00,['19056'],ADWIN,True,drift_detected,development,False
+Drift-triggered,0,2001-02-04T23:30:00+00:00,['19248'],ADWIN,True,drift_detected,development,False
+Drift-triggered,0,2001-02-09T15:30:00+00:00,['19472'],ADWIN,True,drift_detected,development,False
+Drift-triggered,0,2001-02-15T15:30:00+00:00,['19760'],ADWIN,True,drift_detected,development,False
+Drift-triggered,0,2001-02-18T07:30:00+00:00,['19888'],ADWIN,True,drift_detected,development,False
+Periodic + drift,0,2000-08-14T16:00:00+00:00,['10881'],ADWIN,True,drift_detected,development,False
+Periodic + drift,0,2000-08-26T00:00:00+00:00,['11425'],ADWIN,True,drift_detected,development,False
+Periodic + drift,0,2000-08-29T08:00:00+00:00,['11585'],ADWIN,True,drift_detected,development,False
+Periodic + drift,0,2000-09-05T00:00:00+00:00,['11905'],ADWIN,True,drift_detected,development,False
+Periodic + drift,0,2000-09-19T00:00:00+00:00,['12577'],ADWIN,True,drift_detected,development,False
+Periodic + drift,0,2000-10-22T00:00:00+00:00,['14161'],ADWIN,True,drift_detected,development,False
+Periodic + drift,0,2000-11-01T16:00:00+00:00,['14673'],ADWIN,True,drift_detected,development,False
+Periodic + drift,0,2000-11-13T16:00:00+00:00,['15249'],ADWIN,True,drift_detected,development,False
+Periodic + drift,0,2000-11-17T00:00:00+00:00,['15409'],ADWIN,False,cooldown_active,development,False
+Periodic + drift,0,2000-12-03T00:00:00+00:00,['16177'],ADWIN,True,drift_detected,development,False
+Periodic + drift,0,2000-12-08T08:00:00+00:00,['16433'],ADWIN,True,drift_detected,development,False
+Periodic + drift,0,2000-12-11T00:00:00+00:00,['16561'],ADWIN,True,drift_detected,development,False
+Periodic + drift,0,2000-12-23T00:00:00+00:00,['17137'],ADWIN,True,drift_detected,development,False
+Periodic + drift,0,2000-12-29T00:00:00+00:00,['17425'],ADWIN,False,cooldown_active,development,False
+Periodic + drift,0,2001-01-01T08:00:00+00:00,['17585'],ADWIN,True,drift_detected,development,False
+Periodic + drift,0,2001-01-12T00:00:00+00:00,['18097'],ADWIN,False,cooldown_active,development,False
+Periodic + drift,0,2001-02-01T00:00:00+00:00,['19057'],ADWIN,True,drift_detected,development,False
+Periodic + drift,0,2001-02-04T08:00:00+00:00,['19217'],ADWIN,True,drift_detected,development,False
+Periodic + drift,0,2001-02-09T00:00:00+00:00,['19441'],ADWIN,False,cooldown_active,development,False
+Periodic + drift,0,2001-02-11T16:00:00+00:00,['19569'],ADWIN,True,drift_detected,development,False
+Periodic + drift,0,2001-02-15T16:00:00+00:00,['19761'],ADWIN,False,cooldown_active,development,False
+Periodic + drift,0,2001-02-19T00:00:00+00:00,['19921'],ADWIN,True,drift_detected,development,False
+Drift-triggered,24,2000-08-13T23:30:00+00:00,['10800'],ADWIN,True,drift_detected,development,False
+Drift-triggered,24,2000-08-26T23:00:00+00:00,['11423'],ADWIN,True,drift_detected,development,False
+Drift-triggered,24,2000-08-29T22:30:00+00:00,['11566'],ADWIN,True,drift_detected,development,False
+Drift-triggered,24,2000-09-04T14:00:00+00:00,['11837'],ADWIN,True,drift_detected,development,False
+Drift-triggered,24,2000-09-17T22:00:00+00:00,['12477'],ADWIN,True,drift_detected,development,False
+Drift-triggered,24,2000-09-22T05:30:00+00:00,['12684'],ADWIN,True,drift_detected,development,False
+Drift-triggered,24,2000-10-20T21:30:00+00:00,['14060'],ADWIN,True,drift_detected,development,False
+Drift-triggered,24,2000-11-10T21:00:00+00:00,['15067'],ADWIN,True,drift_detected,development,False
+Drift-triggered,24,2000-11-21T20:30:00+00:00,['15594'],ADWIN,True,drift_detected,development,False
+Drift-triggered,24,2000-11-29T12:00:00+00:00,['15961'],ADWIN,True,drift_detected,development,False
+Drift-triggered,24,2000-12-22T11:30:00+00:00,['17064'],ADWIN,True,drift_detected,development,False
+Drift-triggered,24,2000-12-27T19:30:00+00:00,['17320'],ADWIN,True,drift_detected,development,False
+Drift-triggered,24,2001-01-03T19:00:00+00:00,['17655'],ADWIN,True,drift_detected,development,False
+Drift-triggered,24,2001-01-14T02:30:00+00:00,['18150'],ADWIN,True,drift_detected,development,False
+Drift-triggered,24,2001-02-02T02:00:00+00:00,['19061'],ADWIN,True,drift_detected,development,False
+Drift-triggered,24,2001-02-05T17:30:00+00:00,['19236'],ADWIN,True,drift_detected,development,False
+Drift-triggered,24,2001-02-10T09:30:00+00:00,['19460'],ADWIN,True,drift_detected,development,False
+Drift-triggered,24,2001-02-13T01:30:00+00:00,['19588'],ADWIN,True,drift_detected,development,False
+Drift-triggered,24,2001-02-17T01:30:00+00:00,['19780'],ADWIN,True,drift_detected,development,False
+Periodic + drift,24,2000-08-13T23:30:00+00:00,['10800'],ADWIN,True,drift_detected,development,False
+Periodic + drift,24,2000-08-28T15:30:00+00:00,['11504'],ADWIN,True,drift_detected,development,False
+Periodic + drift,24,2000-09-04T15:30:00+00:00,['11840'],ADWIN,True,drift_detected,development,False
+Periodic + drift,24,2000-09-19T23:30:00+00:00,['12576'],ADWIN,True,drift_detected,development,False
+Periodic + drift,24,2000-09-22T15:30:00+00:00,['12704'],ADWIN,True,drift_detected,development,False
+Periodic + drift,24,2000-10-26T07:30:00+00:00,['14320'],ADWIN,True,drift_detected,development,False
+Periodic + drift,24,2000-11-23T23:30:00+00:00,['15696'],ADWIN,False,cooldown_active,development,False
+Periodic + drift,24,2000-11-29T07:30:00+00:00,['15952'],ADWIN,True,drift_detected,development,False
+Periodic + drift,24,2000-12-09T07:30:00+00:00,['16432'],ADWIN,True,drift_detected,development,False
+Periodic + drift,24,2001-01-01T15:30:00+00:00,['17552'],ADWIN,True,drift_detected,development,False
+Periodic + drift,24,2001-01-24T07:30:00+00:00,['18640'],ADWIN,True,drift_detected,development,False
+Periodic + drift,24,2001-02-01T23:30:00+00:00,['19056'],ADWIN,False,cooldown_active,development,False
+Periodic + drift,24,2001-02-05T23:30:00+00:00,['19248'],ADWIN,True,drift_detected,development,False
+Periodic + drift,24,2001-02-10T15:30:00+00:00,['19472'],ADWIN,True,drift_detected,development,False
+Periodic + drift,24,2001-02-19T15:30:00+00:00,['19904'],ADWIN,True,drift_detected,development,False
+Drift-triggered,72,2000-08-25T23:30:00+00:00,['11280'],ADWIN,True,drift_detected,development,False
+Drift-triggered,72,2000-08-30T23:00:00+00:00,['11519'],ADWIN,True,drift_detected,development,False
+Drift-triggered,72,2000-09-06T06:30:00+00:00,['11822'],ADWIN,True,drift_detected,development,False
+Drift-triggered,72,2000-09-21T06:00:00+00:00,['12541'],ADWIN,True,drift_detected,development,False
+Drift-triggered,72,2000-10-22T21:30:00+00:00,['14060'],ADWIN,True,drift_detected,development,False
+Drift-triggered,72,2000-11-12T21:00:00+00:00,['15067'],ADWIN,True,drift_detected,development,False
+Drift-triggered,72,2000-11-25T20:30:00+00:00,['15690'],ADWIN,True,drift_detected,development,False
+Drift-triggered,72,2000-12-10T20:00:00+00:00,['16409'],ADWIN,True,drift_detected,development,False
+Drift-triggered,72,2000-12-25T19:30:00+00:00,['17128'],ADWIN,True,drift_detected,development,False
+Drift-triggered,72,2001-01-09T19:00:00+00:00,['17847'],ADWIN,True,drift_detected,development,False
+Drift-triggered,72,2001-01-16T18:30:00+00:00,['18182'],ADWIN,True,drift_detected,development,False
+Drift-triggered,72,2001-02-03T18:30:00+00:00,['19046'],ADWIN,True,drift_detected,development,False
+Drift-triggered,72,2001-02-07T18:30:00+00:00,['19238'],ADWIN,True,drift_detected,development,False
+Drift-triggered,72,2001-02-12T10:30:00+00:00,['19462'],ADWIN,True,drift_detected,development,False
+Drift-triggered,72,2001-02-15T02:30:00+00:00,['19590'],ADWIN,True,drift_detected,development,False
+Periodic + drift,72,2000-08-30T15:30:00+00:00,['11504'],ADWIN,True,drift_detected,development,False
+Periodic + drift,72,2000-09-06T15:00:00+00:00,['11839'],ADWIN,True,drift_detected,development,False
+Periodic + drift,72,2000-09-21T23:30:00+00:00,['12576'],ADWIN,False,cooldown_active,development,False
+Periodic + drift,72,2000-09-24T15:30:00+00:00,['12704'],ADWIN,True,drift_detected,development,False
+Periodic + drift,72,2000-11-25T23:30:00+00:00,['15696'],ADWIN,True,drift_detected,development,False
+Periodic + drift,72,2000-12-11T07:30:00+00:00,['16432'],ADWIN,True,drift_detected,development,False
+Periodic + drift,72,2000-12-25T15:00:00+00:00,['17119'],ADWIN,True,drift_detected,development,False
+Periodic + drift,72,2001-01-15T14:30:00+00:00,['18126'],ADWIN,True,drift_detected,development,False
+Periodic + drift,72,2001-01-25T14:30:00+00:00,['18606'],ADWIN,False,cooldown_active,development,False
+Periodic + drift,72,2001-02-03T22:30:00+00:00,['19054'],ADWIN,True,drift_detected,development,False
+Periodic + drift,72,2001-02-07T22:30:00+00:00,['19246'],ADWIN,True,drift_detected,development,False
+Periodic + drift,72,2001-02-12T14:30:00+00:00,['19470'],ADWIN,True,drift_detected,development,False
+Periodic + drift,72,2001-02-19T06:30:00+00:00,['19790'],ADWIN,True,drift_detected,development,False

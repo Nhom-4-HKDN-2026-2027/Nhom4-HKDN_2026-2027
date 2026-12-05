@@ -1,0 +1,27 @@
+dataset,experiment_stage,policy,label_delay_hours,timestamp,event_index,detector,trigger_retraining,cooldown_active,reason,official_result
+beijing,development,Drift-triggered,0,2015-11-06T08:00:00+00:00,128,ADWIN,True,False,drift_detected,False
+beijing,development,Drift-triggered,0,2015-11-09T00:00:00+00:00,192,ADWIN,True,False,drift_detected,False
+beijing,development,Drift-triggered,0,2015-11-15T16:00:00+00:00,352,ADWIN,True,False,drift_detected,False
+beijing,development,Drift-triggered,0,2015-11-27T21:00:00+00:00,642,ADWIN,True,False,drift_detected,False
+beijing,development,Drift-triggered,0,2015-11-30T13:00:00+00:00,706,ADWIN,True,False,drift_detected,False
+beijing,development,Drift-triggered,24,2015-11-07T08:00:00+00:00,152,ADWIN,True,False,drift_detected,False
+beijing,development,Drift-triggered,24,2015-11-10T00:00:00+00:00,216,ADWIN,True,False,drift_detected,False
+beijing,development,Drift-triggered,24,2015-11-16T16:00:00+00:00,376,ADWIN,True,False,drift_detected,False
+beijing,development,Drift-triggered,24,2015-11-28T21:00:00+00:00,669,ADWIN,True,False,drift_detected,False
+beijing,development,Drift-triggered,72,2015-11-09T08:00:00+00:00,200,ADWIN,True,False,drift_detected,False
+beijing,development,Drift-triggered,72,2015-11-12T00:00:00+00:00,264,ADWIN,True,False,drift_detected,False
+beijing,development,Drift-triggered,72,2015-11-18T16:00:00+00:00,424,ADWIN,True,False,drift_detected,False
+beijing,development,Drift-triggered,72,2015-11-30T21:00:00+00:00,717,ADWIN,True,False,drift_detected,False
+beijing,development,Periodic + drift,0,2015-11-06T08:00:00+00:00,128,ADWIN,True,False,drift_detected,False
+beijing,development,Periodic + drift,0,2015-11-09T00:00:00+00:00,192,ADWIN,True,False,drift_detected,False
+beijing,development,Periodic + drift,0,2015-11-15T16:00:00+00:00,352,ADWIN,False,True,cooldown_active,False
+beijing,development,Periodic + drift,0,2015-11-27T21:00:00+00:00,642,ADWIN,True,False,drift_detected,False
+beijing,development,Periodic + drift,0,2015-11-30T13:00:00+00:00,706,ADWIN,True,False,drift_detected,False
+beijing,development,Periodic + drift,24,2015-11-07T08:00:00+00:00,152,ADWIN,True,False,drift_detected,False
+beijing,development,Periodic + drift,24,2015-11-10T00:00:00+00:00,216,ADWIN,True,False,drift_detected,False
+beijing,development,Periodic + drift,24,2015-11-16T16:00:00+00:00,376,ADWIN,True,False,drift_detected,False
+beijing,development,Periodic + drift,24,2015-11-28T21:00:00+00:00,669,ADWIN,True,False,drift_detected,False
+beijing,development,Periodic + drift,72,2015-11-09T08:00:00+00:00,200,ADWIN,True,False,drift_detected,False
+beijing,development,Periodic + drift,72,2015-11-12T00:00:00+00:00,264,ADWIN,True,False,drift_detected,False
+beijing,development,Periodic + drift,72,2015-11-18T16:00:00+00:00,424,ADWIN,True,False,drift_detected,False
+beijing,development,Periodic + drift,72,2015-11-30T21:00:00+00:00,717,ADWIN,True,False,drift_detected,False
