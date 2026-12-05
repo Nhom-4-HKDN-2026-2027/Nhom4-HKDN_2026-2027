@@ -31,6 +31,31 @@ class RetrainingRequest:
         if self.trigger_type is TriggerType.DRIFT and self.trigger_retraining is None:
             raise ValueError("Drift requests must include trigger_retraining")
 
+    @classmethod
+    def from_drift_event(cls, payload: dict[str, Any]) -> "RetrainingRequest":
+        """Build a DRIFT RetrainingRequest from a watchdog/drift_events.jsonl payload."""
+        raw_ts = payload.get("requested_at") or payload.get("timestamp")
+        if raw_ts:
+            normalized = str(raw_ts).strip().replace("Z", "+00:00")
+            parsed_ts = datetime.fromisoformat(normalized)
+            if parsed_ts.tzinfo is None or parsed_ts.utcoffset() is None:
+                parsed_ts = parsed_ts.replace(tzinfo=timezone.utc)
+            else:
+                parsed_ts = parsed_ts.astimezone(timezone.utc)
+        else:
+            parsed_ts = datetime.now(timezone.utc)
+
+        trigger_flag = payload.get("trigger_retraining")
+        if trigger_flag is None:
+            trigger_flag = payload.get("event_type") == "drift_detected"
+
+        return cls(
+            trigger_type=TriggerType.DRIFT,
+            requested_at=parsed_ts,
+            event_id=str(payload["event_id"]) if payload.get("event_id") is not None else None,
+            trigger_retraining=bool(trigger_flag),
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class TrainingArtifact:
