@@ -1,7 +1,7 @@
 {{
     config(
         materialized='table',
-        post_hook=[
+        post_hook=([
             "COPY (
                 SELECT
                     *,
@@ -10,7 +10,7 @@
                 ORDER BY station_id, event_time
             ) TO '{{ var(\"features_output_path\", \"s3://features/pm25_hourly_features\") }}'
             (FORMAT PARQUET, COMPRESSION SNAPPY, PARTITION_BY (year, station_id), WRITE_PARTITION_COLUMNS 1, OVERWRITE_OR_IGNORE 1)"
-        ]
+        ] if var('export_features', true) else [])
     )
 }}
 

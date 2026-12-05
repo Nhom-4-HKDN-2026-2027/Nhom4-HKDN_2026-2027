@@ -394,6 +394,30 @@ See [How to add a new data source](ingest_setup.md#how-to-add-a-new-data-source)
 
 > **Note — Fast Path Monitoring (Proposed / Pending validation):** A Fast Path evaluation/monitoring mode (using short-window high-frequency error and latency signals to detect severe post-deployment regressions faster) is currently **proposed only**. Specific metrics and thresholds have **not yet been finalized** pending experimental testing.
 
+##### Sprint 2 implementation clarification
+
+Status: Proposed - pending team review.
+The following describes the monitoring branch implementation.
+
+| Signal | Implementation and scope |
+|---|---|
+| `model_prediction_error` | Replay script records absolute error only after the matching label arrives. Export through OTel -> Collector -> Prometheus verified. |
+| `model_prediction_squared_error` | Additional histogram used to calculate RMSE from its sum/count. |
+| `model_prediction_label_delay_seconds` | Simulated label arrival minus target time. Excludes the one-hour forecast horizon. |
+| MAE / RMSE | Derived in Grafana; `model_mae` and `model_rmse` are not directly exported gauges. Policy history charts read saved simulated-time results from PostgreSQL. |
+| `model_predictions_total` | Counts individual predictions, not HTTP requests. |
+| `model_retrain_duration_seconds` | In the training observer, measures training CPU reported by `train.py`. Its histogram count is not a promotion count. |
+| `model_retrain_total` | Reserved for successful Registry promotion and verified Serving reload. Offline accepted updates must not increment it. |
+| AI replay update CPU | Adapter implemented; metric export pending. Includes training and candidate evaluation, so it must remain separate from training-only CPU. |
+| AI drift events | Summary adapter implemented; metric export pending. A detected event does not necessarily trigger retraining. |
+
+- Initial-model CPU is reported separately from subsequent update costs.
+- Missing labels do not produce zero error.
+- Offline accepted updates are experimental model changes, not Registry promotions.
+- Historical comparison charts use simulated time; live Prometheus charts use collection time.
+- Final policy comparisons require the same prediction/label population.
+- The current policy comparison is offline; HTTP Serving integration remains pending.
+
 #### 5.2. Metric Labels
 
 | Label             | Data type | Description                                                                  |

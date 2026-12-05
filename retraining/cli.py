@@ -8,11 +8,21 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
+from opentelemetry.exporter.otlp.proto.grpc.metric_exporter import OTLPMetricExporter
+from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
+from opentelemetry.sdk.resources import Resource
 
 from retraining.adapters import FeatureTableDataProvider, HttpServingReloader
 from retraining.config import RetrainingConfig
 from retraining.cooldown import FileCooldownStore
 from retraining.evaluator import VerifyChampionEvaluator
+from retraining.metrics import (
+    MetricsRunLogger,
+    ObservedTrainer,
+    RetrainingMetrics,
+    TrainingMetrics,
+)
 from retraining.orchestrator import RetrainingOrchestrator
 from retraining.registry import MlflowRegisterModelRegistry
 from retraining.run_logger import JsonlRunLogger
@@ -93,6 +103,11 @@ def build_parser() -> argparse.ArgumentParser:
         default="logs/retraining_runs.jsonl",
         help="JSON Lines file path to append run records",
     )
+    parser.add_argument(
+        "--metrics-policy",
+        default=None,
+        help="Enable OTLP metrics with the actual policy name for this run",
+    )
     return parser
 
 
@@ -129,15 +144,54 @@ def main(argv: list[str] | None = None) -> int:
     }
     runtime_env.setdefault("MLFLOW_TRACKING_URI", tracking_uri)
 
+    meter_provider = None
+    run_logger = JsonlRunLogger(args.log_file)
+    trainer = TrainPyTrainer(
+        tracking_uri=tracking_uri,
+        publish=True,
+        env=runtime_env,
+    )
+
+    if args.metrics_policy:
+        exporter = OTLPMetricExporter(
+            endpoint=os.getenv(
+                "OTEL_EXPORTER_OTLP_ENDPOINT",
+                "http://localhost:4317",
+            ),
+            insecure=True,
+        )
+        reader = PeriodicExportingMetricReader(
+            exporter,
+            export_interval_millis=2000,
+        )
+        meter_provider = MeterProvider(
+            resource=Resource.create({"service.name": "pm25-retraining"}),
+            metric_readers=[reader],
+        )
+        observer = RetrainingMetrics(
+            meter_provider.get_meter("pm25-retraining"),
+            model_name=config.model_name,
+            policy=args.metrics_policy,
+            environment=os.getenv("ENVIRONMENT", "replay"),
+        )
+        run_logger = MetricsRunLogger(run_logger, observer)
+        training_observer = TrainingMetrics(
+            meter_provider.get_meter("pm25-retraining"),
+            model_name=config.model_name,
+            policy=args.metrics_policy,
+            environment=os.getenv("ENVIRONMENT", "replay"),
+        )
+        trainer = ObservedTrainer(trainer, training_observer)
+
     orchestrator = RetrainingOrchestrator(
         config=config,
         data_provider=FeatureTableDataProvider(args.input),
-        trainer=TrainPyTrainer(tracking_uri=tracking_uri, publish=True, env=runtime_env),
+        trainer=trainer,
         registry=MlflowRegisterModelRegistry(tracking_uri=tracking_uri, env=runtime_env),
         evaluator=VerifyChampionEvaluator(env=runtime_env),
         serving=HttpServingReloader(serving_url=serving_url),
         cooldown_store=FileCooldownStore(args.cooldown_file),
-        run_logger=JsonlRunLogger(args.log_file),
+        run_logger=run_logger,
     )
 
     trigger_type = TriggerType(args.trigger)
@@ -147,7 +201,14 @@ def main(argv: list[str] | None = None) -> int:
         event_id=args.event_id,
         trigger_retraining=args.trigger_retraining if trigger_type is TriggerType.DRIFT else None,
     )
-    outcome = orchestrator.run(request)
+    try:
+        outcome = orchestrator.run(request)
+    finally:
+        if meter_provider is not None:
+            try:
+                meter_provider.force_flush(timeout_millis=15000)
+            finally:
+                meter_provider.shutdown(timeout_millis=15000)
     print(
         json.dumps(
             {
