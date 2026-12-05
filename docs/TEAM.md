@@ -68,9 +68,9 @@ Please only modify the checklist under your name to minimize merge conflicts.
 ## 6. ngynqt — Write
 
 - [X] Install Git
-- [ ] Install Docker Desktop
+- [X] Install Docker Desktop
 - [X] Install Python 3.11+
-- [ ] Install VS Code
+- [X] Install VS Code
 - [X] Clone the project repository
 - [X] Run `docker compose up` successfully
 - [X] Verify Redpanda is healthy using `docker compose ps`
