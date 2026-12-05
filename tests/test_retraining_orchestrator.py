@@ -1,9 +1,14 @@
+import io
+import json
 import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
+from retraining.adapters import FeatureTableDataProvider, HttpServingReloader
+from retraining.cli import _parse_utc, build_parser
 from retraining.config import RetrainingConfig
 from retraining.cooldown import FileCooldownStore, InMemoryCooldownStore
 from retraining.evaluator import VerifyChampionEvaluator
@@ -407,3 +412,67 @@ def test_mlflow_register_model_registry_passes_env_and_parses_version():
     assert captured["env"]["AWS_ACCESS_KEY_ID"] == "minioadmin"
     assert captured["env"]["RUN_ID"] == "run-abc-123"
     assert captured["env"]["MODEL_URI"] == "models:/m-999"
+
+
+def test_feature_table_data_provider_reads_local_csv_and_s3(tmp_path: Path):
+    csv_path = tmp_path / "features.csv"
+    csv_path.write_text("station_id,pm25_ug_m3\ns1,42.5\n", encoding="utf-8")
+
+    local_provider = FeatureTableDataProvider(csv_path)
+    df = local_provider.load_training_data(config=RetrainingConfig(), as_of=NOW)
+    assert list(df["station_id"]) == ["s1"]
+    assert list(df["pm25_ug_m3"]) == [42.5]
+
+    seen_uris: list[str] = []
+
+    def fake_s3_loader(uri: str) -> pd.DataFrame:
+        seen_uris.append(uri)
+        return pd.DataFrame({"station_id": ["s2"], "pm25_ug_m3": [15.0]})
+
+    s3_provider = FeatureTableDataProvider("s3://features/beijing/", s3_loader=fake_s3_loader)
+    s3_df = s3_provider.load_training_data(config=RetrainingConfig(), as_of=NOW)
+    assert seen_uris == ["s3://features/beijing/"]
+    assert list(s3_df["station_id"]) == ["s2"]
+
+
+def test_http_serving_reloader_posts_and_parses_version():
+    class FakeResponse:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):  # noqa: ANN001
+            return False
+
+        def read(self) -> bytes:
+            return json.dumps({"status": "reloaded", "model_version": "5"}).encode("utf-8")
+
+    captured: dict = {}
+
+    def fake_urlopen(req, timeout=15.0):  # noqa: ANN001
+        captured["url"] = req.full_url
+        captured["method"] = req.get_method()
+        captured["timeout"] = timeout
+        return FakeResponse()
+
+    reloader = HttpServingReloader("http://localhost:8000/", urlopen_fn=fake_urlopen)
+    version = reloader.reload(expected_version="5")
+
+    assert version == "5"
+    assert captured["url"] == "http://localhost:8000/reload"
+    assert captured["method"] == "POST"
+
+
+def test_cli_parser_and_parse_utc():
+    args = build_parser().parse_args(
+        ["--input", "s3://features/beijing/", "--trigger", "drift", "--trigger-retraining"]
+    )
+    assert args.input == "s3://features/beijing/"
+    assert args.trigger == "drift"
+    assert args.trigger_retraining is True
+    assert args.label_delay_hours == 0
+
+    dt = _parse_utc("2016-06-01T00:00:00Z")
+    assert dt == datetime(2016, 6, 1, 0, 0, tzinfo=timezone.utc)
+    assert isinstance(io.StringIO(), io.StringIO)
