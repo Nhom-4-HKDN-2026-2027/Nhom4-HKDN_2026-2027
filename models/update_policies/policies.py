@@ -1,0 +1,565 @@
+"""Common interface and model update strategies."""
+
+from abc import ABC, abstractmethod
+from collections import deque
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from math import isfinite
+
+
+def _validate_timestamp(value: datetime) -> None:
+    """Require timezone-aware event timestamps."""
+    if not isinstance(value, datetime):
+        raise TypeError("timestamp must be a datetime")
+    if value.tzinfo is None or value.utcoffset() is None:
+        raise ValueError("timestamp must be timezone-aware")
+
+
+def _validate_count(value: int, name: str) -> None:
+    """Require a non-negative integer."""
+    if type(value) is not int or value < 0:
+        raise ValueError(f"{name} must be a non-negative integer")
+
+
+def _validate_non_negative(value: float, name: str) -> None:
+    """Reject invalid numeric measurements."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise TypeError(f"{name} must be numeric")
+    if not isfinite(value) or value < 0:
+        raise ValueError(f"{name} must be finite and non-negative")
+
+
+def _validate_text(value: str, name: str) -> None:
+    """Require a meaningful non-empty string."""
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{name} must be a non-empty string")
+
+
+def _validate_bool(value: bool, name: str) -> None:
+    """Require an explicit boolean decision."""
+    if type(value) is not bool:
+        raise TypeError(f"{name} must be a boolean")
+
+
+@dataclass(frozen=True, slots=True)
+class PolicyContext:
+    """Information available at one stream event."""
+
+    timestamp: datetime
+    sample_index: int
+    available_training_samples: int
+    model_version: str
+    error: float | None = None
+
+    def __post_init__(self) -> None:
+        _validate_timestamp(self.timestamp)
+        _validate_count(self.sample_index, "sample_index")
+        _validate_count(
+            self.available_training_samples,
+            "available_training_samples",
+        )
+        _validate_text(self.model_version, "model_version")
+
+        if self.error is not None:
+            _validate_non_negative(self.error, "error")
+
+
+@dataclass(frozen=True, slots=True)
+class PolicyDecision:
+    """A policy recommendation, not a training operation."""
+
+    should_retrain: bool
+    reason: str
+    drift_detected: bool = False
+
+    def __post_init__(self) -> None:
+        _validate_bool(self.should_retrain, "should_retrain")
+        _validate_bool(self.drift_detected, "drift_detected")
+        _validate_text(self.reason, "reason")
+
+
+@dataclass(frozen=True, slots=True)
+class UpdateResult:
+    """Outcome of a completed retraining attempt."""
+
+    timestamp: datetime
+    training_succeeded: bool
+    accepted: bool
+    cpu_seconds: float
+    reason: str
+
+    def __post_init__(self) -> None:
+        _validate_timestamp(self.timestamp)
+        _validate_bool(
+            self.training_succeeded,
+            "training_succeeded",
+        )
+        _validate_bool(self.accepted, "accepted")
+        _validate_non_negative(self.cpu_seconds, "cpu_seconds")
+        _validate_text(self.reason, "reason")
+
+        if self.accepted and not self.training_succeeded:
+            raise ValueError("Failed training cannot be accepted")
+
+
+@dataclass(slots=True)
+class PolicyState:
+    """Mutable runtime state owned by one policy instance."""
+
+    observations: int = 0
+    retrain_attempts: int = 0
+    accepted_updates: int = 0
+    rejected_updates: int = 0
+    failed_updates: int = 0
+    total_retrain_cpu_seconds: float = 0.0
+
+    last_observed_at: datetime | None = None
+    last_sample_index: int | None = None
+    last_attempt_at: datetime | None = None
+    last_accepted_at: datetime | None = None
+
+
+class UpdatePolicy(ABC):
+    """Common contract implemented by every update strategy."""
+
+    def __init__(self) -> None:
+        self.state = PolicyState()
+
+    def observe(self, context: PolicyContext) -> None:
+        """Record one chronologically ordered stream event."""
+        previous_time = self.state.last_observed_at
+        previous_index = self.state.last_sample_index
+
+        if previous_time is not None:
+            if context.timestamp < previous_time:
+                raise ValueError("Stream timestamp moved backwards")
+
+        if previous_index is not None:
+            if context.sample_index <= previous_index:
+                raise ValueError("Stream event index must increase")
+
+        self.state.observations += 1
+        self.state.last_observed_at = context.timestamp
+        self.state.last_sample_index = context.sample_index
+
+    @abstractmethod
+    def should_update(
+        self,
+        context: PolicyContext,
+    ) -> PolicyDecision:
+        """Recommend whether retraining should be attempted."""
+
+    def on_update_result(self, result: UpdateResult) -> None:
+        """Record one completed attempt and its CPU cost."""
+        observed_at = self.state.last_observed_at
+        last_attempt = self.state.last_attempt_at
+
+        if observed_at is not None:
+            if result.timestamp < observed_at:
+                raise ValueError("Update result predates observation")
+
+        if last_attempt is not None:
+            if result.timestamp <= last_attempt:
+                raise ValueError("Duplicate or out-of-order update result")
+
+        self.state.retrain_attempts += 1
+        self.state.last_attempt_at = result.timestamp
+        self.state.total_retrain_cpu_seconds += result.cpu_seconds
+
+        if result.accepted:
+            self.state.accepted_updates += 1
+            self.state.last_accepted_at = result.timestamp
+        elif result.training_succeeded:
+            self.state.rejected_updates += 1
+        else:
+            self.state.failed_updates += 1
+
+    def reset(self) -> None:
+        """Clear shared runtime state before another experiment."""
+        self.state = PolicyState()
+
+
+class NoUpdatePolicy(UpdatePolicy):
+    """Keep the initial model frozen throughout replay."""
+
+    def should_update(
+        self,
+        context: PolicyContext,
+    ) -> PolicyDecision:
+        """Never request retraining, regardless of stream errors."""
+        return PolicyDecision(
+            should_retrain=False,
+            reason="no_update",
+        )
+
+    def on_update_result(self, result: UpdateResult) -> None:
+        """Reject unexpected retraining feedback."""
+        raise RuntimeError("No-update policy does not allow retraining")
+
+
+def _require_observed_context(
+    policy: UpdatePolicy,
+    context: PolicyContext,
+) -> None:
+    """Require a decision for the latest observed event."""
+    if (
+        policy.state.last_sample_index != context.sample_index
+        or policy.state.last_observed_at != context.timestamp
+    ):
+        raise ValueError("Decision requires the latest observed context")
+
+
+class PeriodicPolicy(UpdatePolicy):
+    """Schedule retraining on fixed chronological intervals."""
+
+    def __init__(
+        self,
+        start_at: datetime,
+        interval_days: int = 7,
+        min_training_samples: int = 1,
+    ) -> None:
+        super().__init__()
+        _validate_timestamp(start_at)
+        _validate_count(interval_days, "interval_days")
+        _validate_count(min_training_samples, "min_training_samples")
+
+        if interval_days == 0:
+            raise ValueError("interval_days must be positive")
+
+        self.start_at = start_at.astimezone(UTC)
+        self.interval = timedelta(days=interval_days)
+        self.min_training_samples = min_training_samples
+        self.next_update_at = self.start_at + self.interval
+
+    def should_update(
+        self,
+        context: PolicyContext,
+    ) -> PolicyDecision:
+        _require_observed_context(self, context)
+
+        if context.timestamp < self.next_update_at:
+            return PolicyDecision(False, "schedule_not_due")
+
+        if context.available_training_samples < self.min_training_samples:
+            return PolicyDecision(False, "insufficient_training_samples")
+
+        return PolicyDecision(True, "periodic_due")
+
+    def on_update_result(self, result: UpdateResult) -> None:
+        if result.timestamp < self.next_update_at:
+            raise ValueError("Periodic attempt occurred before schedule")
+
+        super().on_update_result(result)
+
+        intervals = (result.timestamp.astimezone(UTC) - self.next_update_at) // self.interval + 1
+
+        self.next_update_at += self.interval * intervals
+
+    def reset(self) -> None:
+        super().reset()
+        self.next_update_at = self.start_at + self.interval
+
+
+class ErrorThresholdPolicy(UpdatePolicy):
+    """Trigger on a configurable rolling-error breach."""
+
+    def __init__(
+        self,
+        reference_error: float,
+        window_size: int = 100,
+        degradation_ratio: float = 0.20,
+        min_training_samples: int = 1,
+    ) -> None:
+        super().__init__()
+
+        _validate_non_negative(reference_error, "reference_error")
+        _validate_non_negative(degradation_ratio, "degradation_ratio")
+        _validate_count(window_size, "window_size")
+        _validate_count(min_training_samples, "min_training_samples")
+
+        if window_size == 0:
+            raise ValueError("window_size must be positive")
+
+        self.reference_error = reference_error
+        self.window_size = window_size
+        self.degradation_ratio = degradation_ratio
+        self.min_training_samples = min_training_samples
+
+        self.errors: deque[float] = deque(maxlen=window_size)
+        self._armed = True
+
+    @property
+    def rolling_error(self) -> float | None:
+        if not self.errors:
+            return None
+        return sum(self.errors) / len(self.errors)
+
+    @property
+    def threshold(self) -> float:
+        return self.reference_error * (1 + self.degradation_ratio)
+
+    def observe(self, context: PolicyContext) -> None:
+        super().observe(context)
+
+        if context.error is None:
+            return
+
+        self.errors.append(context.error)
+
+        if len(self.errors) == self.window_size and self.rolling_error <= self.threshold:
+            self._armed = True
+
+    def should_update(
+        self,
+        context: PolicyContext,
+    ) -> PolicyDecision:
+        _require_observed_context(self, context)
+
+        if context.error is None:
+            return PolicyDecision(False, "label_unavailable")
+
+        if len(self.errors) < self.window_size:
+            return PolicyDecision(False, "error_window_warmup")
+
+        if self.rolling_error <= self.threshold:
+            return PolicyDecision(False, "error_within_threshold")
+
+        if not self._armed:
+            return PolicyDecision(False, "breach_already_handled")
+
+        if context.available_training_samples < self.min_training_samples:
+            return PolicyDecision(False, "insufficient_training_samples")
+
+        return PolicyDecision(True, "error_threshold_exceeded")
+
+    def on_update_result(self, result: UpdateResult) -> None:
+        super().on_update_result(result)
+
+        self._armed = False
+
+        if result.accepted:
+            self.errors.clear()
+            self._armed = True
+
+    def reset(self) -> None:
+        super().reset()
+        self.errors.clear()
+        self._armed = True
+
+
+class CooldownGuard:
+    """Check the interval between drift retraining attempts."""
+
+    def __init__(self, hours: int = 24) -> None:
+        _validate_count(hours, "hours")
+        self.duration = timedelta(hours=hours)
+
+    def allows(
+        self,
+        now: datetime,
+        last_attempt_at: datetime | None,
+    ) -> bool:
+        _validate_timestamp(now)
+
+        if last_attempt_at is None:
+            return True
+
+        _validate_timestamp(last_attempt_at)
+
+        elapsed = now.astimezone(UTC) - last_attempt_at.astimezone(UTC)
+
+        if elapsed < timedelta(0):
+            raise ValueError("Cooldown timestamp moved backwards")
+
+        return elapsed >= self.duration
+
+
+def make_adwin(delta: float = 0.002):
+    """Create a fresh ADWIN detector."""
+    from river import drift
+
+    return drift.ADWIN(delta=delta)
+
+
+def make_ddm():
+    """Create a fresh DDM detector for binary errors."""
+    from river import drift
+
+    return drift.binary.DDM()
+
+
+class DriftTriggeredPolicy(UpdatePolicy):
+    """Monitor errors and trigger eligible drift-based attempts."""
+
+    def __init__(
+        self,
+        detector_factory: Callable | None = None,
+        detector_name: str = "ADWIN",
+        cooldown_hours: int = 24,
+        min_training_samples: int = 1,
+    ) -> None:
+        super().__init__()
+
+        name = detector_name.upper()
+
+        if name not in {"ADWIN", "DDM"}:
+            raise ValueError("Unsupported detector")
+
+        _validate_count(min_training_samples, "min_training_samples")
+
+        self.detector_name = name
+        self.detector_factory = (
+            detector_factory
+            if detector_factory is not None
+            else make_adwin
+            if name == "ADWIN"
+            else make_ddm
+        )
+
+        self.cooldown = CooldownGuard(cooldown_hours)
+        self.min_training_samples = min_training_samples
+        self.detector = self.detector_factory()
+        self.raw_drift_count = 0
+        self._drift_detected = False
+
+    def observe(self, context: PolicyContext) -> None:
+        if (
+            self.detector_name == "DDM"
+            and context.error is not None
+            and context.error not in (0, 1)
+        ):
+            raise ValueError("DDM requires binary errors")
+
+        super().observe(context)
+
+        self._drift_detected = False
+
+        if context.error is None:
+            return
+
+        error = int(context.error) if self.detector_name == "DDM" else context.error
+
+        self.detector.update(error)
+        self._drift_detected = bool(self.detector.drift_detected)
+
+        if self._drift_detected:
+            self.raw_drift_count += 1
+
+    def should_update(
+        self,
+        context: PolicyContext,
+    ) -> PolicyDecision:
+        _require_observed_context(self, context)
+
+        if not self._drift_detected:
+            return PolicyDecision(False, "no_drift")
+
+        if not self.cooldown.allows(
+            context.timestamp,
+            self.state.last_attempt_at,
+        ):
+            return PolicyDecision(False, "cooldown_active", True)
+
+        if context.available_training_samples < self.min_training_samples:
+            return PolicyDecision(
+                False,
+                "insufficient_training_samples",
+                True,
+            )
+
+        return PolicyDecision(True, "drift_detected", True)
+
+    def on_update_result(self, result: UpdateResult) -> None:
+        super().on_update_result(result)
+        self._drift_detected = False
+
+        if result.accepted:
+            self.detector = self.detector_factory()
+
+    def reset(self) -> None:
+        super().reset()
+        self.detector = self.detector_factory()
+        self.raw_drift_count = 0
+        self._drift_detected = False
+
+
+class HybridPolicy(DriftTriggeredPolicy):
+    """Combine fixed periodic scheduling with drift-triggered updates."""
+
+    def __init__(
+        self,
+        start_at: datetime,
+        interval_days: int = 7,
+        detector_factory: Callable | None = None,
+        detector_name: str = "ADWIN",
+        cooldown_hours: int = 24,
+        min_training_samples: int = 1,
+    ) -> None:
+        super().__init__(
+            detector_factory=detector_factory,
+            detector_name=detector_name,
+            cooldown_hours=cooldown_hours,
+            min_training_samples=min_training_samples,
+        )
+
+        _validate_timestamp(start_at)
+        _validate_count(interval_days, "interval_days")
+
+        if interval_days == 0:
+            raise ValueError("interval_days must be positive")
+
+        self.start_at = start_at.astimezone(UTC)
+        self.interval = timedelta(days=interval_days)
+        self.next_update_at = self.start_at + self.interval
+
+    def should_update(
+        self,
+        context: PolicyContext,
+    ) -> PolicyDecision:
+        drift = super().should_update(context)
+
+        periodic_due = (
+            context.timestamp >= self.next_update_at
+            and context.available_training_samples >= self.min_training_samples
+        )
+
+        if not periodic_due:
+            return drift
+
+        if drift.should_retrain:
+            return PolicyDecision(
+                True,
+                "periodic_and_drift",
+                True,
+            )
+
+        if drift.drift_detected and drift.reason == "cooldown_active":
+            return PolicyDecision(
+                True,
+                "periodic_due_drift_cooldown",
+                True,
+            )
+
+        return PolicyDecision(
+            True,
+            "periodic_due",
+            drift.drift_detected,
+        )
+
+    def on_update_result(
+        self,
+        result: UpdateResult,
+    ) -> None:
+        super().on_update_result(result)
+
+        if result.timestamp >= self.next_update_at:
+            intervals = (
+                result.timestamp.astimezone(UTC) - self.next_update_at
+            ) // self.interval + 1
+
+            self.next_update_at += self.interval * intervals
+
+    def reset(self) -> None:
+        super().reset()
+        self.next_update_at = self.start_at + self.interval
