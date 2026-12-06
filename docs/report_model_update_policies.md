@@ -29071,3 +29071,34 @@ Kết quả không được sử dụng để điều chỉnh lại hyperparamet
 - Docker Compose configuration passed.
 - Official trainer remains unchanged.
 - Remote CI verification pending.
+
+## CASE 18 — Complete Research Evaluation Handoff
+
+- Timestamp: 2026-12-06T11:06:49+07:00.
+- Team: AI.
+- Restore the original Beijing development predictions.
+- Keep the existing runs and experimental metrics.
+- Complete the paired evaluator inputs in the repository.
+- Preserve original CSV contents and SHA-256.
+- Do not rerun training or modify model algorithms.
+- Final research matrix remains pending approval.
+
+### Verified Input Evidence
+
+- Prediction rows: 90672.
+- Experiment runs: 12.
+- Common samples per run: 7556.
+- Prediction SHA-256: 68c8e764009ab7daa097274382a7ab88ed627f4c6f99044354e3168cf42cdf48.
+- Runs SHA-256: 0e99d3b45f8dd51117832993d78b2507dbb6afb4a1b69d84c288f022fc775932.
+- Schema and common-population verification: PASS.
+
+### CASE 18 — Local Quality Gate: PASS
+
+- Original prediction CSV restored without modification.
+- Prediction and run metadata alignment verified.
+- Common evaluation population verified.
+- Ruff check and formatting passed.
+- Full regression tests passed.
+- Docker Compose configuration passed.
+- Only predictions and this journal are changed.
+- Remote CI verification pending.
