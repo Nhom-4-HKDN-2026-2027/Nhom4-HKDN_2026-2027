@@ -1,0 +1,218 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "id": null,
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": false,
+      "tags": [],
+      "targetBlank": false,
+      "title": "New link",
+      "tooltip": "",
+      "type": "dashboards",
+      "url": ""
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Training CPU - selected run snapshot",
+      "description": "Training-only CPU from MLflow train_cpu_seconds. Not workflow CPU. Do not add it to workflow CPU.",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 8,
+        "h": 10
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-provisioned"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "model_retrain_duration_seconds_sum{model_name=~\"${cpu_model:regex}\",environment=~\"${cpu_environment:regex}\",policy=~\"${cpu_policy:regex}\",source=\"mlflow_snapshot\"}",
+          "legendFormat": "{{model_name}} / {{policy}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 3,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 2,
+      "title": "Validation MAE - candidate vs Persistence",
+      "description": "Validation MAE from the same exported MLflow run as CPU. Lower is better. This is not replay MAE.",
+      "type": "bargauge",
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 16,
+        "h": 10
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-provisioned"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "model_validation_mae{model_name=~\"${cpu_model:regex}\",environment=~\"${cpu_environment:regex}\",policy=~\"${cpu_policy:regex}\",source=\"mlflow_snapshot\"}",
+          "legendFormat": "{{validation_role}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: ug/m3",
+          "decimals": 3,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic"
+      }
+    }
+  ],
+  "preload": false,
+  "schemaVersion": 41,
+  "tags": [],
+  "templating": {
+    "list": [
+      {
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus-provisioned"
+        },
+        "definition": "label_values(model_retrain_duration_seconds_sum, model_name)",
+        "includeAll": true,
+        "label": "CPU model",
+        "multi": true,
+        "name": "cpu_model",
+        "options": [],
+        "query": {
+          "query": "label_values(model_retrain_duration_seconds_sum, model_name)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus-provisioned"
+        },
+        "definition": "label_values(model_retrain_duration_seconds_sum{model_name=~\"${cpu_model:regex}\"}, environment)",
+        "includeAll": true,
+        "label": "CPU environment",
+        "multi": true,
+        "name": "cpu_environment",
+        "options": [],
+        "query": {
+          "query": "label_values(model_retrain_duration_seconds_sum{model_name=~\"${cpu_model:regex}\"}, environment)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus-provisioned"
+        },
+        "definition": "label_values(model_retrain_duration_seconds_sum{model_name=~\"${cpu_model:regex}\",environment=~\"${cpu_environment:regex}\"}, policy)",
+        "includeAll": true,
+        "label": "CPU policy",
+        "multi": true,
+        "name": "cpu_policy",
+        "options": [],
+        "query": {
+          "query": "label_values(model_retrain_duration_seconds_sum{model_name=~\"${cpu_model:regex}\",environment=~\"${cpu_environment:regex}\"}, policy)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "type": "query"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "PM2.5 - Training Run Snapshot",
+  "uid": "training-run-snapshot",
+  "version": 1,
+  "description": "Historical CPU and validation MAE exported from the same MLflow run. These are snapshots, not a new training execution or production approval. Use a time window containing the selected snapshot export.",
+  "refresh": "10s"
+}

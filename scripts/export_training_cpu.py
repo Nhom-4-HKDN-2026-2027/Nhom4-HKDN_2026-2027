@@ -28,6 +28,24 @@ def training_cpu(run):
     return float(cpu)
 
 
+def validation_mae(run):
+    values = {}
+    for role, key in (
+        ("candidate", "mae"),
+        ("persistence", "persistence_mae"),
+    ):
+        value = run.data.metrics.get(key)
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            or value < 0
+        ):
+            raise ValueError(f"Missing or invalid {key}")
+        values[role] = float(value)
+    return values
+
+
 def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-id", required=True)
@@ -55,6 +73,11 @@ def build_parser():
         action="store_true",
         help="Read and validate MLflow metadata without exporting metrics.",
     )
+    parser.add_argument(
+        "--include-validation",
+        action="store_true",
+        help="Also export candidate/Persistence MAE from the same run.",
+    )
     return parser
 
 
@@ -73,6 +96,9 @@ def main(argv=None):
     if declared_model and declared_model != args.model_name:
         raise ValueError("Requested model name differs from the MLflow run tag")
     cpu = training_cpu(run)
+    validation = validation_mae(run) if args.include_validation else None
+    if validation is not None:
+        print("Validation MAE from the same run:", json.dumps(validation), flush=True)
 
     attributes = {
         "model_name": args.model_name,
@@ -113,6 +139,14 @@ def main(argv=None):
             unit="s",
             description="Historical training CPU snapshot read from MLflow",
         )
+        if validation is not None:
+            gauge = provider.get_meter("pm25-training-cpu-snapshot").create_gauge(
+                "model_validation_mae",
+                description="Historical validation MAE read from the same MLflow run",
+            )
+            for role, value in validation.items():
+                gauge.set(value, {**attributes, "validation_role": role})
+
         histogram.record(cpu, attributes)
         if not provider.force_flush(timeout_millis=15000):
             raise RuntimeError("Metric flush did not complete")

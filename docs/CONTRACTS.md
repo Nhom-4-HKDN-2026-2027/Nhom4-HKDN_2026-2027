@@ -405,6 +405,7 @@ The following describes the monitoring branch implementation. It does not imply 
 | `model_prediction_error` | Replay script records absolute error only after the matching label arrives. Export through OTel -> Collector -> Prometheus verified. |
 | `model_prediction_squared_error` | Additional histogram used to calculate RMSE from its sum/count. |
 | `model_prediction_label_delay_seconds` | Simulated label arrival minus target time. Excludes the one-hour forecast horizon. |
+| `model_validation_mae` | Historical validation MAE snapshot from MLflow. The bounded `validation_role` label distinguishes `candidate` and `persistence`; both values and training CPU must come from the same run. This is not live prediction error or production approval. |
 | MAE / RMSE | Derived in Grafana; `model_mae` and `model_rmse` are not directly exported gauges. Policy history charts read saved simulated-time results from PostgreSQL. |
 | `model_predictions_total` | Counts individual predictions, not HTTP requests. A batch request can produce multiple predictions. |
 | `model_retrain_duration_seconds` | Training CPU reported by `train.py`, recorded when the trainer returns an artifact containing a valid measurement. Histogram count represents recorded observations, not promotions. |
