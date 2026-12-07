@@ -408,7 +408,7 @@ The following describes the monitoring branch implementation. It does not imply 
 | MAE / RMSE | Derived in Grafana; `model_mae` and `model_rmse` are not directly exported gauges. Policy history charts read saved simulated-time results from PostgreSQL. |
 | `model_predictions_total` | Counts individual predictions, not HTTP requests. A batch request can produce multiple predictions. |
 | `model_retrain_duration_seconds` | Training CPU reported by `train.py`, recorded when the trainer returns an artifact containing a valid measurement. Histogram count represents recorded observations, not promotions. |
-| `model_retrain_cpu_seconds_total` | Expected Prometheus name for the `model_retrain_cpu` counter with unit `s`; runtime verification remains pending. Measures orchestrator process CPU for non-skipped workflow attempts. Includes in-process training but excludes child-process CPU. |
+| `model_retrain_cpu_seconds_total` | Counter name verified on Collector using a diagnostic zero observation. Measures orchestrator process CPU for non-skipped workflow attempts. Includes in-process training but excludes child-process CPU. |
 | `model_retrain_total` | Counts successful Registry promotion followed by verified Serving reload. Offline accepted updates must not increment it. |
 | AI replay update CPU | Summary adapter implemented; metric export pending. Includes in-process training and candidate evaluation. Not directly comparable with orchestrator CPU. |
 | AI drift events | Summary adapter implemented; metric export pending. A detected event does not necessarily trigger retraining. |
@@ -430,6 +430,8 @@ The following describes the monitoring branch implementation. It does not imply 
 | `model_prediction_invalid` | Not specified | `model_prediction_invalid_total` |
 | `model_prediction_duration` | `s` | `model_prediction_duration_seconds` |
 | `model_retrain_duration` | `s` | `model_retrain_duration_seconds` |
+| `model_retrain_cpu` | `s` | `model_retrain_cpu_seconds_total` |
+| `model_retrain` | Not specified | `model_retrain_total` |
 
 Histogram families expose `_bucket`, `_sum`, and `_count` series.
 
@@ -462,9 +464,9 @@ Histogram families expose `_bucket`, `_sum`, and `_count` series.
 **Labels and environment - pending confirmation:**
 
 - Serving prediction counters currently include `station_id`; replay quality metrics currently aggregate at model/policy level.
-- These label sets need not be identical. Whether replay quality metrics should additionally include `station_id` remains pending team confirmation.
+- Proposed implementation choice: keep replay quality metrics aggregated at model/policy level. Add station-level metrics only when a per-station dashboard is required; metric label sets need not be identical.
 - Dashboard queries must aggregate explicitly when comparing metrics with different label sets.
-- Keep `ENVIRONMENT` configurable. The serving default (`demo` or `replay`) remains pending confirmation; replay runs must explicitly identify their environment.
+- Proposed implementation choice: serving defaults to `demo` for compatibility. Replay deployments explicitly set `ENVIRONMENT=replay`. The environment label does not indicate whether the model or input data is synthetic.
 - Run IDs, request IDs, timestamps, sample IDs, and raw error messages must not be used as metric labels.
 
 #### 5.2. Metric Labels
