@@ -401,22 +401,99 @@
             "uid": "prometheus-provisioned"
           },
           "editorMode": "code",
-          "expr": "model_retrain_duration_seconds_sum{\r\n  model_name=\"pm25_forecasting\",\r\n  environment=\"replay\",\r\n  policy=\"manual_train\"\r\n}",
+          "expr": "model_retrain_duration_seconds_sum{model_name=~\"${cpu_model:regex}\",environment=~\"${cpu_environment:regex}\",policy=~\"${cpu_policy:regex}\"}",
           "instant": false,
-          "legendFormat": "__auto",
+          "legendFormat": "{{model_name}} / {{environment}} / {{policy}} / {{exported_job}}",
           "range": true,
           "refId": "A"
         }
       ],
-      "title": "Training CPU — single-run check",
-      "type": "timeseries"
+      "title": "Training CPU - recorded sum",
+      "type": "timeseries",
+      "description": "Recorded training CPU sum per exporter series. Select model, environment and policy using dashboard variables. Manual MLflow exports are historical snapshots, not new training runs. Do not add this value to workflow CPU."
     }
   ],
   "preload": false,
   "schemaVersion": 41,
   "tags": [],
   "templating": {
-    "list": []
+    "list": [
+      {
+        "name": "cpu_model",
+        "label": "CPU model",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus-provisioned"
+        },
+        "query": {
+          "query": "label_values(model_retrain_duration_seconds_sum, model_name)",
+          "refId": "StandardVariableQuery"
+        },
+        "definition": "label_values(model_retrain_duration_seconds_sum, model_name)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [],
+        "hide": 0
+      },
+      {
+        "name": "cpu_environment",
+        "label": "CPU environment",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus-provisioned"
+        },
+        "query": {
+          "query": "label_values(model_retrain_duration_seconds_sum{model_name=~\"${cpu_model:regex}\"}, environment)",
+          "refId": "StandardVariableQuery"
+        },
+        "definition": "label_values(model_retrain_duration_seconds_sum{model_name=~\"${cpu_model:regex}\"}, environment)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [],
+        "hide": 0
+      },
+      {
+        "name": "cpu_policy",
+        "label": "CPU policy",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus-provisioned"
+        },
+        "query": {
+          "query": "label_values(model_retrain_duration_seconds_sum{model_name=~\"${cpu_model:regex}\",environment=~\"${cpu_environment:regex}\"}, policy)",
+          "refId": "StandardVariableQuery"
+        },
+        "definition": "label_values(model_retrain_duration_seconds_sum{model_name=~\"${cpu_model:regex}\",environment=~\"${cpu_environment:regex}\"}, policy)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [],
+        "hide": 0
+      }
+    ]
   },
   "time": {
     "from": "now-3h",
