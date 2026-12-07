@@ -408,9 +408,9 @@
           "refId": "A"
         }
       ],
-      "title": "Training CPU - recorded sum",
+      "title": "Training CPU - separate run / snapshot",
       "type": "timeseries",
-      "description": "Recorded training CPU sum per exporter series. Select model, environment and policy using dashboard variables. Manual MLflow exports are historical snapshots, not new training runs. Do not add this value to workflow CPU."
+      "description": "CPU from a separate training run or historical MLflow snapshot. Not replay CPU. Do not add it to workflow CPU."
     }
   ],
   "preload": false,
