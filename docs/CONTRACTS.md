@@ -397,7 +397,8 @@ See [How to add a new data source](ingest_setup.md#how-to-add-a-new-data-source)
 ##### Sprint 2 implementation clarification
 
 Status: Proposed - pending team review.
-The following describes the monitoring branch implementation.
+
+The following describes the monitoring branch implementation. It does not imply approval of new shared interfaces or completion of all Sprint 2 integrations.
 
 | Signal | Implementation and scope |
 |---|---|
@@ -405,18 +406,66 @@ The following describes the monitoring branch implementation.
 | `model_prediction_squared_error` | Additional histogram used to calculate RMSE from its sum/count. |
 | `model_prediction_label_delay_seconds` | Simulated label arrival minus target time. Excludes the one-hour forecast horizon. |
 | MAE / RMSE | Derived in Grafana; `model_mae` and `model_rmse` are not directly exported gauges. Policy history charts read saved simulated-time results from PostgreSQL. |
-| `model_predictions_total` | Counts individual predictions, not HTTP requests. |
-| `model_retrain_duration_seconds` | In the training observer, measures training CPU reported by `train.py`. Its histogram count is not a promotion count. |
-| `model_retrain_total` | Reserved for successful Registry promotion and verified Serving reload. Offline accepted updates must not increment it. |
-| AI replay update CPU | Adapter implemented; metric export pending. Includes training and candidate evaluation, so it must remain separate from training-only CPU. |
+| `model_predictions_total` | Counts individual predictions, not HTTP requests. A batch request can produce multiple predictions. |
+| `model_retrain_duration_seconds` | Training CPU reported by `train.py`, recorded when the trainer returns an artifact containing a valid measurement. Histogram count represents recorded observations, not promotions. |
+| `model_retrain_cpu_seconds_total` | Expected Prometheus name for the `model_retrain_cpu` counter with unit `s`; runtime verification remains pending. Measures orchestrator process CPU for non-skipped workflow attempts. Includes in-process training but excludes child-process CPU. |
+| `model_retrain_total` | Counts successful Registry promotion followed by verified Serving reload. Offline accepted updates must not increment it. |
+| AI replay update CPU | Summary adapter implemented; metric export pending. Includes in-process training and candidate evaluation. Not directly comparable with orchestrator CPU. |
 | AI drift events | Summary adapter implemented; metric export pending. A detected event does not necessarily trigger retraining. |
 
+**OTel naming convention:**
+
+- Counter instrument names omit `_total`.
+- Time instrument names omit `_seconds` and declare `unit="s"`.
+- The Prometheus exporter adds the applicable unit and type suffixes.
+- Instrument names and exported Prometheus names must be documented separately.
+- Verify exported names on the Collector `/metrics` endpoint before changing dashboard queries.
+
+**Verified mappings on Collector `/metrics`:**
+
+| OTel instrument | Unit | Prometheus metric family |
+|---|---|---|
+| `model_predictions` | Not specified | `model_predictions_total` |
+| `model_prediction_errors` | Not specified | `model_prediction_errors_total` |
+| `model_prediction_invalid` | Not specified | `model_prediction_invalid_total` |
+| `model_prediction_duration` | `s` | `model_prediction_duration_seconds` |
+| `model_retrain_duration` | `s` | `model_retrain_duration_seconds` |
+
+Histogram families expose `_bucket`, `_sum`, and `_count` series.
+
+**CPU measurement boundaries:**
+
+- Training CPU uses the `train_cpu_seconds` measurement produced by `train.py`.
+- The training observer records it only after the trainer returns an artifact containing a valid measurement.
+- If training or a later step fails before the artifact is returned, the training histogram may have no observation. Absence must not be interpreted as zero CPU.
+- Orchestrator CPU uses `time.process_time()` in the orchestrator process for non-skipped workflow attempts.
+- Because `TrainPyTrainer` calls `train_model()` in-process, orchestrator CPU already includes training CPU plus other work performed in that process.
+- Never add training CPU to orchestrator CPU; this would double-count training.
+- Orchestrator CPU excludes CPU consumed by child processes, including the registration and candidate-verification scripts.
+- AI replay update CPU includes in-process training and candidate evaluation. Do not compare it directly with orchestrator CPU as if their scopes were identical.
 - Initial-model CPU is reported separately from subsequent update costs.
+- The workflow-attempt counter carries a `status` label; the current workflow CPU counter does not.
+- Histogram counts, workflow-attempt counts, offline accepted updates, and Registry promotions are distinct quantities.
+- Manual exports from MLflow are historical snapshots, not additional training attempts. Re-exporting a run must not be counted as another retrain.
+
+**Delayed-label scoring and comparison:**
+
+- Record prediction error only after the matching label becomes available.
 - Missing labels do not produce zero error.
-- Offline accepted updates are experimental model changes, not Registry promotions.
-- Historical comparison charts use simulated time; live Prometheus charts use collection time.
+- In the replay experiment, label delay is measured from `target_time`; the one-hour forecast horizon is separate.
 - Final policy comparisons require the same prediction/label population.
+- Cumulative curves at intermediate replay times may contain different matured-label populations across delay settings.
+- Offline accepted updates are experimental model changes, not Registry promotions.
+- Historical comparison charts use simulated time stored in PostgreSQL. Live Prometheus charts use telemetry collection time.
 - The current policy comparison is offline; HTTP Serving integration remains pending.
+
+**Labels and environment - pending confirmation:**
+
+- Serving prediction counters currently include `station_id`; replay quality metrics currently aggregate at model/policy level.
+- These label sets need not be identical. Whether replay quality metrics should additionally include `station_id` remains pending team confirmation.
+- Dashboard queries must aggregate explicitly when comparing metrics with different label sets.
+- Keep `ENVIRONMENT` configurable. The serving default (`demo` or `replay`) remains pending confirmation; replay runs must explicitly identify their environment.
+- Run IDs, request IDs, timestamps, sample IDs, and raw error messages must not be used as metric labels.
 
 #### 5.2. Metric Labels
 
