@@ -463,8 +463,8 @@ Histogram families expose `_bucket`, `_sum`, and `_count` series.
 
 **Labels and environment - pending confirmation:**
 
-- Serving prediction counters currently include `station_id`; replay quality metrics currently aggregate at model/policy level.
-- Proposed implementation choice: keep replay quality metrics aggregated at model/policy level. Add station-level metrics only when a per-station dashboard is required; metric label sets need not be identical.
+- Serving prediction counters and replay error, squared-error and label-delay histograms include `station_id`. Replay created/matched/pending counters remain aggregated at model/policy level.
+- Proposed shared convention: quality histograms include `station_id`; dashboards aggregate all stations by default. Training CPU metrics do not include station labels because the model is trained across stations.
 - Dashboard queries must aggregate explicitly when comparing metrics with different label sets.
 - Proposed implementation choice: serving defaults to `demo` for compatibility. Replay deployments explicitly set `ENVIRONMENT=replay`. The environment label does not indicate whether the model or input data is synthetic.
 - Run IDs, request IDs, timestamps, sample IDs, and raw error messages must not be used as metric labels.

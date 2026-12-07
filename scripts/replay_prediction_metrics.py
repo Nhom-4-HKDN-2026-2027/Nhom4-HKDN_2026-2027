@@ -50,6 +50,13 @@ def main():
     if not required.issubset(data.columns):
         raise ValueError(f"Missing columns: {sorted(required - set(data.columns))}")
 
+    stations = data["station_id"]
+    if stations.isna().any() or not stations.map(lambda value: isinstance(value, str)).all():
+        raise ValueError("station_id must contain nonempty strings")
+    data["station_id"] = stations.str.strip()
+    if data["station_id"].eq("").any():
+        raise ValueError("station_id cannot be empty")
+
     data["event_time"] = pd.to_datetime(data["event_time"], utc=True)
     data["target_time"] = pd.to_datetime(data["target_time"], utc=True)
     if data[["event_time", "target_time"]].isna().any().any():
@@ -124,14 +131,15 @@ def main():
         nonlocal matched, error_sum, squared_sum
 
         while pending and pending[0][0] <= now:
-            arrival, _, prediction, actual, target = heapq.heappop(pending)
+            arrival, _, prediction, actual, target, station_id = heapq.heappop(pending)
             error = prediction - actual
 
-            absolute_error.record(abs(error), attributes)
-            squared_error.record(error * error, attributes)
+            station_attributes = {**attributes, "station_id": station_id}
+            absolute_error.record(abs(error), station_attributes)
+            squared_error.record(error * error, station_attributes)
             label_delay.record(
                 (arrival - target).total_seconds(),
-                attributes,
+                station_attributes,
             )
             matched_metric.add(1, attributes)
             pending_metric.add(-1, attributes)
@@ -180,6 +188,7 @@ def main():
                     prediction,
                     float(row["actual"]),
                     target,
+                    row["station_id"],
                 ),
             )
 

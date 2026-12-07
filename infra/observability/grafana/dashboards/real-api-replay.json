@@ -108,7 +108,7 @@
             "uid": "prometheus-provisioned"
           },
           "editorMode": "code",
-          "expr": "sqrt(\r\n  sum(model_prediction_squared_error_sum{environment=\"replay\",policy=\"no_update\"})\r\n  /\r\n  sum(model_prediction_squared_error_count{environment=\"replay\",policy=\"no_update\"})\r\n)",
+          "expr": "sqrt(\r\n  sum(model_prediction_squared_error_sum{environment=\"replay\",policy=\"no_update\",station_id=~\".+\"})\r\n  /\r\n  sum(model_prediction_squared_error_count{environment=\"replay\",policy=\"no_update\",station_id=~\".+\"})\r\n)",
           "instant": false,
           "legendFormat": "__auto",
           "range": true,
@@ -205,7 +205,7 @@
             "uid": "prometheus-provisioned"
           },
           "editorMode": "code",
-          "expr": "sum(model_prediction_error_sum{environment=\"replay\",policy=\"no_update\"})\r\n/\r\nsum(model_prediction_error_count{environment=\"replay\",policy=\"no_update\"})",
+          "expr": "sum(model_prediction_error_sum{environment=\"replay\",policy=\"no_update\",station_id=~\".+\"})\r\n/\r\nsum(model_prediction_error_count{environment=\"replay\",policy=\"no_update\",station_id=~\".+\"})",
           "instant": false,
           "legendFormat": "__auto",
           "range": true,
@@ -302,7 +302,7 @@
             "uid": "prometheus-provisioned"
           },
           "editorMode": "code",
-          "expr": "sum(model_prediction_label_delay_seconds_sum{environment=\"replay\",policy=\"no_update\"})\r\n/\r\nsum(model_prediction_label_delay_seconds_count{environment=\"replay\",policy=\"no_update\"})",
+          "expr": "sum(model_prediction_label_delay_seconds_sum{environment=\"replay\",policy=\"no_update\",station_id=~\".+\"})\r\n/\r\nsum(model_prediction_label_delay_seconds_count{environment=\"replay\",policy=\"no_update\",station_id=~\".+\"})",
           "instant": false,
           "legendFormat": "__auto",
           "range": true,
