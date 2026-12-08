@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -27,7 +28,14 @@ def main():
         type=Path,
         default=ROOT / "logs/policy-comparison/policy_history.csv",
     )
+    parser.add_argument(
+        "--experiment-id",
+        required=True,
+        help="Separate experiment identifier; existing experiments are preserved.",
+    )
     args = parser.parse_args()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}", args.experiment_id):
+        parser.error("experiment-id must use 1-128 letters, digits, underscores or hyphens")
     source = args.input.resolve()
     if not source.is_file():
         parser.error(f"History file not found: {source}")
@@ -70,6 +78,8 @@ GRANT SELECT ON monitoring.policy_history TO grafana_monitor;
 
 CREATE TEMP TABLE replay_import
     (LIKE monitoring.policy_history INCLUDING DEFAULTS);
+ALTER TABLE replay_import ALTER COLUMN experiment_id
+    SET DEFAULT '__IMPORT_EXPERIMENT_ID__';
 
 COPY replay_import (
     sim_time, policy, delay_hours, matched, mae, rmse,
@@ -93,10 +103,11 @@ COMMIT;
 
 SELECT policy, delay_hours, COUNT(*) AS history_rows
 FROM monitoring.policy_history
-WHERE experiment_id = 'jan2016_policy_check'
+WHERE experiment_id = '__IMPORT_EXPERIMENT_ID__'
 GROUP BY policy, delay_hours
 ORDER BY delay_hours, policy;
 """
+    sql = sql.replace("__IMPORT_EXPERIMENT_ID__", args.experiment_id)
     compose("config", "--quiet")
     compose("cp", str(source), "postgres:/tmp/pm25_policy_history.csv")
     compose(
