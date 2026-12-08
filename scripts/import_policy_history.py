@@ -8,6 +8,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from retraining.policy_history_validation import validate_history
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -39,7 +41,11 @@ def main():
     source = args.input.resolve()
     if not source.is_file():
         parser.error(f"History file not found: {source}")
-
+    try:
+        row_count = validate_history(source)
+    except ValueError as error:
+        parser.error(str(error))
+    print(f"Validated {row_count} history rows for {args.experiment_id}")
     load_dotenv(ROOT / ".env")
     password = os.getenv("REPLAY_DB_PASSWORD")
     if not password:
