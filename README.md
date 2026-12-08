@@ -470,6 +470,7 @@ Important documents:
 | `README.md` | Project overview and setup instructions |
 | `CONTRIBUTING.md` | Development and collaboration guidelines |
 | `docs/CONTRACTS.md` | Data and service integration contracts |
+| `docs/replay_simulator.md` | Beijing & Vietnam hourly replay and delayed-label simulator guide |
 
 Additional technical documentation will be added as the project evolves.
 

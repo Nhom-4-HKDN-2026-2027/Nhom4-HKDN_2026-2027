@@ -52,7 +52,7 @@ def plugin(tmp_path, monkeypatch):
     )
     data = tmp_path / "observations.csv"
     config = tmp_path / "sources.toml"
-    config.write_text(f'[sources.test]\nadapter="third_source"\ncsv="{data}"\n')
+    config.write_text(f'[sources.test]\nadapter="third_source"\ncsv="{data.as_posix()}"\n')
     frame = pd.DataFrame({col: [1.0] * 10 for col in FEATURE_COLUMNS[2:]})
     frame["station_id"] = "A"
     frame["event_time"] = pd.date_range("2020-01-01", periods=10, freq="h", tz="UTC")
@@ -166,7 +166,7 @@ def test_backfill_scopes_stations_before_preserving_invalid_rows(
         '[pipeline]\nwindow_start_utc="2025-01-01T00:00Z"\nwindow_end_utc="2025-01-02T00:00Z"\nalive_cutoff_utc="2025-01-01T12:00Z"\nsample_start_utc="2025-01-01T00:00Z"\nsample_end_utc="2025-01-02T00:00Z"\n'
     )
     config = tmp_path / "sources.toml"
-    config.write_text(f'[sources.vn]\nadapter="vietnam"\npipeline_config="{pipeline}"\n')
+    config.write_text(f'[sources.vn]\nadapter="vietnam"\npipeline_config="{pipeline.as_posix()}"\n')
     bounds = dict(start_utc=start.isoformat(), end_utc=times[10].isoformat())
     if problem in {"negative", "duplicate"}:
         with pytest.raises(ValueError, match="pm25_ug_m3|Duplicate"):
@@ -239,7 +239,7 @@ def test_window_checks_hour_alignment_only_for_selected_rows(tmp_path):
     pm.to_csv(source, index=False)
     config = tmp_path / "sources.toml"
     config.write_text(
-        f'[sources.sample]\nadapter="vietnam"\npm25_csv="{source}"\n'
+        f'[sources.sample]\nadapter="vietnam"\npm25_csv="{source.as_posix()}"\n'
         'weather_csv="data/sample/openmeteo_weather_hanoi_hcmc.csv"\n'
     )
     batch = load_observations(

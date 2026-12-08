@@ -423,9 +423,9 @@ def test_malformed_backfill_manifest_rejects_public_batch(tmp_path, monkeypatch,
     raw = tmp_path / "raw"
     pipeline.load_or_fetch_vn_datasets(raw_dir=raw)
     settings = tmp_path / "vietnam.toml"
-    settings.write_text(f'[pipeline]\nraw_dir="{raw}"\n')
+    settings.write_text(f'[pipeline]\nraw_dir="{raw.as_posix()}"\n')
     sources = tmp_path / "sources.toml"
-    sources.write_text(f'[sources.vn]\nadapter="vietnam"\npipeline_config="{settings}"\n')
+    sources.write_text(f'[sources.vn]\nadapter="vietnam"\npipeline_config="{settings.as_posix()}"\n')
     manifest = raw / "fetch_manifest.json"
     valid = json.loads(manifest.read_text())
     for invalid in ([], {**valid, "sha256": None}, {**valid, "fetch_status": None}):
