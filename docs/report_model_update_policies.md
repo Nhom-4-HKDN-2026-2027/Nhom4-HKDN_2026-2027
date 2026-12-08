@@ -29102,3 +29102,227 @@ Kết quả không được sử dụng để điều chỉnh lại hyperparamet
 - Docker Compose configuration passed.
 - Only predictions and this journal are changed.
 - Remote CI verification pending.
+
+
+## Continuous improvement — checkpoint-first plan (HKDN-T02-MUP-P003)
+
+- CASE 19: Verify baseline, external backup, prompt provenance and local recovery checkpoint.
+- CASE 20: Audit notebook provenance and restore safe clean-kernel evidence review; reproduction remains explicit.
+- CASE 21: Audit trainer parity and Beijing development diagnostics; evaluate feasible calibration windows.
+- CASE 22: Audit Elec2 delayed labels, baselines and drift policies using calibration evidence.
+- CASE 23: Audit final matrix configuration and approval gate; do not run final matrix.
+- CASE 24: Review integration compatibility with pending work without copying teammate code.
+- CASE 25: Run applicable quality checks and document results.
+
+CASE 19 backup verification: baseline commit and annotated tag verified; external bundle verified and cloned with git fsck; archive read; archived Beijing predictions and runs matched baseline Git blobs; original and revised SHA-256 lists verified; all three prompts recovered from current session. Historical test output remains unavailable; its reported count is historical evidence. Backup: HKDN-T02-BASELINE-V1-20261208-093623-xblXt8.
+
+CASE 19 recovery checkpoint: HKDN-T02-V1.1.0-CASE19, external journal patch verified by reverse application and SHA-256.
+
+### CASE 20 — initial clean-kernel evidence review
+
+Objective: run the notebook in default evidence-review mode without training. Command: `NotebookClient(..., timeout=120, kernel_name="python3").execute()` from the repository root. Result: FAIL in cell 4: historical locked source hash for `models/update_policies/beijing.py` differs from current source. No implementation changed. The executed notebook and traceback are preserved outside the repository in `HKDN-T02-V1.1.0-CASE19/notebook-execution.ipynb`. Next: establish the historical hash provenance before separating evidence review from explicit reproduction checks.
+
+Provenance investigation: six locked source fingerprints differ from the working baseline: `beijing.py`, `elec2.py`, `elec2_experiment.py`, `evaluation.py`, `policies.py`, and `replay.py`. Searching committed versions across local refs did not locate those historical byte hashes. Recovery plan: retain locked hashes and historical results, distinguish evidence review from reproduction, and keep strict fingerprint checks in reproduction until the original source is located. Baseline backup SHA-256 and bundle verification were repeated successfully after the failed run.
+
+### CASE 20 — P004 recovery plan
+
+Preserve the historical lock and reproduce guards. Report source mismatches during evidence review, verify the normalized drift artifact against CASE 13-R01 evidence, execute the notebook in a clean kernel, and test failure paths before creating an external checkpoint. Final matrix remains unapproved and disabled.
+
+CASE 13-R01 verification: current drift CSV SHA-256 `57e9ffab295d717284ddf60f4245c4ffcb2bccf64719c716403568d3f368e415`; converting LF bytes to CRLF produces recorded historical SHA-256 `5c90e9944174a850a24a3dd30229fb422c31c5c9ed326afe0cbe4688c760a72e`. CSV has 140 records. This exact byte transformation preserves row order and fields.
+
+CASE 20 P004 implementation and initial checks: default notebook executed successfully in a clean kernel with `nbclient`; historical source mismatches were printed; both historical reproduction functions retain their source hash guards. Notebook drift CSV guard now checks the CASE 13-R01 post-normalization hash. `python -m pip check` passed for Python 3.11.11. `ruff` is unavailable; `pytest -q` selected system Python 3.14 and failed collection with 17 missing-dependency errors, so regression is not passed. Remaining: artifact/metadata negative tests, bounded recovery-source search, reproduction and final-approval negative tests, and full regression in an appropriate existing environment. No training was run in the notebook.
+
+### CASE 20 — P005 environment and independent checks
+
+Project `.venv/bin/python` is Python 3.11.11; pip check passed; Ruff check and format passed (89 files); `.venv/bin/python -m pytest -q -p no:cacheprovider` passed: 439 tests, two warnings. A bounded check of 47 unreachable Git blobs found none of the six historical SHA-256 values; baseline archive and bundle contain the baseline sources, while earlier CASE 19 and P004 patches contain journal/notebook work. Historical source provenance remains INCOMPLETE and exact reproduction BLOCKED.
+
+Using temporary copies and `evaluate.load_inputs`, valid Beijing development inputs were accepted; missing prediction column, invalid seed, unmatched run ID, and corrupted numeric prediction were rejected. These test the evaluator directly, not notebook evidence-review artifact validation. Notebook-level artifact integrity and isolated approval-gate negative tests remain open; do not mark CASE 20 complete.
+
+Approval-gate check: invoking the final runner against the real journal and a temporary nonexistent output directory raised `Final experiment admission is still pending` before creating output. Invalid approval, mismatched configuration and incompatible revision checks have not been independently exercised.
+
+### CASE 20H — P006 implementation plan
+
+Verify committed development artifacts against their own recorded handoff hashes and row counts, and validate Beijing prediction/run schema and associations using the existing evaluator. Keep historical source differences visible and preserve strict reproduction and final approval guards. Exercise negative cases in temporary copies before acceptance.
+
+CASE 20H P006: Clean-kernel notebook run passed in the project Python environment. Notebook validation checks CASE 12D and CASE 12C.02 artifact fingerprints and row counts and invokes `evaluate.load_inputs` for prediction/run validation. Temporary-copy negative tests rejected missing file, changed bytes, incorrect recorded checksum, missing run column, invalid seed and missing evidence. The final runner rejected isolated fixture cases for invalid approval, mismatched approval configuration hash, and incompatible source revision before data loading or output creation. Ruff, format, pip check and full pytest passed (439 tests, two warnings). Historical source provenance remains INCOMPLETE; exact historical reproduction is BLOCKED.
+
+CASE 20 remains INCOMPLETE: displayed historical and development metrics have not yet been reconciled independently against their corresponding sources, and a complete CASE 20 checkpoint has not been created. No final matrix was executed.
+
+### CASE 21 — Development investigation plan (P007)
+
+Compare official `models.train.train_model` against the Task 2 Beijing adapter on identical approved MinIO development rows, IDs, time boundaries, features, predictions and metrics. If data is available, compare 90/180/365-day windows with a fixed validation and evaluation population. Keep outputs external and retain acceptance gates; do not use final-test data or publish.
+
+### CASE 20 / CASE 21 — P007 measured evidence
+
+Beijing: independently recomputed MAE, RMSE and persistence errors from the committed development prediction CSV, applying dataset cutoff 2015-11-30T23:00:00Z, 72-hour forecast cutoff and common ID intersection: 7,556 IDs and 90,672 scored rows. Across 12 runs, maximum absolute difference versus evaluator and CASE 12C.02 handoff values was 1.78e-15; retraining counts and evaluator training CPU matched runs metadata. Elec2: development CSV metrics Accuracy, Precision, Recall and F1 matched CASE 12B journal within 1.12e-16 over 12 runs and common populations matched; this is cross-artifact reconciliation, not prediction-level recalculation. Beijing diagnostics: 49 rejected, all gate1_baseline; 26 drift records. Elec2 diagnostics: 271 attempts, 100 accepted and 171 rejected; 106 drift records, consistent with aggregate metrics. Historical tables, per-run outcomes and notebook displayed values still need full reconciliation before CASE 20 acceptance.
+
+CASE 21A/21B BLOCKED: `load_beijing()` via approved MinIO loader returned `NoCredentialsError: Unable to locate credentials`; no trainer was run. Existing Beijing diagnostics record 93.6743 aggregate retraining CPU seconds. Elec2 delay-0 historical development: previous-label accuracy 0.857041, F1 0.837953; Weekly accuracy 0.754160, F1 0.653412, 29 attempts, replay CPU 3.876383 seconds; drift-triggered 0.774249, 0.741129, 22 attempts, 3.117549 seconds; hybrid 0.780540, 0.704549, 46 attempts, 5.810402 seconds. These are committed development evidence, not new experiments.
+
+### CASE 21A/B — P008 development experiment plan
+
+Use authenticated read-only MinIO sources and official trainer with publish disabled. Fix decision at 2015-11-08T00:00:00Z, seven-day validation, zero additional label delay, seed 42 and identical populations for adapter/direct trainer. If parity passes, train 90/180/365-day windows on the same validation population, preserving source, dataset and configuration fingerprints outside the repository. No final-test data or production publication.
+
+CASE 21A/B P008 results: MinIO existing container started; authenticated using its existing configuration without recording credentials. Official loaders admitted 420768 Beijing observations, a 420768-row feature table, and 45312 Elec2 samples. For decision 2015-11-08T00:00Z, direct trainer and adapter predictions had max absolute difference 0.0 on 1963 validation rows; 24914 training rows, same ordered feature schema and seed 42; latest validation label was available at decision. No publication occurred.
+
+| Training days | Rows | Unique hours | MAE | RMSE | Persistence MAE | Persistence RMSE | Training CPU seconds | Gate 1 |
+|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 90 | 24914 | 2150 | 9.538883 | 15.121287 | 8.723892 | 14.426425 | 0.706615 | fail |
+| 180 | 50156 | 4310 | 9.101914 | 14.690723 | 8.723892 | 14.426425 | 1.184011 | fail |
+| 365 | 101617 | 8734 | 8.005419 | 13.346851 | 8.723892 | 14.426425 | 1.850354 | pass |
+
+All measurements use the same seven-day development validation population and official estimator-fit process CPU; these are bounded candidate comparisons, not final evaluation or model promotion. Full provenance and source patch: external HKDN-T02-P008-EXPERIMENT/results.json. Per-run diagnostic reconciliation: all 12 Beijing and all 12 Elec2 runs matched attempt, accepted, rejected, and drift counts. CASE 20 remains incomplete pending full displayed historical table reconciliation and completed recovery checkpoint.
+
+### CASE 21C and CASE 22A — P009 experiment plan
+
+Freeze Beijing decisions 2015-02-08, 2015-05-08, 2015-08-08 and 2015-11-08 UTC, seven-day validations, seed 42, zero added label delay, windows 90/180/365 days. Reuse the verified November results and fit nine additional models with identical within-period validation populations. Report pooled RMSE weighted by sample count, gate outcomes, fit CPU and provenance. Elec2: retain 10000 initial and next 10000 calibration split; evaluate one parameter family at a time, no final data selection.
+
+### CASE 21C / CASE 22 — P009 measured development results
+
+Four non-overlapping 2015 validation weeks (February, May, August and November), 90/180/365 day windows; November reused P008. Sample-weighted MAE: 10.008763 / 9.025671 / 8.291865; pooled RMSE: 15.440611 / 14.608598 / 13.956012. Pooled persistence MAE/RMSE: 8.979561 / 15.584569. Gate 1 pass counts: 2/4, 2/4, 4/4. Total model-fit CPU seconds: 3.190855 / 4.590176 / 7.564892. These are four development periods, not final evaluation or approval to change defaults.
+
+Elec2 calibration: 10000 training samples, following 10000 calibration samples, zero added label delay, rate 0.01, threshold window 250, reference error 0.2355 from first 2000 calibration labels. Ratios 0.1/0.2/0.3 all accuracy 0.5045, F1 0.636063, previous-label accuracy 0.8576, F1 0.838659; attempts 1/4/3, all rejected, total replay CPU 0.838749/1.324775/1.029528 seconds. Reference uses labels from within evaluated calibration interval: exploratory offline calibration, not causal online performance. Full records and source patch in HKDN-T02-P009-EXPERIMENT. Historical reproduction remains blocked; CASE 20 remains incomplete.
+
+### CASE 21E / CASE 22 — P010 causal experiment plan
+
+Beijing: compare 90/365-day replay policies on the November 2015 development period with identical label delay and conditions, without publication. Elec2: train on rows 0–9999; estimate reference error from rows 10000–11999 only after those labels are available; evaluate all policies on rows 12000–19999, zero delay, same initial training history and previous-label baseline. Test threshold ratios 0.1/0.2/0.3 and ADWIN deltas 0.01/0.002/0.0005 separately. Freeze population and settings; retain source and configuration fingerprints.
+
+CASE 22 P010 correction before completed replay: the replay validator rejected a gap between training history and evaluation stream because previous-label continuity could not be verified. Warm-up rows are now included in initial replay history after their labels are released; the reference model uses the first 10000 rows and the evaluation model trains on the first 12000. The fixed 8000-row evaluation starts after all reference labels are available. No final-test rows are used.
+
+CASE 21E P010 first replay attempt failed the original common-population count check; no result was accepted. Recovery: use the exact 7556 common prediction identities from the committed development CSV and retain the same cutoff, rather than assuming a time cutoff alone reproduces the shared simulator population.
+
+### CASE 20 — P010 acceptance
+
+Historical displayed Elec2 policy and Beijing policy values match Batch 04C and Batch 08F recorded evidence to six decimal places; Beijing monthly table matches recorded monthly evidence and clean-kernel weighted monthly aggregate checks passed. Historical acceptance totals reconcile to their per-policy evidence. Development per-run metrics and diagnostic totals were reconciled in P007/P008. The executed clean-kernel notebook source matches the current notebook; no cell errors. P006 regression: 439 passed, two warnings; Ruff, pip check, artifact and negative checks passed. CASE 20 notebook recovery: PASS. Historical source provenance INCOMPLETE; exact historical reproduction BLOCKED. External recovery checkpoint: HKDN-T02-V1.1.0-CASE20.
+
+### CASE 21E/F and CASE 22 P010 — measured results
+
+November 2015 development replay, zero added delay, 7556 common prediction IDs; official trainer, seed 42, unchanged acceptance gates.
+
+| Window days | Policy | MAE | RMSE | Initial CPU s | Retrain CPU s | Replay CPU s | Attempts | Accepted | Rejected | Drift |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 90 | No update | 10.487231 | 17.033789 | 3.770 | 0.000 | 18.847 | 0 | 0 | 0 | 0 |
+| 90 | Weekly | 10.487231 | 17.033789 | 2.421 | 9.892 | 28.673 | 4 | 0 | 4 | 0 |
+| 90 | Drift-triggered | 10.487231 | 17.033789 | 2.226 | 11.322 | 28.987 | 5 | 0 | 5 | 5 |
+| 90 | Hybrid | 10.487231 | 17.033789 | 2.004 | 19.008 | 37.568 | 8 | 0 | 8 | 5 |
+| 365 | No update | 9.549554 | 15.623830 | 7.037 | 0.000 | 21.594 | 0 | 0 | 0 | 0 |
+| 365 | Weekly | 9.455244 | 15.445558 | 7.436 | 28.151 | 50.750 | 4 | 1 | 3 | 0 |
+| 365 | Drift-triggered | 9.519136 | 15.577448 | 7.144 | 34.427 | 56.302 | 5 | 1 | 4 | 5 |
+| 365 | Hybrid | 9.455244 | 15.445558 | 7.217 | 60.704 | 84.431 | 8 | 1 | 7 | 4 |
+
+Persistence MAE 9.707385, RMSE 16.276068. All 90-day candidate rejections were Gate 1. The 365-day weekly run rejected three at Gate 2; drift-triggered rejected three at Gate 2 and one at Gate 1; hybrid rejected seven at Gate 2. No training failed. These outcomes alone do not establish a causal mechanism.
+
+Causal Elec2 calibration: first 10000 rows train the warm-up reference model; next 2000 provide reference error 0.2355; the evaluation model trains on the 12000 released rows and scores the following 8000. Last reference label predates first forecast by 30 minutes; final test excluded. The previous-label baseline accuracy/F1 were 0.861625/0.841062.
+
+| Policy | Parameter | Accuracy | F1 | Attempts | Accepted | Rejected | Drift | Replay CPU s |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| no_update | None | 0.771750 | 0.675435 | 0 | 0 | 0 | 0 | 0.784 |
+| threshold | 0.1 | 0.798125 | 0.731950 | 17 | 1 | 16 | 0 | 3.786 |
+| threshold | 0.2 | 0.789500 | 0.712235 | 13 | 1 | 12 | 0 | 2.671 |
+| threshold | 0.3 | 0.771750 | 0.675435 | 21 | 0 | 21 | 0 | 3.676 |
+| adwin | 0.01 | 0.790125 | 0.710667 | 18 | 2 | 16 | 18 | 3.331 |
+| adwin | 0.002 | 0.771750 | 0.675435 | 11 | 0 | 11 | 11 | 2.053 |
+| adwin | 0.0005 | 0.771750 | 0.675435 | 10 | 0 | 10 | 10 | 2.428 |
+
+P010 experiment evidence, full precision, population/config hashes, source patch and failure records: HKDN-T02-P010-EXPERIMENT. Additional label delays and separate learning-rate sensitivity remain untested. Historical source provenance incomplete; exact historical reproduction blocked.
+
+### CASE 21G / CASE 22D/E — P011 bounded development plan
+
+Beijing: reuse P010 zero-delay controls and run 24h/72h delays with 90/365-day windows and four existing policies, fixed November 2015 common prediction IDs, with delayed pending history and external prediction-level evidence. Elec2: score the common causal post-warm-up population under 0h/24h/72h, only after reference labels are available; fixed policy and acceptance settings. Learning-rate budget: three rates on one fixed development population without final-test labels. No final matrix, publication or production default changes.
+
+### CASE 22D/E/F — P011 causal development evidence
+
+A common 7712-row population was scored across 0h, 24h and 72h delays. Reference labels were all available by the first evaluation forecast. Initial released/pending counts: 12144/0, 12097/47 and 12001/143, respectively. No final-test rows were used. Full prediction outputs and run metadata are in external HKDN-T02-P011-EXPERIMENT.
+
+| Delay h | Policy | Accuracy | F1 | Attempts | Accepted | Rejected | Drift | Replay CPU s | Previous-label accuracy | Previous-label F1 |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | No update | 0.785788 | 0.739596 | 0 | 0 | 0 | 0 | 0.648 | 0.863200 | 0.842278 |
+| 0 | Weekly | 0.768154 | 0.684878 | 22 | 3 | 19 | 0 | 3.605 | 0.863200 | 0.842278 |
+| 0 | Threshold 0.1 | 0.785788 | 0.739596 | 16 | 0 | 16 | 0 | 2.789 | 0.863200 | 0.842278 |
+| 0 | Threshold 0.2 | 0.785788 | 0.739596 | 13 | 0 | 13 | 0 | 2.277 | 0.863200 | 0.842278 |
+| 0 | ADWIN 0.01 | 0.785788 | 0.739596 | 17 | 0 | 17 | 17 | 2.950 | 0.863200 | 0.842278 |
+| 0 | Hybrid | 0.768154 | 0.684878 | 36 | 3 | 33 | 15 | 6.003 | 0.863200 | 0.842278 |
+| 24 | No update | 0.789160 | 0.732917 | 0 | 0 | 0 | 0 | 0.624 | 0.671162 | 0.620813 |
+| 24 | Weekly | 0.794865 | 0.739803 | 22 | 8 | 14 | 0 | 3.706 | 0.671162 | 0.620813 |
+| 24 | Threshold 0.1 | 0.785529 | 0.718803 | 11 | 3 | 8 | 0 | 2.110 | 0.671162 | 0.620813 |
+| 24 | Threshold 0.2 | 0.789030 | 0.740634 | 13 | 8 | 5 | 0 | 2.212 | 0.671162 | 0.620813 |
+| 24 | ADWIN 0.01 | 0.792401 | 0.747516 | 15 | 8 | 7 | 15 | 2.961 | 0.671162 | 0.620813 |
+| 24 | Hybrid | 0.793568 | 0.738674 | 31 | 14 | 17 | 9 | 4.855 | 0.671162 | 0.620813 |
+| 72 | No update | 0.770228 | 0.671730 | 0 | 0 | 0 | 0 | 0.553 | 0.665456 | 0.613541 |
+| 72 | Weekly | 0.795773 | 0.736578 | 22 | 8 | 14 | 0 | 3.719 | 0.665456 | 0.613541 |
+| 72 | Threshold 0.1 | 0.788900 | 0.727577 | 11 | 8 | 3 | 0 | 2.053 | 0.665456 | 0.613541 |
+| 72 | Threshold 0.2 | 0.791364 | 0.740107 | 8 | 5 | 3 | 0 | 1.787 | 0.665456 | 0.613541 |
+| 72 | ADWIN 0.01 | 0.802256 | 0.747892 | 12 | 6 | 6 | 12 | 2.053 | 0.665456 | 0.613541 |
+| 72 | Hybrid | 0.798107 | 0.741233 | 27 | 10 | 17 | 6 | 4.181 | 0.665456 | 0.613541 |
+
+Learning-rate sensitivity on identical immediate-label population, no-update: rate 0.01 accuracy 0.785788, F1 0.739596; rate 0.05 accuracy 0.779435, F1 0.739948; rate 0.1 accuracy 0.780472, F1 0.742901. No model choice is approved.
+
+Threshold trace on P010 8000-row causal population: ratios 0.1/0.2/0.3 produced 17/13/21 attempts; 15/11/20 re-arms after rolling error returned at or below the threshold; 1/1/0 accepted updates cleared the error window and re-armed the policy. Non-monotonic counts reflect observed state transitions under distinct thresholds and champion trajectories; no implementation defect was established.
+
+CASE 22 external recovery checkpoint: HKDN-T02-V1.1.0-CASE22; patch reverse-check and SHA-256 inventory verified.
+
+P011 Elec2 full-precision run metadata SHA-256: `bab56193b95d71bca1b60be1804f0f38f2d45015f58d579dcc7b10257d7c2269`. Artifact storage: external checkpoint HKDN-T02-V1.1.0-CASE22; portability requires an agreed shared artifact destination.
+
+### CASE 23 — Team decision table, P011 (not approved)
+
+| Decision | Evidence / proposed discussion | Status |
+|---|---|---|
+| Beijing training window | 365 days is a development candidate; compare policy and delay costs before selection | Pending team decision |
+| Elec2 parameters | Causal development comparisons are recorded; no configuration promoted | Pending team decision |
+| Label-delay semantics | Beijing uses one-hour forecast horizon plus additional delay; Elec2 uses additional simulated delay | Pending confirmation |
+| Common populations | Development identities are fixed within each dataset; final population remains to be approved | Pending |
+| Final policy matrix and cutoff | Existing final-run admission gate remains closed | Pending approval |
+| Artifact storage | Full-precision evidence is in external checkpoints; select a portable shared destination | Pending |
+| Dependencies | PR #54 simulator and PR #63 retraining interface remain separate pending integration dependencies | Pending |
+
+No approval or final-run admission is implied by this table.
+
+### CASE 21G/H — P011 delayed-label development matrix
+
+All 24 runs share 7556 common development identities. P010 zero-delay rows reused. Sixteen delayed prediction exports matched committed baseline identities, targets and persistence values; maximum independent MAE/RMSE discrepancy was 1.78e-15. P010 365-day zero-delay prediction-level exports were not retained. CPU is process CPU for replay; initial/retraining components and gate reasons remain in external full-precision metadata.
+
+| Delay h | Window days | Policy | MAE | RMSE | Attempts | Accepted | Rejected | Drifts | Replay CPU s |
+|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 90 | No update | 10.487231 | 17.033789 | 0 | 0 | 0 | 0 | 18.847 |
+| 0 | 90 | Weekly | 10.487231 | 17.033789 | 4 | 0 | 4 | 0 | 28.673 |
+| 0 | 90 | Drift-triggered | 10.487231 | 17.033789 | 5 | 0 | 5 | 5 | 28.987 |
+| 0 | 90 | Hybrid | 10.487231 | 17.033789 | 8 | 0 | 8 | 5 | 37.568 |
+| 0 | 365 | No update | 9.549554 | 15.623830 | 0 | 0 | 0 | 0 | 21.594 |
+| 0 | 365 | Weekly | 9.455244 | 15.445558 | 4 | 1 | 3 | 0 | 50.750 |
+| 0 | 365 | Drift-triggered | 9.519136 | 15.577448 | 5 | 1 | 4 | 5 | 56.302 |
+| 0 | 365 | Hybrid | 9.455244 | 15.445558 | 8 | 1 | 7 | 4 | 84.431 |
+| 24 | 90 | No update | 10.432627 | 17.027282 | 0 | 0 | 0 | 0 | 17.287 |
+| 24 | 90 | Weekly | 10.432627 | 17.027282 | 4 | 0 | 4 | 0 | 25.351 |
+| 24 | 90 | Drift-triggered | 10.432627 | 17.027282 | 4 | 0 | 4 | 4 | 25.729 |
+| 24 | 90 | Hybrid | 10.432627 | 17.027282 | 8 | 0 | 8 | 4 | 34.480 |
+| 24 | 365 | No update | 9.564035 | 15.569527 | 0 | 0 | 0 | 0 | 19.892 |
+| 24 | 365 | Weekly | 9.564035 | 15.569527 | 4 | 0 | 4 | 0 | 50.396 |
+| 24 | 365 | Drift-triggered | 9.529702 | 15.559839 | 5 | 1 | 4 | 5 | 57.620 |
+| 24 | 365 | Hybrid | 9.529702 | 15.559839 | 9 | 1 | 8 | 5 | 91.239 |
+| 72 | 90 | No update | 10.423746 | 16.982492 | 0 | 0 | 0 | 0 | 19.276 |
+| 72 | 90 | Weekly | 10.423746 | 16.982492 | 4 | 0 | 4 | 0 | 26.564 |
+| 72 | 90 | Drift-triggered | 10.423746 | 16.982492 | 4 | 0 | 4 | 4 | 26.010 |
+| 72 | 90 | Hybrid | 10.423746 | 16.982492 | 8 | 0 | 8 | 4 | 35.064 |
+| 72 | 365 | No update | 9.614099 | 15.568558 | 0 | 0 | 0 | 0 | 19.369 |
+| 72 | 365 | Weekly | 9.589367 | 15.569772 | 4 | 1 | 3 | 0 | 45.013 |
+| 72 | 365 | Drift-triggered | 9.567538 | 15.564712 | 4 | 1 | 3 | 4 | 44.752 |
+| 72 | 365 | Hybrid | 9.567538 | 15.564712 | 7 | 1 | 6 | 4 | 62.856 |
+
+Persistence MAE/RMSE 9.707385/16.276068. Adaptive benefit versus its own 365-day no-update control: zero-delay weekly MAE improves 0.094309 and RMSE 0.178272 with additional replay CPU 29.156 s; 24h drift MAE improves 0.034333 and RMSE 0.009688 with additional replay CPU 37.728 s; 72h drift MAE improves 0.046561 and RMSE 0.003846 with additional replay CPU 25.383 s. Observed finite-run CPU cost does not establish universal causation. Historical source provenance remains incomplete and exact historical reproduction blocked.
+
+P011 finite-run MAE/RMSE/replay-CPU Pareto sets by delay: 0h: 90-day No update, 365-day No update, 365-day Weekly; 24h and 72h: 90-day No update, 365-day No update, 365-day Drift-triggered. Per-process CPU is measured under the observed execution conditions; no universal policy ranking is implied. All 11 committed baseline experimental artifacts were byte-compared with the baseline commit and remained unchanged. The P011 delayed run recorder has no prediction-level exports for the reused P010 365-day zero-delay results; that provenance limitation remains open for review.
+
+P011 final verification: clean-kernel notebook Run All PASS; `.venv/bin/python -m pytest -q -p no:cacheprovider` 439 passed, two warnings; Ruff lint and formatting PASS; pip check PASS; git diff --check PASS; baseline artifact byte comparison PASS. External recovery checkpoint IDs: HKDN-T02-V1.1.0-CASE21 and HKDN-T02-V1.1.0-CASE22-R02 (earlier CASE22 checkpoints retained). Release candidate remains a proposal pending portable artifact delivery, review, and final-matrix team decisions; no tag, commit or push authorized.
+
+### CASE 21I / CASE 23–25 — P012 closure plan
+
+Regenerate only the four 365-day zero-delay November development replay predictions under the P010 configuration, use distinct run IDs and evaluator-compatible schemas, compare aggregate metrics and model fingerprints without claiming original prediction-level equality, and preserve current source and package provenance. Inventory external evidence and propose storage without upload; verify final notebook, regression and checkpoints before review. Historical source recovery and official final matrix remain blocked.
+
+### CASE 21I / CASE 23–25 — P012 closure evidence
+
+Four distinct 365-day zero-delay development reconstruction runs produced 30224 scored prediction rows. Existing evaluator accepted the four-run incomplete matrix with the recorded 2015-11-30T23:00Z cutoff. Recomputed aggregate MAE/RMSE and persistence metrics match P010 exactly; configuration, dataset manifest, common population, initial/final model fingerprints and update outcomes also match. Original P010 prediction rows were not retained, so original row-level equality cannot be verified. P010 package versions were not recorded, so exact historical environment parity cannot be verified. The reconstruction used the Task 2 native replay and adapter; PR #54 simulator was not invoked.
+
+Portable artifact manifest SHA-256: `ff3e90c12867c5e3258f0a2799d92cab5991f6e942b0c8ad701b0a71af7ffd1a`. The storage contract defines dataset and model storage but does not approve a research prediction artifact destination. PORTABLE ARTIFACT DELIVERY: AWAITING TEAM APPROVAL. No artifacts were uploaded.
+
+P012 synchronization: origin/main remains 41d4bef763e4c9f800ae5d2a2a9c7ea70425ca40; PR #54, #63 and #65 remain open at their prior heads; PR #54 and #65 both modify requirements-dev.txt, so future integration must preserve valid dependencies from both. PR #65 remains at baseline 06e43e2e8c811dc8316879db850576b62644be38. No merge or history rewrite performed.
+
+P012 final verification: clean-kernel notebook PASS, full pytest 439 passed with two warnings, Ruff lint/format PASS, pip check PASS, git diff --check PASS, all 11 baseline experimental artifacts byte-identical to baseline, 96 manifest entries verified, CASE20/CASE21/CASE22 checkpoint checksums PASS. Official evaluator accepted 30224 newly reconstructed rows in four-run incomplete-matrix mode. RC external checkpoint ID: HKDN-T02-V1.1.0-RC1. This verifies the local review package; portable delivery, team approval, final matrix and release tag remain pending.
