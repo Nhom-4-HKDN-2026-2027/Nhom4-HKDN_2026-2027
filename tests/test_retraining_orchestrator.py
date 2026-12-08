@@ -476,3 +476,20 @@ def test_cli_parser_and_parse_utc():
     dt = _parse_utc("2016-06-01T00:00:00Z")
     assert dt == datetime(2016, 6, 1, 0, 0, tzinfo=timezone.utc)
     assert isinstance(io.StringIO(), io.StringIO)
+
+
+def test_retraining_request_from_watchdog_drift_event():
+    from watchdog.evaluators import build_drift_event
+
+    payload = build_drift_event(
+        model_name="pm25_forecasting",
+        model_version="1",
+        event_timestamp=NOW,
+        sample_index=42,
+    )
+    req = RetrainingRequest.from_drift_event(payload)
+
+    assert req.trigger_type is TriggerType.DRIFT
+    assert req.requested_at == NOW
+    assert req.event_id == payload["event_id"]
+    assert req.trigger_retraining is True
