@@ -31,7 +31,10 @@ retraining runs.
 - `retraining/orchestrator.py`: `RetrainingOrchestrator` coordinating the full loop with
   Promotion Compensation on Serving reload failures or version mismatches.
 - `retraining/cli.py`: One-command CLI (`python -m retraining.cli`) loading `.env` and running
-  the full loop end-to-end.
+  the full loop end-to-end (supports both single scheduled/drift triggers and `--drift-events-file`).
+- `retraining/dispatcher.py`: `DriftEventDispatcher` reading `logs/drift_events.jsonl`,
+  deduplicating by `event_id` via `logs/processed_drift_events.json`, and invoking
+  `RetrainingOrchestrator.run()`.
 
 ## Drift Event Compatibility (`drift_events.jsonl`)
 
@@ -57,5 +60,14 @@ python -m retraining.cli \
   --input s3://features/pm25_hourly_features/ \
   --trigger scheduled \
   --as-of 2016-06-01T00:00:00Z \
+  --label-delay-hours 0
+```
+
+Dispatch Watchdog drift events from `logs/drift_events.jsonl`:
+
+```bash
+python -m retraining.cli \
+  --input s3://features/pm25_hourly_features/ \
+  --drift-events-file logs/drift_events.jsonl \
   --label-delay-hours 0
 ```

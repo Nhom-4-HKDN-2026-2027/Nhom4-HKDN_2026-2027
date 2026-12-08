@@ -11,6 +11,7 @@ from retraining.adapters import FeatureTableDataProvider, HttpServingReloader
 from retraining.cli import _parse_utc, build_parser
 from retraining.config import RetrainingConfig
 from retraining.cooldown import FileCooldownStore, InMemoryCooldownStore
+from retraining.dispatcher import DriftEventDispatcher
 from retraining.evaluator import VerifyChampionEvaluator
 from retraining.orchestrator import RetrainingOrchestrator
 from retraining.registry import MlflowRegisterModelRegistry
@@ -493,3 +494,68 @@ def test_retraining_request_from_watchdog_drift_event():
     assert req.requested_at == NOW
     assert req.event_id == payload["event_id"]
     assert req.trigger_retraining is True
+
+
+def test_drift_event_dispatcher_end_to_end_with_watchdog(tmp_path: Path, dependencies):  # noqa: ANN001
+    from watchdog.evaluators import build_drift_event
+
+    events_file = tmp_path / "drift_events.jsonl"
+    state_file = tmp_path / "processed_drift_events.json"
+    cooldown_file = tmp_path / "retraining_cooldown.json"
+
+    event_skip = build_drift_event(
+        model_name="pm25_forecasting",
+        model_version="1",
+        event_timestamp=NOW,
+        sample_index=10,
+    )
+    event_skip["trigger_retraining"] = False
+
+    event_promote = build_drift_event(
+        model_name="pm25_forecasting",
+        model_version="1",
+        event_timestamp=NOW + timedelta(hours=1),
+        sample_index=11,
+    )
+
+    event_cooldown = build_drift_event(
+        model_name="pm25_forecasting",
+        model_version="2",
+        event_timestamp=NOW + timedelta(hours=3),
+        sample_index=12,
+    )
+
+    events_file.write_text(
+        "\n".join(json.dumps(ev) for ev in (event_skip, event_promote, event_cooldown)) + "\n",
+        encoding="utf-8",
+    )
+
+    orchestrator = RetrainingOrchestrator(
+        config=RetrainingConfig(),
+        data_provider=dependencies["data"],
+        trainer=dependencies["trainer"],
+        registry=dependencies["registry"],
+        evaluator=dependencies["evaluator"],
+        serving=dependencies["serving"],
+        cooldown_store=FileCooldownStore(cooldown_file),
+        run_logger=dependencies["run_logger"],
+        alerter=dependencies["alerter"],
+        clock=FakeClock(),
+        cpu_clock=FakeCpuClock(),
+    )
+    dispatcher = DriftEventDispatcher(orchestrator, state_file=state_file)
+
+    outcomes = dispatcher.dispatch_file(events_file)
+    assert [o.status for o in outcomes] == [
+        RunStatus.SKIPPED,
+        RunStatus.SUCCEEDED,
+        RunStatus.SKIPPED,
+    ]
+    assert outcomes[1].promoted is True
+    assert dependencies["trainer"].calls == 1
+    assert dependencies["serving"].calls == ["2"]
+
+    # Second run on the same drift_events.jsonl skips already processed event IDs
+    second_outcomes = dispatcher.dispatch_file(events_file)
+    assert second_outcomes == []
+    assert dependencies["trainer"].calls == 1
