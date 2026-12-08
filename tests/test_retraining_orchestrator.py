@@ -559,3 +559,13 @@ def test_drift_event_dispatcher_end_to_end_with_watchdog(tmp_path: Path, depende
     second_outcomes = dispatcher.dispatch_file(events_file)
     assert second_outcomes == []
     assert dependencies["trainer"].calls == 1
+
+
+def test_retraining_request_from_drift_event_requires_timestamp():
+    with pytest.raises(ValueError, match="requested_at or timestamp"):
+        RetrainingRequest.from_drift_event({"event_id": "evt-1", "trigger_retraining": True})
+
+    with pytest.raises(ValueError, match="requested_at or timestamp"):
+        RetrainingRequest.from_drift_event(
+            {"event_id": "evt-2", "timestamp": "   ", "trigger_retraining": True}
+        )
