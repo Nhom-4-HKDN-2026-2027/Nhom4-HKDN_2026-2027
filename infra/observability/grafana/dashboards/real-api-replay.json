@@ -18,7 +18,7 @@
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 0,
-  "id": 3,
+  "id": null,
   "links": [],
   "panels": [
     {
@@ -82,7 +82,7 @@
       },
       "gridPos": {
         "h": 12,
-        "w": 6,
+        "w": 7,
         "x": 0,
         "y": 0
       },
@@ -179,8 +179,8 @@
       },
       "gridPos": {
         "h": 12,
-        "w": 6,
-        "x": 8,
+        "w": 7,
+        "x": 7,
         "y": 0
       },
       "id": 1,
@@ -277,8 +277,8 @@
       "gridPos": {
         "h": 12,
         "w": 7,
-        "x": 16,
-        "y": 0
+        "x": 0,
+        "y": 12
       },
       "id": 3,
       "options": {
@@ -317,6 +317,7 @@
         "type": "prometheus",
         "uid": "prometheus-provisioned"
       },
+      "description": "CPU from a separate training run or historical MLflow snapshot. Not replay CPU. Do not add it to workflow CPU.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -374,9 +375,9 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 14,
-        "w": 6,
-        "x": 0,
+        "h": 12,
+        "w": 7,
+        "x": 7,
         "y": 12
       },
       "id": 4,
@@ -409,8 +410,7 @@
         }
       ],
       "title": "Training CPU - separate run / snapshot",
-      "type": "timeseries",
-      "description": "CPU from a separate training run or historical MLflow snapshot. Not replay CPU. Do not add it to workflow CPU."
+      "type": "timeseries"
     }
   ],
   "preload": false,
@@ -419,79 +419,76 @@
   "templating": {
     "list": [
       {
-        "name": "cpu_model",
-        "label": "CPU model",
-        "type": "query",
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
         "datasource": {
           "type": "prometheus",
           "uid": "prometheus-provisioned"
         },
+        "definition": "label_values(model_retrain_duration_seconds_sum, model_name)",
+        "includeAll": true,
+        "label": "CPU model",
+        "multi": true,
+        "name": "cpu_model",
+        "options": [],
         "query": {
           "query": "label_values(model_retrain_duration_seconds_sum, model_name)",
           "refId": "StandardVariableQuery"
         },
-        "definition": "label_values(model_retrain_duration_seconds_sum, model_name)",
         "refresh": 2,
         "sort": 1,
-        "multi": true,
-        "includeAll": true,
+        "type": "query"
+      },
+      {
         "allValue": ".*",
         "current": {
           "text": "All",
           "value": "$__all"
         },
-        "options": [],
-        "hide": 0
-      },
-      {
-        "name": "cpu_environment",
-        "label": "CPU environment",
-        "type": "query",
         "datasource": {
           "type": "prometheus",
           "uid": "prometheus-provisioned"
         },
+        "definition": "label_values(model_retrain_duration_seconds_sum{model_name=~\"${cpu_model:regex}\"}, environment)",
+        "includeAll": true,
+        "label": "CPU environment",
+        "multi": true,
+        "name": "cpu_environment",
+        "options": [],
         "query": {
           "query": "label_values(model_retrain_duration_seconds_sum{model_name=~\"${cpu_model:regex}\"}, environment)",
           "refId": "StandardVariableQuery"
         },
-        "definition": "label_values(model_retrain_duration_seconds_sum{model_name=~\"${cpu_model:regex}\"}, environment)",
         "refresh": 2,
         "sort": 1,
-        "multi": true,
-        "includeAll": true,
+        "type": "query"
+      },
+      {
         "allValue": ".*",
         "current": {
           "text": "All",
           "value": "$__all"
         },
-        "options": [],
-        "hide": 0
-      },
-      {
-        "name": "cpu_policy",
-        "label": "CPU policy",
-        "type": "query",
         "datasource": {
           "type": "prometheus",
           "uid": "prometheus-provisioned"
         },
+        "definition": "label_values(model_retrain_duration_seconds_sum{model_name=~\"${cpu_model:regex}\",environment=~\"${cpu_environment:regex}\"}, policy)",
+        "includeAll": true,
+        "label": "CPU policy",
+        "multi": true,
+        "name": "cpu_policy",
+        "options": [],
         "query": {
           "query": "label_values(model_retrain_duration_seconds_sum{model_name=~\"${cpu_model:regex}\",environment=~\"${cpu_environment:regex}\"}, policy)",
           "refId": "StandardVariableQuery"
         },
-        "definition": "label_values(model_retrain_duration_seconds_sum{model_name=~\"${cpu_model:regex}\",environment=~\"${cpu_environment:regex}\"}, policy)",
         "refresh": 2,
         "sort": 1,
-        "multi": true,
-        "includeAll": true,
-        "allValue": ".*",
-        "current": {
-          "text": "All",
-          "value": "$__all"
-        },
-        "options": [],
-        "hide": 0
+        "type": "query"
       }
     ]
   },
@@ -503,5 +500,5 @@
   "timezone": "browser",
   "title": "PM2.5 — Real API Replay Monitoring",
   "uid": "bg6a21nh6n4e8a",
-  "version": 11
+  "version": 4
 }
