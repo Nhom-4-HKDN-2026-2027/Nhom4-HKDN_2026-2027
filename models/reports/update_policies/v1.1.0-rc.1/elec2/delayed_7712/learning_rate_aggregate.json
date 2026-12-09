@@ -1,0 +1,37 @@
+{
+  "experiment_id": "HKDN-T02-P011-ELEC2-LEARNING-RATE",
+  "prompt_id": "HKDN-T02-MUP-P011",
+  "version": "v1.1.0-dev",
+  "git_revision": "06e43e2e8c811dc8316879db850576b62644be38",
+  "dirty_diff_sha256": "46ba82d90410cd7a92e90e10527337fc5b1076186aa198d0f5efe8c7000891ba",
+  "dataset_sha256": "b65fe68d54c39d4a50d95b3d611b22dbf70cb0fc7a89748bdbd7bf7a10974e80",
+  "configuration_sha256": "eba0cc477d7e8243e8abb79ba872a799381a51234d04c2904d4809fdc2c330dc",
+  "seed": 42,
+  "cpu_scope": "replay process CPU",
+  "results": [
+    {
+      "rate": 0.05,
+      "samples": 7712,
+      "accuracy": 0.7794346473029046,
+      "precision": 0.7569596496715671,
+      "recall": 0.7236842105263158,
+      "f1": 0.7399480201804005,
+      "attempts": 0,
+      "initial_cpu": 0.372216377,
+      "replay_cpu": 0.6279200939999994,
+      "evaluation_population_sha256": "116fa747111be3580c05abd8ad79e727c7e25e56d6cb6a93caa28ade0b38a170"
+    },
+    {
+      "rate": 0.1,
+      "samples": 7712,
+      "accuracy": 0.7804719917012448,
+      "precision": 0.7547053378586855,
+      "recall": 0.7314593301435407,
+      "f1": 0.7429005315110099,
+      "attempts": 0,
+      "initial_cpu": 0.39699228899999994,
+      "replay_cpu": 0.7344534439999997,
+      "evaluation_population_sha256": "116fa747111be3580c05abd8ad79e727c7e25e56d6cb6a93caa28ade0b38a170"
+    }
+  ]
+}

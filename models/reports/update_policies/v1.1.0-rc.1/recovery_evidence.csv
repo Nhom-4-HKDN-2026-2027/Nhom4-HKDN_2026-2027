@@ -1,0 +1,47 @@
+source,source_path,sha256,available_fields
+Git baseline,models/reports/update_policies/beijing/development_predictions.csv,68c8e764009ab7daa097274382a7ab88ed627f4c6f99044354e3168cf42cdf48,baseline 12-run prediction-level
+Git baseline,models/reports/update_policies/beijing/development_runs.csv,0e99d3b45f8dd51117832993d78b2507dbb6afb4a1b69d84c288f022fc775932,baseline CPU and runs
+Git baseline,models/reports/update_policies/beijing/development_training_diagnostics.csv,5247986949d17ae603ae0f651bb5dbaa882873053a6a5718b8be511921fecad2,baseline attempt events
+Git baseline,models/reports/update_policies/beijing/development_drift_points.csv,dab9c81e40d697bb228804552565dd3713019357165453d9e5d1d733d9d7d858,baseline drift events
+P008,HKDN-T02-P008-EXPERIMENT/results.json,16d4f26b1f653d9a6d8a4d16b5ef90deef9c3fdbabd4d72437eb7e47e448c7ec,aggregate
+P009,HKDN-T02-P009-EXPERIMENT/beijing-results.json,602b94a3d7b6760f43b41cfe8c6040b4006682b133a73989586c0a6d29802cd1,training-window validation aggregate
+P010,HKDN-T02-P010-EXPERIMENT/beijing-replay-results.jsonl,5a5d3a8bb9a2aeb3b017554de14a4a6a9b58865891f49b3b212881e531081814,Beijing aggregate CPU and model fingerprints
+P010,HKDN-T02-P010-EXPERIMENT/elec2-causal-results.json,d66f72a28215a82be893c079143f8c6611835173efe5e9a5b314801c2fefdc6c,causal 8000 aggregate only
+P011,HKDN-T02-P011-EXPERIMENT/beijing-matrix.json,61f359d7cc26a3844d4a43c6bc8bd979cf00e517afc6bd6c3a47bbe19e7ba0e5,24 configuration aggregate
+P011,HKDN-T02-P011-EXPERIMENT/elec2-delayed-results.jsonl,bab56193b95d71bca1b60be1804f0f38f2d45015f58d579dcc7b10257d7c2269,18 delayed aggregate
+P012,HKDN-T02-P012-EXPERIMENT/predictions.csv,d942d43760eb042a3483cb8b0727a5227c7285a2fa58a5790139531f72cf2111,four reconstructed runs
+RC1,HKDN-T02-V1.1.0-RC1/artifact-manifest.json,ff3e90c12867c5e3258f0a2799d92cab5991f6e942b0c8ad701b0a71af7ffd1a,source inventory
+P011,HKDN-T02-P011-EXPERIMENT/elec2-d0-ADWIN-0.01.csv,44501bd3491759e6614fcfb946f855515139a624bbee031cdef1f6867b5c2855,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/elec2-d0-Hybrid.csv,655ab1ed090296f1b8182f27091fe7345971ed38c927a6e17d4f94d444d22a3e,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/elec2-d0-No-update.csv,44501bd3491759e6614fcfb946f855515139a624bbee031cdef1f6867b5c2855,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/elec2-d0-Threshold-0.1.csv,44501bd3491759e6614fcfb946f855515139a624bbee031cdef1f6867b5c2855,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/elec2-d0-Threshold-0.2.csv,44501bd3491759e6614fcfb946f855515139a624bbee031cdef1f6867b5c2855,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/elec2-d0-Weekly.csv,655ab1ed090296f1b8182f27091fe7345971ed38c927a6e17d4f94d444d22a3e,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/elec2-d24-ADWIN-0.01.csv,ef9c8b03de2979f3ec2c0144b4aff39c5ecd02cde373f3eed6d7d9e9ad6051e2,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/elec2-d24-Hybrid.csv,3fc70989b438190e75d060168cf65523467c4d9908d89760aa849dd8703bd623,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/elec2-d24-No-update.csv,57d277d90477330043d432af0065d6fc9ae38bed60bb6b6e8403d0bdedeed3ba,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/elec2-d24-Threshold-0.1.csv,8521a226e8a00aba66e677522d5aca92c78bd022ad544df64872e59eaaa43a41,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/elec2-d24-Threshold-0.2.csv,3d0d18ac43417c70306c47a64fa14b7bccf5a2f58b9f8962ea9eac77b05d2c54,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/elec2-d24-Weekly.csv,01e26bed331ea412838c48d05543cea01c9ee651ceb1efca60563d8b17264abb,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/elec2-d72-ADWIN-0.01.csv,9ca406492b67d0583cb373dc66c6a077ba0b9c84d5ea414c59fb84d6883c0d88,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/elec2-d72-Hybrid.csv,8cbb5f5472688bbf686ed3cc614868637d5c26832ca88390ed80885d520c0008,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/elec2-d72-No-update.csv,d17c0714b91211339c5b139bc0438707aa08b3fd8674ee973b3098e21783fe64,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/elec2-d72-Threshold-0.1.csv,875912589743d28ce865b5aaefaae1683bbeb57a68efaa688b7a6e4a432799c0,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/elec2-d72-Threshold-0.2.csv,2fa73e773b9cf632a4d8152f99426e43fd13530d74e9c9df1bcafb1f8c15c542,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/elec2-d72-Weekly.csv,1bc33fb0f7b791dc5d6871f5b839b52d6ab24c557b5d4fb0ffd4aa0f5445c996,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/predictions-d24-w365-Drift-triggered.csv,4e13cb05776308b34a109e729d3b1047c6544da2e0d46e646172e0859fd3c348,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/predictions-d24-w365-Hybrid.csv,4e13cb05776308b34a109e729d3b1047c6544da2e0d46e646172e0859fd3c348,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/predictions-d24-w365-No-update.csv,621eb29a3d77c18a72645c997918837e1ffcabf76aa4ea918d48fff2f7292d18,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/predictions-d24-w365-Weekly.csv,621eb29a3d77c18a72645c997918837e1ffcabf76aa4ea918d48fff2f7292d18,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/predictions-d24-w90-Drift-triggered.csv,c298d88aa84e63b4cd5e2abb74cdb6b0474c440f8754783b21e985a40290860f,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/predictions-d24-w90-Hybrid.csv,c298d88aa84e63b4cd5e2abb74cdb6b0474c440f8754783b21e985a40290860f,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/predictions-d24-w90-No-update.csv,c298d88aa84e63b4cd5e2abb74cdb6b0474c440f8754783b21e985a40290860f,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/predictions-d24-w90-Weekly.csv,c298d88aa84e63b4cd5e2abb74cdb6b0474c440f8754783b21e985a40290860f,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/predictions-d72-w365-Drift-triggered.csv,f05c03090df58a06c8b58850cf70f688ae627b6558087cc922217ca36ede54e3,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/predictions-d72-w365-Hybrid.csv,f05c03090df58a06c8b58850cf70f688ae627b6558087cc922217ca36ede54e3,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/predictions-d72-w365-No-update.csv,3904de888e53c532c375d4cd5b75a343aec285b284475daffccc186be0d48df8,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/predictions-d72-w365-Weekly.csv,5c8ea136c5741a1ac1032f371f0989c98b09acbf1862fc7849bc9e300f82fb45,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/predictions-d72-w90-Drift-triggered.csv,48be644e3cb3a7c51f71e750c1af9520047348c50c365b8e844b01f4d0a3ce7c,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/predictions-d72-w90-Hybrid.csv,48be644e3cb3a7c51f71e750c1af9520047348c50c365b8e844b01f4d0a3ce7c,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/predictions-d72-w90-No-update.csv,48be644e3cb3a7c51f71e750c1af9520047348c50c365b8e844b01f4d0a3ce7c,"measured prediction identity, actual and prediction; execution identified by file configuration"
+P011,HKDN-T02-P011-EXPERIMENT/predictions-d72-w90-Weekly.csv,48be644e3cb3a7c51f71e750c1af9520047348c50c365b8e844b01f4d0a3ce7c,"measured prediction identity, actual and prediction; execution identified by file configuration"
