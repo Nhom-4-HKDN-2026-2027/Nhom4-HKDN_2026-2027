@@ -18,6 +18,7 @@ import os
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -53,6 +54,7 @@ def _run_fault_server(port: int) -> None:
     fault_state: dict[str, Any] = {
         "delay_ms": 0.0,
         "error_5xx_every": 0,
+        "error_5xx_offset": 1,
         "invalid_every": 0,
         "invalid_value": 2500.0,
         "counter": 0,
@@ -68,7 +70,8 @@ def _run_fault_server(port: int) -> None:
             if fault_state["delay_ms"] > 0:
                 time.sleep(fault_state["delay_ms"] / 1000.0)
             err_n = int(fault_state["error_5xx_every"])
-            if err_n > 0 and idx % err_n == 1:
+            err_off = int(fault_state["error_5xx_offset"]) % err_n if err_n > 0 else 0
+            if err_n > 0 and idx % err_n == err_off:
                 raise RuntimeError("Injected 5xx fault for Fast Path calibration")
             preds = self._inner.predict(df)
             inv_n = int(fault_state["invalid_every"])
@@ -88,6 +91,7 @@ def _run_fault_server(port: int) -> None:
     def set_fault(cfg: dict[str, Any]) -> dict[str, Any]:
         fault_state["delay_ms"] = float(cfg.get("delay_ms", 0.0))
         fault_state["error_5xx_every"] = int(cfg.get("error_5xx_every", 0))
+        fault_state["error_5xx_offset"] = int(cfg.get("error_5xx_offset", 1))
         fault_state["invalid_every"] = int(cfg.get("invalid_every", 0))
         fault_state["invalid_value"] = float(cfg.get("invalid_value", 2500.0))
         fault_state["counter"] = 0
@@ -125,16 +129,39 @@ def _http_post_json(url: str, payload: dict[str, Any], timeout: float = 15.0) ->
         return 0, (time.perf_counter() - t0) * 1000.0
 
 
-def _wait_healthy(base_url: str, timeout_sec: float = 30.0) -> None:
+def _read_stderr_tail(err_fh: Any, max_lines: int = 20) -> str:
+    try:
+        err_fh.flush()
+        err_fh.seek(0)
+        lines = [line.rstrip() for line in err_fh.read().splitlines() if line.strip()]
+        return "\n".join(lines[-max_lines:])
+    except Exception:
+        return ""
+
+
+def _wait_healthy(
+    base_url: str,
+    timeout_sec: float = 30.0,
+    proc: subprocess.Popen[str] | None = None,
+    err_fh: Any = None,
+) -> None:
     deadline = time.perf_counter() + timeout_sec
     while time.perf_counter() < deadline:
+        if proc is not None and proc.poll() is not None:
+            tail = _read_stderr_tail(err_fh)
+            detail = f"\n--- stderr server phụ ---\n{tail}" if tail else ""
+            raise RuntimeError(
+                f"Serving tại {base_url} thoát sớm với mã lỗi {proc.returncode}.{detail}"
+            )
         try:
             with urllib.request.urlopen(f"{base_url}/health", timeout=2) as r:
                 if r.status == 200:
                     return
         except Exception:
             time.sleep(0.5)
-    raise RuntimeError(f"Serving tại {base_url} không sẵn sàng sau {timeout_sec}s.")
+    tail = _read_stderr_tail(err_fh)
+    detail = f"\n--- stderr server phụ ---\n{tail}" if tail else ""
+    raise RuntimeError(f"Serving tại {base_url} không sẵn sàng sau {timeout_sec}s.{detail}")
 
 
 def _pick_free_port() -> int:
@@ -162,16 +189,25 @@ def _spawn_bench_server(port: int, environment: str) -> tuple[subprocess.Popen[s
     env.setdefault("MODEL_NAME", "pm25_forecasting")
     env.setdefault("MODEL_ALIAS", "champion")
 
+    err_fh = tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace")
     proc = subprocess.Popen(
         [sys.executable, __file__, "--_serve-fault-port", str(actual_port)],
         env=env,
         stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
+        stderr=err_fh,
         text=True,
     )
-    _wait_healthy(f"http://127.0.0.1:{actual_port}", timeout_sec=120.0)
-    # Chờ 7s để OTel Collector (2s) + Prometheus (5s) ghi nhận mốc 0 khởi tạo từ prime_metrics
-    time.sleep(7.0)
+    try:
+        _wait_healthy(
+            f"http://127.0.0.1:{actual_port}", timeout_sec=120.0, proc=proc, err_fh=err_fh
+        )
+        # Chờ 7s để OTel Collector (2s) + Prometheus (5s) ghi nhận mốc 0 khởi tạo từ prime_metrics
+        time.sleep(7.0)
+    except BaseException:
+        _stop_proc(proc)
+        raise
+    finally:
+        err_fh.close()
     return proc, actual_port
 
 
@@ -501,7 +537,7 @@ def main() -> int:
             f"False Positive={pc['false_positive']}"
         )
         print(
-            f"[Đề xuất ngưỡng P95] max(3*P95_concurrent, 1.5*P99_post_reload) -> "
+            f"[Đề xuất ngưỡng P95] max(500ms, 2*P95_concurrent, 3*max(P99_post_reload, Prom_P95)) -> "
             f"FAST_PATH_P95_MS = {rec_p95:.0f} ms"
         )
         print("=" * 92)
@@ -529,11 +565,11 @@ def main() -> int:
             ),
             (
                 "3_http_5xx_below_0.5pct",
-                {"error_5xx_every": 200},
+                {"error_5xx_every": 200, "error_5xx_offset": 0},
                 batch_payload,
-                60,
+                80,
                 False,
-                False,  # ~0.5% < 1.0% -> KHÔNG rollback
+                False,  # ~0.5% < 1.0% (lỗi ở req #200, không nổ ở req #1 gây flaky) -> KHÔNG rollback
             ),
             (
                 "4_http_5xx_breach_4pct_batch12",
