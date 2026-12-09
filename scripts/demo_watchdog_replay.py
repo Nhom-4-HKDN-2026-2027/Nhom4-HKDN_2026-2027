@@ -26,7 +26,6 @@ from ingest.replay_simulator import (  # noqa: E402
     join_predictions_with_available_labels,
     read_available_batches,
 )
-
 from watchdog import SlowPathConfig, WatchdogContext, run_slow_path_check  # noqa: E402
 from watchdog.models import TAG_PROMOTED_AT  # noqa: E402
 

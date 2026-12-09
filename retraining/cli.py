@@ -12,6 +12,7 @@ from dotenv import load_dotenv
 from retraining.adapters import FeatureTableDataProvider, HttpServingReloader
 from retraining.config import RetrainingConfig
 from retraining.cooldown import FileCooldownStore
+from retraining.dispatcher import DriftEventDispatcher
 from retraining.evaluator import VerifyChampionEvaluator
 from retraining.orchestrator import RetrainingOrchestrator
 from retraining.registry import MlflowRegisterModelRegistry
@@ -93,6 +94,16 @@ def build_parser() -> argparse.ArgumentParser:
         default="logs/retraining_runs.jsonl",
         help="JSON Lines file path to append run records",
     )
+    parser.add_argument(
+        "--drift-events-file",
+        default=None,
+        help="Optional Watchdog drift_events.jsonl file to dispatch instead of a single request",
+    )
+    parser.add_argument(
+        "--drift-state-file",
+        default="logs/processed_drift_events.json",
+        help="JSON file tracking processed drift event IDs",
+    )
     return parser
 
 
@@ -139,6 +150,28 @@ def main(argv: list[str] | None = None) -> int:
         cooldown_store=FileCooldownStore(args.cooldown_file),
         run_logger=JsonlRunLogger(args.log_file),
     )
+
+    if args.drift_events_file:
+        dispatcher = DriftEventDispatcher(orchestrator, state_file=args.drift_state_file)
+        outcomes = dispatcher.dispatch_file(args.drift_events_file)
+        print(
+            json.dumps(
+                [
+                    {
+                        "run_id": o.run_id,
+                        "status": o.status.value,
+                        "promoted": o.promoted,
+                        "candidate_version": o.candidate_version,
+                        "champion_before": o.champion_before,
+                        "message": o.message,
+                    }
+                    for o in outcomes
+                ],
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
+        return 1 if any(o.status is RunStatus.FAILED for o in outcomes) else 0
 
     trigger_type = TriggerType(args.trigger)
     request = RetrainingRequest(
