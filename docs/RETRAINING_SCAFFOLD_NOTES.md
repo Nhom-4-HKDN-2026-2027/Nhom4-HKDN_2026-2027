@@ -76,17 +76,30 @@ python -m retraining.cli \
 
 ### Unit & Integration Tests (No Docker Required)
 
-- `pytest -v tests/test_retraining_orchestrator.py`: **19/19 passed** (covers scheduled promotion/reload, candidate rejection, drift `trigger_retraining=false` skip, 24h `FileCooldownStore` persistence across restarts, failure alerting, Promotion Compensation rollback on Serving version mismatch, `TrainPyTrainer`, `MlflowRegisterModelRegistry`, `VerifyChampionEvaluator`, `FeatureTableDataProvider`, `HttpServingReloader`, `RetrainingRequest.from_drift_event()`, and `DriftEventDispatcher` end-to-end with `watchdog.evaluators.build_drift_event`).
+- `pytest -v tests/test_retraining_orchestrator.py`: **20/20 passed** (covers scheduled promotion/reload, candidate rejection, drift `trigger_retraining=false` skip, 24h `FileCooldownStore` persistence across restarts, failure alerting, Promotion Compensation rollback on Serving version mismatch, `TrainPyTrainer`, `MlflowRegisterModelRegistry`, `VerifyChampionEvaluator`, `FeatureTableDataProvider`, `HttpServingReloader`, strict timestamp requirement in `RetrainingRequest.from_drift_event()`, and `DriftEventDispatcher` end-to-end with `watchdog.evaluators.build_drift_event`).
 - `ruff check` and `ruff format --check`: **Passed**.
 
 ### Real Docker Compose E2E Runs (MinIO + PostgreSQL + MLflow + FastAPI Serving)
 
-Both evaluation branches were verified end-to-end on real Beijing feature data (`s3://features/pm25_hourly_features/`, `training_window_days=90`, `validation_window_days=7`, `label_delay_hours=0`) without relaxing any gate threshold:
+Five historical 2016 checkpoints were verified end-to-end on real Beijing feature data (`s3://features/pm25_hourly_features/`, `training_window_days=90`, `validation_window_days=7`, `label_delay_hours=0`) without relaxing any gate threshold:
 
-| Branch Verified | `--as-of` (UTC) | Orchestrator `run_id` | Candidate / Champion Before | CPU (s) | Outcome |
-| :--- | :--- | :--- | :---: | :---: | :--- |
-| **Rejected at Tier 1 (Persistence Gate)** | `2016-06-01T00:00:00Z` | `913787801b4e451084dc0469d50092f5` | v`6` / `@champion` v`1` | `5.67` | `status="rejected"`, `promoted=false` (MAE `7.750` > Persistence `7.534`; kept `@champion` v`1`, Serving not reloaded) |
-| **Promoted + Serving `/reload`** | `2016-09-01T00:00:00Z` | `52f544fc4f5d431ebb626dcc7ba6b74e` | v`7` / `@champion` v`1` | `5.44` | `status="succeeded"`, `promoted=true` (MAE `4.286` < Persistence `4.454`, RMSE `5.597` < `5.931`; promoted `@champion` -> v`7`, reloaded Serving) |
+| Checkpoint (`--as-of` UTC) | MLflow `run_id` | Candidate Version | Candidate MAE (µg/m³) | Persistence MAE (µg/m³) | CPU (s) | Outcome |
+| :--- | :--- | :---: | :---: | :---: | :---: | :--- |
+| `2016-04-01T00:00:00Z` *(Q2 start)* | `1d1a39bc63ed42d5b6ff690290741dda` | v`3` | `10.761` | `8.225` | `5.52` | `rejected` *(Tier 1 Persistence Gate)* |
+| `2016-06-01T00:00:00Z` *(mid-year)* | `bc117964893e44e1aac4c2f77e85dd80` | v`6` | `7.750` | `7.534` | `5.67` | `rejected` *(kept `@champion` v`1`, Serving not reloaded)* |
+| `2016-07-01T00:00:00Z` *(Q3 start)* | `4dfb856ef93c439d935e79faa9dd85a0` | v`4` | `7.904` | `7.628` | `5.02` | `rejected` *(Tier 1 Persistence Gate)* |
+| `2016-09-01T00:00:00Z` *(promoted)* | `188f428f6de44397826cf248178850bf` | v`7` | `4.286` | `4.454` | `5.44` | **`succeeded`** *(promoted `@champion` v`1` $\rightarrow$ v`7`, Serving reloaded)* |
+| `2016-10-01T00:00:00Z` *(Q4 start)* | `adc53befe39a4e78a6880efb8fe3ae08` | v`5` | `12.331` | `7.947` | `5.09` | `rejected` *(Tier 1 Persistence Gate)* |
+
+#### Same-Week Comparison: Champion v1 vs Candidate v7 (`2016-08-25` $\rightarrow$ `2016-09-01`)
+
+To avoid comparing metrics across different months (June vs September), both Champion v1 (trained prior to `2016-06-01`) and Candidate v7 (trained prior to `2016-09-01`) were evaluated on the exact same September validation window (**1,988** valid samples):
+
+| Model | MAE (µg/m³) | RMSE (µg/m³) | Notes |
+| :--- | :---: | :---: | :--- |
+| **Persistence Baseline** | `4.4542` | `5.9315` | Baseline on `2016-08-25` $\rightarrow$ `2016-09-01` |
+| **Champion v1 (old)** | `5.5756` | `7.0806` | Evaluated on the same September window |
+| **Candidate v7 (new)** | **`4.2862`** | **`5.5971`** | **23.13% lower MAE** and **20.95% lower RMSE** than v1; beats Persistence |
 
 Post-promotion Serving verification (`http://localhost:8000`):
 
