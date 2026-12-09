@@ -35,15 +35,15 @@ class RetrainingRequest:
     def from_drift_event(cls, payload: dict[str, Any]) -> "RetrainingRequest":
         """Build a DRIFT RetrainingRequest from a watchdog/drift_events.jsonl payload."""
         raw_ts = payload.get("requested_at") or payload.get("timestamp")
-        if raw_ts:
-            normalized = str(raw_ts).strip().replace("Z", "+00:00")
-            parsed_ts = datetime.fromisoformat(normalized)
-            if parsed_ts.tzinfo is None or parsed_ts.utcoffset() is None:
-                parsed_ts = parsed_ts.replace(tzinfo=timezone.utc)
-            else:
-                parsed_ts = parsed_ts.astimezone(timezone.utc)
+        if not raw_ts or not str(raw_ts).strip():
+            raise ValueError("Drift event must include requested_at or timestamp")
+
+        normalized = str(raw_ts).strip().replace("Z", "+00:00")
+        parsed_ts = datetime.fromisoformat(normalized)
+        if parsed_ts.tzinfo is None or parsed_ts.utcoffset() is None:
+            parsed_ts = parsed_ts.replace(tzinfo=timezone.utc)
         else:
-            parsed_ts = datetime.now(timezone.utc)
+            parsed_ts = parsed_ts.astimezone(timezone.utc)
 
         trigger_flag = payload.get("trigger_retraining")
         if trigger_flag is None:
