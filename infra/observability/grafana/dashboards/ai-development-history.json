@@ -1,0 +1,167 @@
+{
+  "id": null,
+  "uid": "ai-nov2015-prediction-history",
+  "title": "[RC1 - Historical] AI Development History",
+  "tags": [
+    "mlops",
+    "ai",
+    "offline",
+    "partial-delivery"
+  ],
+  "timezone": "utc",
+  "schemaVersion": 40,
+  "version": 1,
+  "editable": true,
+  "refresh": "",
+  "time": {
+    "from": "2015-11-01T00:00:00Z",
+    "to": "2015-12-01T00:00:00Z"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "training_window",
+        "label": "Training window (days)",
+        "type": "custom",
+        "query": "90,365",
+        "current": {
+          "text": "365",
+          "value": "365"
+        },
+        "options": [],
+        "multi": false,
+        "includeAll": false,
+        "hide": 0
+      },
+      {
+        "name": "label_delay",
+        "label": "Additional label delay (hours)",
+        "type": "custom",
+        "query": "0,24,72",
+        "current": {
+          "text": "24",
+          "value": "24"
+        },
+        "options": [],
+        "multi": false,
+        "includeAll": false,
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "Coverage and provenance",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "Offline AI development replay, November 2015 UTC. **90d: delays 24h/72h only. 365d: delays 0h/24h/72h.** The 365d/0h runs are P012 reconstructions. Each available run ends with 7,556 common prediction IDs. Intermediate delay curves may contain different matured-label populations. CPU and retraining-event timelines are unavailable in this handoff. Source package: `b74dc0d`, checksum-verified LF copy."
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Cumulative MAE - matched labels",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "eg6cexp5u35dsc"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "eg6cexp5u35dsc"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "time_series",
+          "rawSql": "SELECT sim_time AS \"time\",\n       mae AS value,\n       policy || ' / ' || delay_hours::text || 'h' AS metric\nFROM monitoring.ai_prediction_history\nWHERE experiment_id IN ('nov2015_ai_rc1_90d', 'nov2015_ai_rc1_365d')\n  AND training_window_days = ${training_window}\n  AND delay_hours = ${label_delay}\n  AND $__timeFilter(sim_time)\nORDER BY sim_time, policy;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: ug/m3",
+          "min": 0,
+          "decimals": 3,
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Cumulative RMSE - matched labels",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "eg6cexp5u35dsc"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "eg6cexp5u35dsc"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "time_series",
+          "rawSql": "SELECT sim_time AS \"time\",\n       rmse AS value,\n       policy || ' / ' || delay_hours::text || 'h' AS metric\nFROM monitoring.ai_prediction_history\nWHERE experiment_id IN ('nov2015_ai_rc1_90d', 'nov2015_ai_rc1_365d')\n  AND training_window_days = ${training_window}\n  AND delay_hours = ${label_delay}\n  AND $__timeFilter(sim_time)\nORDER BY sim_time, policy;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: ug/m3",
+          "min": 0,
+          "decimals": 3,
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    }
+  ]
+}

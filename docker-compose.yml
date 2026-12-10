@@ -69,6 +69,9 @@ services:
       - otel-collector
 
   grafana:
+    environment:
+      REPLAY_DB_NAME: ${POSTGRES_DB:-mlflow}
+      REPLAY_DB_PASSWORD: ${REPLAY_DB_PASSWORD:?Set REPLAY_DB_PASSWORD in .env}
     image: grafana/grafana:11.6.0
     ports:
       - "127.0.0.1:3000:3000"
@@ -189,6 +192,7 @@ services:
       ENABLE_OTEL: ${ENABLE_OTEL:-true}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
       ENVIRONMENT: ${ENVIRONMENT:-demo}
+      
     ports:
       - "8000:8000"
       

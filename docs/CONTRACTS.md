@@ -377,37 +377,206 @@ See [How to add a new data source](ingest_setup.md#how-to-add-a-new-data-source)
 
 #### 5.1. Monitoring Metrics
 
-| Metric name                                                      | Description                                                                          | Unit                | Responsible team | Implementation status in source code                                                                                                                                             |
-| :--------------------------------------------------------------- | :----------------------------------------------------------------------------------- | :------------------ | :--------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `model_prediction_error` *(demo code: `prediction_error`)* | Absolute error between the prediction and actual label: `abs(prediction - actual)` | µg/m³ (Histogram) | AI / MLOps       | **IMPLEMENTED IN CODE** (`infra/observability/metrics_demo.py`)                                                                                                          |
-| `model_mae`                                                    | Mean Absolute Error over the observation window                                      | µg/m³ (Gauge)     | AI               | Pending - Sprint 2 *(Calculated in Grafana using PromQL: `sum(rate(prediction_error_sum[1m])) / sum(rate(prediction_error_count[1m]))`; not directly exported as a metric.)* |
-| `model_rmse`                                                   | Root Mean Squared Error over the observation window                                  | µg/m³ (Gauge)     | AI               | Pending - Sprint 2 *(Not implemented in code yet.)*                                                                                                                            |
-| `drift_detected_total` *(docs: `drift_alerts_total`)*      | Total number of detected data or concept drift alerts                                | Events (Counter)    | AI               | Pending - Sprint 2 *(Proposed in documentation; no code implementation yet.)*                                                                                                  |
-| `model_retrain_total` *(docs: `retrain_events_total`)*     | Total number of model update / retraining events                                     | Events (Counter)    | MLOps            | Counter tracking successful model promotion events to @champion.                                                                                                                 |
-| `model_retrain_duration_seconds`                               | Duration of a retraining run                                                         | Seconds (Histogram) | MLOps            | Duration of a retraining run measured via time.process_time() and exported via OTel Collector.                                                                                   |
-| `model_prediction_duration_seconds`                            | Processing time for one model prediction                                             | Seconds (Histogram) | MLOps            | Processing latency for one /predict request in seconds (Histogram).                                                                                                              |
-| `model_predictions_total`                                      | Total number of predictions made                                                     | Requests (Counter)  | MLOps            | Total number of prediction requests served (Counter).                                                                                                                            |
-| `process_cpu_seconds_total`                                    | Total CPU time consumed by the process                                               | Seconds (Counter)   | MLOps            | Exported via Prometheus process collector / container cgroup metrics.                                                                                                            |
-| `process_resident_memory_bytes`                                | Resident RAM currently used by the process                                           | Bytes (Gauge)       | MLOps            | Exported via Prometheus process collector / container cgroup metrics.                                                                                                            |
-| `data_missing_rate`                                            | Proportion of missing data in a batch or time window                                 | % (Gauge)           | Data Pipeline    | Computed offline via `ingest/verify_vietnam_data.py` (to be exported via OTel in streaming pipeline)                                                                           |
-| `data_late_records_total`                                      | Total number of records arriving later than their expected time                      | Records (Counter)   | Data Pipeline    | Tracked in streaming ingestion phase (Sprint 2)                                                                                                                                  |
+The table below distinguishes implemented monitoring from pending integrations. Implementation and verification on the monitoring branch do not imply team approval of proposed shared interfaces.
 
-> **Note — Fast Path Monitoring (Proposed / Pending validation):** A Fast Path evaluation/monitoring mode (using short-window high-frequency error and latency signals to detect severe post-deployment regressions faster) is currently **proposed only**. Specific metrics and thresholds have **not yet been finalized** pending experimental testing.
+| Metric name | Description | Unit / Type | Responsible team | Implementation status and scope |
+|---|---|---|---|---|
+| `model_prediction_error` | Absolute error between prediction and matching actual label | µg/m³ / Histogram | AI / MLOps | Implemented in `scripts/replay_prediction_metrics.py`. Recorded only after the matching label arrives. Verified through OTel -> Collector -> Prometheus using replay predictions from the Serving API. The Sprint 1 demo uses the separate name `prediction_error`. |
+| `model_prediction_squared_error` | Squared error between prediction and matching actual label | (µg/m³)² / Histogram | AI / MLOps | Implemented for deriving RMSE from histogram sum/count. |
+| `model_prediction_label_delay_seconds` | Simulated label arrival time minus target time | Seconds / Histogram | AI / MLOps | Implemented in replay monitoring. Excludes the one-hour forecast horizon. OTel instrument: `model_prediction_label_delay`, unit `s`. |
+| `model_mae` | Mean absolute error over the selected observation population | µg/m³ / Derived value | AI / MLOps | Calculated in Grafana from absolute-error histogram sum/count; not directly exported as a gauge. |
+| `model_rmse` | Root mean squared error over the selected observation population | µg/m³ / Derived value | AI / MLOps | Calculated in Grafana as the square root of squared-error histogram sum/count; not directly exported as a gauge. |
+| `drift_detected_total` *(docs: `drift_alerts_total`)* | Number of detected live drift events | Events / Counter | AI | Live event export remains pending. The offline AI snapshot gauges below do not replace this counter. |
+| `model_retrain_total` *(docs: `retrain_events_total`)* | Successful Registry promotions followed by verified Serving reload | Events / Counter | MLOps | Instrument implemented; exported name verified using a diagnostic zero observation. Offline accepted updates must not increment it. |
+| `model_retrain_duration_seconds` | Training-only CPU reported by `train.py` | CPU seconds / Histogram | MLOps | Recorded by the training observer after the trainer returns an artifact containing valid `train_cpu_seconds`. Manual MLflow exports are historical snapshots, not new training attempts. |
+| `model_retrain_cpu_seconds_total` | CPU consumed by the orchestrator process for non-skipped workflow attempts | CPU seconds / Counter | MLOps | Includes in-process training and orchestration work; excludes child-process CPU. Exported name verified using a diagnostic zero observation. |
+| `model_validation_mae` | Historical validation MAE from one selected MLflow run | µg/m³ / Gauge | AI / MLOps | Snapshot exporter and Grafana dashboard verified. `validation_role` distinguishes `candidate` and `persistence`. Both values and training CPU must come from the same run. |
+| `model_prediction_duration_seconds` | Processing latency for one `/predict` request | Seconds / Histogram | MLOps | Implemented in Serving; exported name verified on Collector. |
+| `model_predictions_total` | Number of individual predictions produced | Predictions / Counter | MLOps | Implemented in Serving. A batch request can produce multiple predictions. |
+| `model_prediction_errors_total` | Number of Serving HTTP 5xx errors | Errors / Counter | MLOps | Implemented in Serving; exported name verified on Collector. |
+| `model_prediction_invalid_total` | Number of invalid model outputs before clamping | Outputs / Counter | MLOps | Counts NaN, infinity, negative values, or values above 1000; exported name verified on Collector. |
+| `process_cpu_seconds_total` | CPU consumed by a monitored process | CPU seconds / Counter | MLOps | Availability depends on the configured process collector. Container CPU requires separate container metrics; this signal was not verified by the replay metric checks. |
+| `process_resident_memory_bytes` | Resident memory used by a monitored process | Bytes / Gauge | MLOps | Availability depends on the configured process collector. This signal was not verified by the replay metric checks. |
+| `data_missing_rate` | Proportion of missing data in a batch or time window | % / Gauge | Data Pipeline | Computed offline via `ingest/verify_vietnam_data.py`; streaming OTel export remains pending. |
+| `data_late_records_total` | Number of records arriving later than expected | Records / Counter | Data Pipeline | Streaming export and verification remain pending. |
+
+> **Fast Path Monitoring - proposed, pending validation:** Specific regression thresholds and automated actions remain subject to experimental validation. Implemented latency/error instruments do not establish that alert rules or automated responses are configured.
+
+##### Sprint 2 implementation clarification
+
+Status: Proposed - pending team review.
+
+The following describes the monitoring branch implementation. It does not imply approval of new shared interfaces or completion of all Sprint 2 integrations.
+
+**OTel naming convention:**
+
+- Counter instrument names omit `_total`.
+- Time instrument names omit `_seconds` and declare `unit="s"`.
+- The Prometheus exporter adds the applicable unit and type suffixes.
+- Instrument names and exported Prometheus names must be documented separately.
+- Verify exported names on the Collector `/metrics` endpoint before changing dashboard queries.
+
+**Verified mappings on Collector `/metrics`:**
+
+| OTel instrument | Unit | Prometheus metric family |
+|---|---|---|
+| `model_predictions` | Not specified | `model_predictions_total` |
+| `model_prediction_errors` | Not specified | `model_prediction_errors_total` |
+| `model_prediction_invalid` | Not specified | `model_prediction_invalid_total` |
+| `model_prediction_duration` | `s` | `model_prediction_duration_seconds` |
+| `model_retrain_duration` | `s` | `model_retrain_duration_seconds` |
+| `model_retrain_cpu` | `s` | `model_retrain_cpu_seconds_total` |
+| `model_retrain` | Not specified | `model_retrain_total` |
+
+Histogram families expose `_bucket`, `_sum`, and `_count` series.
+
+The workflow CPU and promotion counter names were verified using diagnostic zero observations. This verifies naming, not completion of a successful retraining or promotion workflow.
+
+**CPU measurement boundaries:**
+
+- Training CPU uses the `train_cpu_seconds` measurement produced by `train.py`.
+- The training observer records it only after the trainer returns an artifact containing a valid measurement.
+- If training or a later step fails before the artifact is returned, the training histogram may have no observation. Absence must not be interpreted as zero CPU.
+- Orchestrator CPU uses `time.process_time()` in the orchestrator process for non-skipped workflow attempts.
+- Because `TrainPyTrainer` calls `train_model()` in-process, orchestrator CPU already includes training CPU plus other work performed in that process.
+- Never add training CPU to orchestrator CPU; this would double-count training.
+- Orchestrator CPU excludes CPU consumed by child processes, including the registration and candidate-verification scripts.
+- AI replay update CPU includes in-process training and candidate evaluation. Do not compare it directly with orchestrator CPU as if their scopes were identical.
+- Initial-model CPU is reported separately from subsequent update costs.
+- The workflow-attempt counter carries a `status` label; the current workflow CPU counter does not.
+- Histogram counts, workflow-attempt counts, offline accepted updates, and Registry promotions are distinct quantities.
+- Manual exports from MLflow are historical snapshots, not additional training attempts. Re-exporting a run must not be counted as another retrain.
+- The Training Run Snapshot dashboard displays CPU and candidate/Persistence validation MAE from one selected MLflow run. It does not establish promotion eligibility.
+- Manual snapshot exports and live training observations must not be summed as if they represented distinct training work.
+
+**Delayed-label scoring and comparison:**
+
+- Record prediction error only after the matching label becomes available.
+- Missing labels do not produce zero error.
+- In the replay experiment, label delay is measured from `target_time`; the one-hour forecast horizon is separate.
+- Final policy comparisons require the same prediction/label population.
+- Cumulative curves at intermediate replay times may contain different matured-label populations across delay settings.
+- Offline accepted updates are experimental model changes, not Registry promotions.
+- Historical comparison charts use simulated time stored in PostgreSQL. Live Prometheus charts use telemetry collection time.
+- The current policy comparison is offline; HTTP Serving integration remains pending.
+
+**Labels and environment - pending team confirmation:**
+
+- Serving prediction counters include `station_id`.
+- Replay absolute-error, squared-error, and label-delay observations include the `station_id` of the matched prediction.
+- Replay created/matched/pending counters and training CPU remain aggregated without `station_id`.
+- Overall MAE is calculated from the sum of absolute errors divided by the matched-label count across stations.
+- Overall RMSE is calculated as `sqrt(sum(squared errors) / matched-label count)` across stations.
+- Do not average station-level MAE or RMSE to obtain overall metrics.
+- Current replay quality dashboard queries select station-labelled series to exclude legacy aggregate series and avoid double-counting.
+- Proposed implementation choice: serving defaults to `demo` for compatibility. Replay deployments explicitly set `ENVIRONMENT=replay`.
+- The environment label alone does not indicate whether the model or input data is synthetic. Verification notes must state this explicitly.
+- Run IDs, request IDs, timestamps, sample IDs, attempt IDs, and raw error messages must not be used as metric labels.
+
+**AI replay snapshot metrics - proposed, pending team review:**
+
+| OTel instrument | Unit | Prometheus metric | Type | Scope |
+|---|---|---|---|---|
+| `ai_replay_drift_events` | Not specified | `ai_replay_drift_events` | Gauge | Detected drift events in the selected offline replay. |
+| `ai_replay_update_attempts` | Not specified | `ai_replay_update_attempts` | Gauge | All training attempts, including rejected and failed attempts. |
+| `ai_replay_update_outcomes` | Not specified | `ai_replay_update_outcomes` | Gauge | Attempt counts by `outcome`: accepted, rejected, failed. Accepted does not imply Registry promotion. |
+| `ai_replay_initial_cpu` | `s` | `ai_replay_initial_cpu_seconds` | Gauge | Initial-model training CPU, reported separately. |
+| `ai_replay_update_attempt_cpu` | `s` | `ai_replay_update_attempt_cpu_seconds` | Gauge | Whole update-attempt CPU, including training, replay evaluation and additional overhead. Not directly comparable with orchestrator CPU. |
+| `ai_replay_update_fit_cpu` | `s` | `ai_replay_update_fit_cpu_seconds` | Gauge | RC2 cumulative estimator-fit CPU for update attempts; nested within whole-attempt CPU. |
+| `ai_replay_candidate_evaluation_cpu` | `s` | `ai_replay_candidate_evaluation_cpu_seconds` | Gauge | RC2 cumulative replay candidate-evaluation CPU; nested within whole-attempt CPU. |
+
+- These are snapshot gauges, not live event counters. Do not apply `rate()` or `increase()`.
+- They do not replace the proposed live `drift_detected_total` counter or the Registry promotion counter.
+- Re-exporting the same result sets values again without incrementing them.
+- Within one exporter resource and label set, a new snapshot replaces the previous snapshot.
+- RC2 snapshot exports require `experiment_id`, `training_window_days` and `delay_hours` to distinguish scenarios. The legacy `ReplayResult` API accepts either all three or none; omit them only for one isolated scenario. These gauges are snapshots, not a history store.
+- Application labels are `model_name`, `environment`, `dataset`, `policy`, and `source`; RC2 also uses `experiment_id`, `training_window_days`, and `delay_hours`. Outcome series additionally use `outcome`. Run/execution IDs remain provenance fields in PostgreSQL, not metric labels.
+- `source="ai_replay_snapshot"`.
+- The adapter validates per-attempt CPU and checks its sum against `ReplayResult.retraining_cpu_seconds`.
+- Rejected and failed attempts retain their reported CPU costs.
+- Accepted, rejected, and failed outcomes are mutually exclusive and sum to the attempt count. Explicit event `outcome` takes precedence: a post-fit evaluation exception is failed even when `training_succeeded=true`. Legacy objects without `outcome` retain the previous boolean classification.
+- Unit tests and compatibility with the AI `ReplayResult` dataclass passed.
+- Exported names and values were verified through OTLP -> Collector -> Prometheus using synthetic data under `environment="monitoring_test"`.
+- Synthetic verification values are not experimental results.
+- RC2 artifacts have been independently reconciled and imported locally into PostgreSQL: 24 configurations, 99 attempts (8 accepted / 91 rejected / 0 failed), and 53 drift events.
+- `scripts/export_ai_history_snapshot.py` validates extended history and exports the latest row for one explicitly selected scenario. It omits initial CPU because that field is absent from extended history. No retraining or live event counter is triggered.
+- The CLI and real OTel SDK collection are covered by tests. RC2 365d/24h/Drift-triggered was verified through local OTLP -> Collector -> Prometheus: 5 attempts, 5 drift events, 1 accepted, 4 rejected and 0 failed. This is historical artifact export, not live workflow/HTTP integration.
+
+**RC2 offline history and CPU boundaries:**
+
+- `monitoring.policy_history` stores the nine-column RC2 error/fit-CPU history under separate `nov2015_ai_rc2_90d` and `nov2015_ai_rc2_365d` experiment IDs.
+- `monitoring.ai_extended_history` stores execution provenance, explicit outcomes, cumulative drift and additional CPU scopes. Each window contains 8640 hourly rows across 12 configurations; January and RC1 experiments are preserved.
+- Dashboard `ai-development-cost.json` shows MAE, RMSE, update fit CPU, attempts, drift and offline outcomes on the November 2015 simulation clock.
+- `retrain_cpu_seconds` in RC2 monitoring history is fit-only. The similarly named evaluator field has whole-attempt scope; do not substitute it.
+- Fit CPU and replay candidate-evaluation CPU are nonoverlapping components nested in whole-attempt CPU. Their sum need not equal whole-attempt CPU because additional overhead includes trainer-internal validation and preparation. Never add a component to its enclosing CPU measurement.
+- Attempts and drift cover the full original replay, including after the common forecast cutoff. No-update update CPU/counts are measured absent attempts; unavailable retained initial fit CPU remains null.
+- RC2 mixes new executions and retained no-update runs; hardware/load parity is not established. This is development evidence, not the final research matrix or a Registry promotion demonstration.
 
 #### 5.2. Metric Labels
 
-| Label             | Data type | Description                                                                  |
-| :---------------- | :-------- | :--------------------------------------------------------------------------- |
-| `model_name`    | STRING    | Model identifier (e.g. `pm25_forecasting`)                                 |
-| `model_version` | STRING    | Active model version string (e.g. `1`, `2`)                              |
-| `environment`   | STRING    | Deployment environment (`demo`, `staging`, `production`)               |
-| `station_id`    | STRING    | Monitoring station identifier (e.g. `tiantan`, `wanliu`, `us_embassy`) |
+Application labels are metric-specific. Not every metric carries every label listed below. New label conventions remain proposed pending team review.
 
-- **Metric collection interval:** Prometheus scrape interval: `5s` (`infra/observability/prometheus.yml`); export interval: `2000ms` (`metrics_demo.py`).
-- **Monitoring stack:** Python OpenTelemetry SDK → OpenTelemetry Collector (`otel-collector:4317` gRPC / `8889` Prometheus exporter) → Prometheus (`prometheus:9090`) → Grafana (`grafana:3000`).
-- **Dashboard location:** Grafana provisioned dashboard `prediction-error.json` at `http://localhost:3000` (UID: `prediction-error-provisioned`).
+| Label | Data type | Description and applicability |
+|---|---|---|
+| `model_name` | STRING | Model identifier, for example `pm25_forecasting`. |
+| `model_version` | STRING | Concrete model version associated with Serving or prediction observations. Not required on every metric. |
+| `environment` | STRING | Deployment or verification context: `demo`, `replay`, `staging`, `production`, or diagnostic `monitoring_test`. This label alone does not identify synthetic data. |
+| `station_id` | STRING | Station associated with Serving prediction counters or matched-label replay quality observations. Not attached to aggregate replay created/matched/pending counters or CPU metrics. |
+| `policy` | STRING | Actual policy identifier associated with the observation. A manual snapshot uses the explicitly supplied policy; the exporter does not infer it. |
+| `dataset` | STRING | Dataset identifier on AI replay snapshot metrics, for example `beijing` or `elec2`. |
+| `experiment_id` | STRING | Bounded, curated experiment identifier for offline AI snapshots; not a per-execution ID. |
+| `training_window_days` | INTEGER | AI snapshot training window: 90 or 365 days. |
+| `delay_hours` | INTEGER | Additional AI snapshot label delay: 0, 24 or 72 hours; forecast horizon is separate. |
+| `source` | STRING | Measurement origin on snapshot metrics: `mlflow_snapshot` or `ai_replay_snapshot`. |
+| `validation_role` | STRING | Role on `model_validation_mae`: `candidate` or `persistence`. |
+| `outcome` | STRING | AI replay snapshot outcome: `accepted`, `rejected`, or `failed`. Acceptance does not imply Registry promotion. |
+| `status` | STRING | Workflow-attempt status. The current workflow CPU counter does not carry this label. |
+| `trigger_type` | STRING | Trigger category attached to workflow-attempt observations. |
+
+**Label scope and cardinality:**
+
+- These labels describe application metrics; they are not mandatory on every instrument.
+- Replay absolute-error, squared-error, and label-delay observations retain the station of the matched prediction.
+- Overall quality queries aggregate histogram sums and counts across stations. Do not average station-level MAE or RMSE.
+- Current replay quality dashboard queries select station-labelled series to exclude legacy aggregate series.
+- Run IDs, request IDs, timestamps, sample IDs, attempt IDs, and raw error messages must not be metric labels.
+- Prometheus and the Collector may add infrastructure labels such as `job`, `instance`, and `exported_job`; these are separate from application labels.
+- Snapshot metrics do not preserve separate experiment or label-delay histories when scenarios share the same exporter resource and application labels.
+
+**Environment convention - pending team confirmation:**
+
+- Serving defaults to `demo` for compatibility.
+- Replay deployments explicitly set `ENVIRONMENT=replay`.
+- Synthetic AI snapshot verification uses `environment="monitoring_test"`.
+- The environment label alone does not establish whether predictions, input data, or metric values are real or synthetic. Verification notes must state this explicitly.
+
+**Collection and export:**
+
+- Prometheus scrape interval: `5s`, configured in `infra/observability/prometheus.yml`.
+- OTel export intervals are configured per producer. The `2000ms` interval in `metrics_demo.py` is not a stack-wide guarantee.
+- Monitoring stack: Python OpenTelemetry SDK -> OpenTelemetry Collector (`otel-collector:4317` gRPC / `8889` Prometheus exporter) -> Prometheus (`prometheus:9090`) -> Grafana (`grafana:3000`).
+
+**Grafana dashboards:**
+
+Dashboard definitions are stored under `infra/observability/grafana/dashboards/`.
+
+| File | Purpose | Time basis |
+|---|---|---|
+| `prediction-error.json` | Sprint 1 prediction-error demo | Telemetry collection time |
+| `real-api-replay.json` | Serving API replay quality and separate training CPU observations | Telemetry collection time |
+| `policy-replay-comparison.json` | Offline policy history read from PostgreSQL | Simulated replay time |
+| `training-run-snapshot.json` | Training CPU and candidate/Persistence validation MAE from one selected MLflow run | Snapshot collection time |
+| `ai-development-history.json` | Historical RC1 prediction-only evidence; incomplete configuration coverage | Simulated replay time |
+| `ai-development-cost.json` | RC2 quality, update fit CPU, attempts, drift and explicit outcomes | Simulated replay time |
+
+- Provisioned JSON files contain dashboard configuration, not metric or experiment data.
+- Training snapshots are historical measurements; their collection time is not the original training time.
+- Dashboard edits saved in Grafana do not automatically update the provisioned JSON files in the repository.
 
 #### 5.3. Alert Rules
+The rules below describe intended alert conditions and actions. Metric export and dashboard verification do not establish that these rules are configured, validated, or connected to notification delivery.
+
+This monitoring update does not change alert thresholds or automated actions. AI replay snapshot gauges must not be treated as live drift events or used to trigger production retraining.
 
 | Alert Name                      | Trigger Condition                                                           | Responsible Team | Action                                                                                            |
 | :------------------------------ | :-------------------------------------------------------------------------- | :--------------- | :------------------------------------------------------------------------------------------------ |

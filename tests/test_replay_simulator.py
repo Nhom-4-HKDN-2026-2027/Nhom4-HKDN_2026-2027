@@ -274,7 +274,7 @@ def test_dbt_feature_step_reads_beijing_and_vietnam_replay_outputs(tmp_path):
         delay_hours=24,
     )
 
-    dbt_bin = Path(sys.executable).with_name("dbt")
+    dbt_bin = Path(sys.executable).with_name("dbt.exe" if os.name == "nt" else "dbt")
     target_dir = tmp_path / "dbt_target"
     log_dir = tmp_path / "dbt_logs"
     db_path = tmp_path / "test_features.duckdb"
