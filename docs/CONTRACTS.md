@@ -229,6 +229,19 @@ See [How to add a new data source](ingest_setup.md#how-to-add-a-new-data-source)
 
 *Confirmation: AI: KhiemVoTran | MLOps: Minh Nguyệt*
 
+#### 2.5.1. Common Evaluation Set for Cross-Team Comparison (AI & Monitoring)
+
+To ensure that AI policy experiments (`models/update_policies/`, `evaluate.py`), Data Pipeline / Replay evaluations (`ingest/replay_simulator.py`), and Monitoring/Rollback evaluations (`retraining/`, `scripts/rollback_watchdog.py`) report directly comparable metrics without sample-count mismatches (e.g., 7,556 vs. 7,942 vs. 1,988 samples), all teams **must** apply the following common evaluation set definition for Beijing PM2.5:
+
+| Rule | Agreed Specification |
+| :--- | :--- |
+| **Stations & Evaluation Unit** | All **12 standardized Beijing monitoring stations** (`station_id`). Each prediction record corresponds to one **Station-hour** `(station_id, target_time)` with a 1-hour-ahead forecast horizon (`target_time = event_time + 1h`). |
+| **Evaluation Time Windows** | - **Development / cross-team validation window:** Half-open UTC interval `[2015-11-01T00:00:00Z, 2015-12-01T00:00:00Z)` (exclusive upper bound), yielding **7,556** common Station-hour pairs per run across all 12 stations after applying the 72-hour tail cutoff and non-null supervised filtering (forecast timestamps `2015-11-01T00:00:00Z` through `2015-11-27T22:00:00Z`).<br>- **Final benchmark window:** Chronological test split up to `dataset_end` (`2017-02-28T15:00:00Z` UTC for the full Beijing dataset, or the configured half-open replay upper bound `end_utc`), using the identical 72-hour tail cutoff rule below. |
+| **Mandatory 72-Hour Tail Cutoff** | Applied identically to **all three** label-delay settings (`0h`, `24h`, `72h`) and all teams: a forecast is eligible **only if** `forecast_time <= dataset_end - 72h` (equivalently `target_time < end_utc - 72h` via `ingest.replay_simulator.compute_common_target_cutoff`) **and** `label_available_time <= dataset_end`. |
+| **Common Sample Intersection & Missing Values** | Exclude rows with missing current or target PM2.5 (`dropna(subset=["pm25_ug_m3", "actual_pm25_ug_m3"])`), then intersect eligible `prediction_id` values across all evaluated `policy × label_delay_hours` runs within the same seed (`42`) so every model and Persistence are scored on the exact same Station-hour set. |
+| **Statistical Comparison Unit** | Paired policy comparisons (**Friedman**, then **Holm-adjusted Wilcoxon pairwise** tests in `evaluate.py`) use per-**Station** aggregates (`station_id`, `n = 12` stations) as the primary matched unit; Station-hour paired checks may be reported as supplementary sensitivity output. |
+| **CPU Metric Scope Separation** | Report **Training/Retraining CPU** (`initial_train_cpu_seconds + retrain_cpu_seconds`, measured via `time.process_time()`, used by `evaluate.py`) separately from **Total Replay CPU** (`replay_cpu_seconds`, which includes inference and orchestration overhead). |
+
 ---
 
 ## PART 3. MLOPS
