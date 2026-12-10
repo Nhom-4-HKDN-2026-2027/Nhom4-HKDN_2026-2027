@@ -29366,3 +29366,537 @@ Owner authorized delivery of P014-A as partial research evidence; P014-B remains
 The original R01 archive was verified unchanged at 4,509,032 bytes, SHA-256 `31459969af42bc4cce204de161d25baf7bc3b0e6fa1e3d67156ffd0be9f0906a`. README and manifest were clarified for R02; the new archive is 4,509,551 bytes, SHA-256 `093a4336711afb7c5df03eff29136f4189a3d204bf156c7deac72b0e8560c1d1`. Extraction and package checksums passed. The R01 archive remains unchanged. No training or final experiment was run in R02.
 
 R02 staged check found CRLF whitespace in `recovery_evidence.csv`; it was normalized without changing data fields and package checksums were regenerated. Final archive supersedes the earlier R02 archive: 4,509,557 bytes, SHA-256 `8c2a0605a826a2f09cadee645e3241b74496c5821eee577cf7e6630fe1be4bfd`; extraction and checksums passed. Both earlier archives remain preserved.
+
+## P016-R01 — Targeted Beijing replay and monitoring evidence
+
+### CASE 28.00–28.03 — Plan and protected starting state
+
+Owner: Võ Trọng Nghĩa, AI Task 2. Work remains directly on
+`improve/task2-model-update-policies`; no commit/push before owner delivery review.
+Previous local, fetched remote and synchronized HEAD:
+`b74dc0d80d08357374e1754d33f1e5d32355e812`; ahead/behind 0/0, clean tree.
+Fetched `origin/main`: `1bc8b973b5abffd99553706914221d059a3f09d2`.
+PR #66 head independently checked through GitHub:
+`c44a41aaac7c9d924d787d3e8e234c7725f7cd2d` (open, not merged).
+
+Pre-execution checkpoint:
+`$HOME/hkdn_backups/HKDN-T02-P016-R01-PREEXEC-20261210T023635Z`.
+Its source snapshot, verbatim prompt, recovery instructions and SHA256SUMS verify.
+All 11 baseline CSVs match Git commit
+`06e43e2e8c811dc8316879db850576b62644be38` byte-for-byte;
+all 33 RC1 files are inventoried and the RC1 SHA256SUMS verify.
+
+Execution plan, recorded before implementation:
+
+1. Audit replay, official trainer, evaluator, notebook locks and PR #66 contracts;
+   bound recovery to existing P010/P011/P012/P014/RC1 inventories and source records.
+2. Extend existing AI event structures and adapter/replay paths without changing
+   decisions, training populations, acceptance, detectors or public return types.
+   Keep missing CPU components null; retain official estimator-fit measurements.
+3. Validate instrumentation using controlled deterministic parity and failure tests
+   before development matrix execution. Preserve initial/replay CPU scopes.
+4. Lock November 2015, seed 42, windows 90/365d, validation 7d, delays 0/24/72h,
+   four existing policies and the exact shared development prediction identities.
+   Run missing 90d/0h first; retain compatible no-update evidence where possible;
+   execute only remaining configurations lacking complete event evidence, at most 24.
+5. Export RC2 evaluator inputs and separate event/CPU metadata; build cumulative
+   monitoring history from label arrivals and timestamped events. Independently
+   reconcile outcomes, prediction identities, metrics, CPU and historical deviations.
+6. Run existing evaluator for both windows and all requested quality/integrity gates;
+   verify portable external archive and post-execution checkpoint. Prepare explicit
+   staging inventory, leave commit/push and final research matrix unexecuted.
+
+Scope excludes Elec2 execution, final-test execution, official trainer/evaluator
+edits, Phú's implementation, Task 1 and production Registry/Serving/aliases.
+Current status: audit and evidence recovery IN PROGRESS; replay NOT RUN.
+
+### CASE 28.01 / 28.03–28.07 — Audited contracts and replay gate
+
+Bounded recovery verified 20 Beijing-related source inventory hashes from
+P010/P011/P012/RC1, including all 16 P011 prediction exports. RC1 still has
+151120 improved records in 20 runs; four P012 365d/0h runs are reconstructed,
+not recovered original P010 executions. Original P010 90d/0h predictions and
+improved per-attempt component CPU/timestamps remain unavailable. Baseline
+0h stays separate. Five RC1 No update runs have matching predictions, run-level
+CPU, zero attempts/outcomes/drift, and identical initial/final fingerprints;
+retain these without rerunning. Priority A is four new 90d/0h executions;
+Priority B is the other 15 updating runs. Total: 19 new + 5 retained = 24.
+
+Reviewed existing replay/adapters/Beijing/policies/acceptance/evaluation paths,
+official train_model return values, evaluate.py schemas and notebook gates.
+PR #66 at c44a41a still requires exactly nine ordered policy-history columns;
+its comparison uses metrics.train_cpu_seconds, exclusively estimator-fit CPU.
+The monitoring snapshot adapter instead sums event.cpu_seconds (whole attempt).
+Its outcome adapter classifies by training_succeeded; a failure after fitting
+needs the new explicit outcome field for exact classification. No monitoring
+implementation is changed here. The SQL dashboard is restricted to January
+2016/no_update/weekly; RC2 needs separate experiment filters and policy series.
+Latest main changes were inspected by Git source only, without merging.
+
+Instrumentation adds optional fields to existing event/result dataclasses,
+retains the Beijing adapter's official estimator-fit measurement and clears
+that measurement before each fit. It measures replay validation/predictions/
+acceptance-gate CPU separately within whole-attempt CPU. Official trainer
+internal validation CPU is not separately exposed; it stays in attempt
+residual overhead alongside preparation, serialization and consistency checks.
+These nested scopes must not be added to the enclosing attempt measurement.
+Actual execution UTC timestamps are distinct from simulation timestamps.
+Training/validation start/end fields denote inclusive extrema of admitted
+label-availability times; exact admitted IDs are hashed in ordered form.
+Explicit outcome distinguishes a post-fit evaluation failure from rejection;
+legacy events without outcome preserve existing counter behavior.
+
+Controlled Beijing parity against pre-instrumentation replay source: all four
+policies have exactly equal 142 predictions, model fingerprints, training and
+validation IDs, triggers, acceptance reasons and drift records. Maximum
+prediction difference 0.0; forced drift also exercises 71 alarms and cooldown.
+Targeted initial regression: 187 passed, one existing MLflow type-hint warning.
+Additional failure/stale-measurement tests are running before matrix release.
+
+Locked configuration follows recovered P010/P011/P012 scripts: raw official
+MinIO loader + prepare_features; unchanged official trainer parameters
+300 estimators, learning rate .05, 31 leaves, seed 42, n_jobs 2; ADWIN .002;
+weekly interval 7d, cooldown 24h, minimum training 720/validation 24;
+training windows 90/365d, validation 7d, delays 0/24/72h additional to horizon 1h.
+November UTC [2015-11-01,2015-12-01), common forecast cutoff Nov 27 23:00,
+label cutoff Nov 30 23:00. Raw manifest SHA-256 matches RC1; official loader
+admitted 420768 observations and preparation yields 409180 supervised rows.
+Use actual baseline identity set (7556 expected, validated from rows), with
+374d history at delay 0 and 380d for delayed scripts. Updates continue to the
+original stream end, including attempts after the common forecast cutoff;
+monitoring uses the same complete November simulation clock.
+No parameters are tuned, no Elec2 experiment is executed, final gates remain off.
+
+### CASE 28.06 / 28.08 — Released execution and regression evidence
+
+Final targeted instrumentation gate: 189 passed, one MLflow warning (7.85s).
+Full existing suite in the project Python 3.11.11 virtual environment:
+443 passed, two warnings (19.56s); warnings are MLflow predict type hints and
+Starlette/httpx TestClient deprecation. Ruff lint, format check (94 files at that
+point), and pip check passed. Added tests cover unique IDs/timestamps/outcome
+accounting/CPU nesting, failed training nulls, stale fit-measurement prevention,
+and failure after fit. No integrated-main regression is claimed.
+
+The runner's first preflight used the external checkpoint object shape for an
+RC1 aggregate file that actually contains a list. It failed before any trainer
+call; its log and partial preflight inventory remain external. Corrected to the
+verified list schema, then started a fresh output directory. No configuration
+was executed in that failed preflight and no prediction/CPU executions were mixed.
+
+Priority A: four 90d/0h P016 runs completed, 30224 scored predictions, attempts
+0/4/5/8 for No update/Weekly/Drift-triggered/Periodic + drift, zero accepted and
+zero failed. Recorded MAE matches P010 at stored precision. Remaining 90d runs
+are complete; 365d updating configurations are in progress. Raw per-run receipts
+and matching predictions are retained under
+`$HOME/hkdn_backups/HKDN-T02-P016-R01-EXECUTION/measured/`.
+Earlier CASE22-R01 SHA256SUMS-v2 (32 files) and P014-R02-POSTDELIVERY checkpoint
+inventory (6 files) were reverified successfully; historical inventories remain
+unchanged. Original 50 notebook cells are exactly unchanged as JSON values;
+only two RC2 evidence cells were appended, with no reproduction/final gate changes.
+
+### CASE 28.08–28.11 — Completed execution and scientific reconciliation
+
+All 19 authorized new November configurations completed once. Five compatible
+No update runs were retained: four original P011 executions identified by their
+RC1 derived IDs and one recorded P012 reconstructed 365d/0h execution. Matrix
+coverage: 24 configurations, 181344 scored records; each window has 12 runs and
+90672 records. Exact common population is 7556 identities per run. Controlled
+parity fixtures are separate regression executions, not November matrix runs.
+There are 99 actual update attempts: 8 accepted, 91 rejected, 0 failed;
+53 actual drift events. Attempts, outcomes, drift counts and initial/final model
+fingerprints agree with corresponding full-precision P010/P011 records. Maximum
+absolute MAE/RMSE discrepancy is 1.7763568394002505e-15 (summation precision).
+Original P010 prediction records were not recovered and are not relabelled as
+recovered. New P016 predictions/CPU always share their own execution identity.
+
+Both unchanged evaluator invocations passed with all 12 configurations and
+7556 common identities. Independent calculations matched evaluator errors,
+persistence metrics, cumulative monitoring errors, event counters and CPU totals.
+Pinned PR66 c44a41a's strict importer validator accepted both 8640-row histories;
+its AI snapshot summary accepted all 24 run summaries. No database import,
+OTel write, dashboard edit, production promotion or Serving reload was performed.
+
+The first strict evaluator pass rejected mixed timestamp serialization (retained
+ISO T versus new pandas space separator). The UTC instants and all non-time
+fields were independently shown unchanged when normalized to one ISO UTC form.
+No experiment was rerun. The exact measured runner is preserved separately;
+the reproduction runner includes the serialization correction. Both hashes are
+traceable. Evaluator and trainer source remain unchanged.
+
+New executions measured update fit CPU 134.290613554s, replay candidate-evaluation
+CPU 12.323272866s, whole-attempt CPU 433.019387835s; additional attempt overhead
+286.405501415s includes official trainer internal validation and preparation.
+Initial training CPU 82.133607802s (initial fit-only component 24.733123825s),
+initial plus updates 515.152995637s, total replay process CPU 787.969659907s.
+These nested measurements must not be summed together. Retained no-update
+runs' historical initial CPU totals 28.842949712s and replay CPU 97.124850810s
+are reported separately; their initial fit-only CPU is null, not zero. Their
+update CPU is genuinely zero because no attempt occurred. Cross-execution
+hardware/load parity is not established. Historical CPU deviations are retained
+per run in historical_reconciliation.csv rather than forced into agreement.
+
+Event population times are admitted label-availability extrema, and ordered
+training/validation identities are hashed. During execution every admitted ID
+was looked up and checked for disjointness and label availability. Independent
+verification also checks window bounds, hour-aligned timestamps, duplicate IDs,
+duplicate event timestamps, outcomes, CPU nesting and all 720 simulation states.
+
+| Window d | Delay h | Policy | MAE | RMSE | Attempts | Accepted | Rejected | Failed | Drift | Fit CPU s | Evaluation CPU s | Attempt CPU s | Provenance |
+|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 90 | 0 | No update | 10.487231382 | 17.033788541 | 0 | 0 | 0 | 0 | 0 | 0.000000000 | 0.000000000 | 0.000000000 | new P016 execution |
+| 90 | 0 | Weekly | 10.487231382 | 17.033788541 | 4 | 0 | 4 | 0 | 0 | 2.819005787 | 0.457198659 | 8.291668220 | new P016 execution |
+| 90 | 0 | Drift-triggered | 10.487231382 | 17.033788541 | 5 | 0 | 5 | 0 | 5 | 4.016760442 | 0.751673175 | 11.418724826 | new P016 execution |
+| 90 | 0 | Periodic + drift | 10.487231382 | 17.033788541 | 8 | 0 | 8 | 0 | 5 | 7.071418822 | 1.236602148 | 20.539587411 | new P016 execution |
+| 90 | 24 | No update | 10.432626564 | 17.027282364 | 0 | 0 | 0 | 0 | 0 | 0.000000000 | 0.000000000 | 0.000000000 | reused RC1 no-update |
+| 90 | 24 | Weekly | 10.432626564 | 17.027282364 | 4 | 0 | 4 | 0 | 0 | 3.192404053 | 0.531007498 | 9.146236357 | new P016 execution |
+| 90 | 24 | Drift-triggered | 10.432626564 | 17.027282364 | 4 | 0 | 4 | 0 | 4 | 3.334920208 | 0.573550758 | 9.784342822 | new P016 execution |
+| 90 | 24 | Periodic + drift | 10.432626564 | 17.027282364 | 8 | 0 | 8 | 0 | 4 | 5.830164319 | 0.972800718 | 17.013452032 | new P016 execution |
+| 90 | 72 | No update | 10.423746345 | 16.982492399 | 0 | 0 | 0 | 0 | 0 | 0.000000000 | 0.000000000 | 0.000000000 | reused RC1 no-update |
+| 90 | 72 | Weekly | 10.423746345 | 16.982492399 | 4 | 0 | 4 | 0 | 0 | 3.046857894 | 0.548611407 | 9.164317418 | new P016 execution |
+| 90 | 72 | Drift-triggered | 10.423746345 | 16.982492399 | 4 | 0 | 4 | 0 | 4 | 2.903419977 | 0.489495500 | 8.354596955 | new P016 execution |
+| 90 | 72 | Periodic + drift | 10.423746345 | 16.982492399 | 8 | 0 | 8 | 0 | 4 | 5.916737174 | 0.991303694 | 17.382984423 | new P016 execution |
+| 365 | 0 | No update | 9.549553767 | 15.623829698 | 0 | 0 | 0 | 0 | 0 | 0.000000000 | 0.000000000 | 0.000000000 | reused RC1 no-update |
+| 365 | 0 | Weekly | 9.455244421 | 15.445557809 | 4 | 1 | 3 | 0 | 0 | 8.039399782 | 0.472528068 | 26.249821022 | new P016 execution |
+| 365 | 0 | Drift-triggered | 9.519135594 | 15.577447640 | 5 | 1 | 4 | 0 | 5 | 10.638012202 | 0.603364031 | 34.256424057 | new P016 execution |
+| 365 | 0 | Periodic + drift | 9.455244421 | 15.445557809 | 8 | 1 | 7 | 0 | 4 | 14.757362041 | 0.933287222 | 50.166099693 | new P016 execution |
+| 365 | 24 | No update | 9.564035065 | 15.569526900 | 0 | 0 | 0 | 0 | 0 | 0.000000000 | 0.000000000 | 0.000000000 | reused RC1 no-update |
+| 365 | 24 | Weekly | 9.564035065 | 15.569526900 | 4 | 0 | 4 | 0 | 0 | 7.113951471 | 0.442557037 | 24.221094043 | new P016 execution |
+| 365 | 24 | Drift-triggered | 9.529702467 | 15.559839329 | 5 | 1 | 4 | 0 | 5 | 9.278612680 | 0.583669025 | 31.813507748 | new P016 execution |
+| 365 | 24 | Periodic + drift | 9.529702467 | 15.559839329 | 9 | 1 | 8 | 0 | 5 | 17.605429578 | 1.054466876 | 58.577811850 | new P016 execution |
+| 365 | 72 | No update | 9.614098992 | 15.568558178 | 0 | 0 | 0 | 0 | 0 | 0.000000000 | 0.000000000 | 0.000000000 | reused RC1 no-update |
+| 365 | 72 | Weekly | 9.589366597 | 15.569772221 | 4 | 1 | 3 | 0 | 0 | 7.584536493 | 0.448127088 | 25.394764261 | new P016 execution |
+| 365 | 72 | Drift-triggered | 9.567537932 | 15.564711912 | 4 | 1 | 3 | 0 | 4 | 7.573881181 | 0.455006698 | 26.248326228 | new P016 execution |
+| 365 | 72 | Periodic + drift | 9.567537932 | 15.564711912 | 7 | 1 | 6 | 0 | 4 | 13.567739450 | 0.778023264 | 44.995628469 | new P016 execution |
+
+Persistence for every common cohort: MAE 9.707384859714134, RMSE
+16.276068392866712. This is a benchmark, not a fifth adaptive policy.
+
+### CASE 28.12–28.15 — Package and quality gates
+
+RC2 evaluator CSVs retain the exact existing prediction/run input columns.
+Additional metadata and distinct configuration IDs are separate. Monitoring
+strict histories contain exactly nine ordered fields with fit-only CPU; extended
+histories retain other CPU scopes, accepted/rejected/failed outcomes and drift.
+The monitoring README gives separate nov2015_ai_rc2_90d/365d importer IDs and
+Phu-side dashboard/snapshot changes. January 2016 and RC1 are not overwritten.
+
+Clean-kernel Run All passed all 52 cells (25 code cells) in existing .venv,
+with no cell errors and reproduction/final flags disabled. A local IPKernelApp
+TCP transport warning was recorded. Full pytest: 443 passed, 2 warnings;
+targeted: 189 passed, 1 warning. Ruff lint and format check pass (96 files),
+pip check passes. All 11 baseline CSVs and 33 RC1 files remain byte-identical.
+Zero-context source and notebook patches were applied to temporary pre-execution
+snapshots and reproduced current bytes exactly. Patch artifacts use
+`git apply --unidiff-zero` to avoid context-line whitespace in delivery diffs.
+Credential-value scan passed without printing or saving credentials.
+The evaluator's derived scored_predictions CSVs are retained externally;
+strict inputs, metric outputs and logs remain in RC2 without duplicating large
+derived prediction files. Portable archive/extraction and final checkpoint
+verification are the remaining closure steps. Integrated-main/live integration
+regression and the final research matrix were not executed.
+
+### CASE 28.12 / 28.15 / 28.16 — Sealed delivery and owner review
+
+Portable archive extraction and all package checksums passed with exact file
+inventory equality. RC2 has 54 files, 40265625 bytes in total; its largest file
+is 17029441 bytes, below GitHub's 50 MiB warning and 100 MiB hard file limit
+([GitHub documentation](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github)).
+No Git LFS was introduced. Git object storage before this delivery is approximately
+33.74 MiB; no artifact-size constraint was found for the proposed files.
+
+Archive: `/home/trggonos/hkdn_backups/HKDN-T02-P016-R01-EXECUTION/AI_MONITORING_HANDOFF_RC2.tar.gz`; 4396455 bytes; SHA-256 `e917fda78e9dc079a6e0e5499b9c83faff2a6a185cb1a4d93640716df8d6daad`.
+
+Final fetch reconfirmed branch improve/task2-model-update-policies, local and
+origin improvement SHA b74dc0d80d08357374e1754d33f1e5d32355e812, ahead/behind 0/0;
+origin/main remains 1bc8b973b5abffd99553706914221d059a3f09d2. Eight existing
+files are modified: canonical journal, notebook, four existing AI modules,
+and two existing test files. All 54 RC2 files are new. The index remains empty.
+Exact 62-path staging inventory is saved externally as staging_candidates.txt;
+archive/private backups/temporary outputs/unrelated files are excluded.
+Proposed commit: feat(task2): complete Beijing replay evidence and monitoring event history.
+No commit, push, merge, force-push, release tag or main modification occurred.
+
+Phu-side handoff: validate/import policy_history_90d.csv and policy_history_365d.csv
+under distinct nov2015_ai_rc2_90d and nov2015_ai_rc2_365d namespaces after owner
+review; add four policy names and November/window/delay selections to dashboards.
+Snapshot export requires experiment/window/delay dimensions or scenario isolation.
+Use explicit outcome for any future post-fit evaluation failure. Never count
+offline acceptance as Registry promotion, and never add nested CPU scopes.
+
+Remaining limitations: original P010 prediction files remain unavailable;
+older historical source provenance remains incomplete. Retained no-update
+initial fit CPU remains null, internal official-trainer validation CPU is not
+separately measured, and historical/new CPU hardware-load parity is unverified.
+These limitations are explicitly represented, not filled with fabricated values.
+Phu database/dashboard/live integration, integrated-main regression, final
+research approval and team acceptance remain pending. No evidence blocker remains
+for the requested offline RC2 handoff after the recorded quality gates.
+
+All output files follow below. CSV counts are data records, JSON lists use their
+record count, and a dash means the artifact is not a row table. SHA256SUMS covers
+the manifest; the external full inventory covers both integrity files without
+attempting impossible self-hashes. Every listed file has PASS validation.
+
+| Package-relative file | Data rows | Bytes | SHA-256 | Validation |
+|---|---:|---:|---|---|
+| `README.md` | — | 6899 | `0049a7797a31fec5e345be7c34e49e6475cb05ab65d257359c0f5bc7f8731b41` | PASS |
+| `SHA256SUMS` | — | 5257 | `27b22fc02dc4059ff0f63a0a1f0a4ab0f76c6e300ff71cbdf310372e8415100c` | PASS |
+| `beijing/365d/development_drift_points.csv` | 27 | 27242 | `de166fd155a078cdc7e526a36a1a25c21644f58920769be4b9f69bb97d250610` | PASS |
+| `beijing/365d/development_metrics.csv` | 12 | 13130 | `a4fbf88be8d4acb0b96b508612dc84bbfb5ac570ebff0a8402169472ee9baa87` | PASS |
+| `beijing/365d/development_predictions.csv` | 90672 | 17005937 | `fda80eb8354143c245f533397c9a38bea355b76045bf3f2888265ef8d1ba93a3` | PASS |
+| `beijing/365d/development_runs.csv` | 12 | 1244 | `32dd539c6fa56903f83e333c5b2af1a162484675166dece46eb64f23abe3ca13` | PASS |
+| `beijing/365d/development_training_diagnostics.csv` | 50 | 39111 | `826aacf75aefea56711e0a547e89b7b4f9b526cb6bff4e24102dc1c2545cf46d` | PASS |
+| `beijing/365d/evaluator/evaluator.log` | — | 6171 | `89fe0ef5c9f7b8b6e5ae178c41422d4399a3c683463047a8ea3d2ea2967e23c1` | PASS |
+| `beijing/365d/evaluator/metrics_by_run.csv` | 12 | 3085 | `87ea7dd5db49eda84c63b891c4873b9bc10b2737a7ecdecd32b66c73169bf808` | PASS |
+| `beijing/365d/evaluator/metrics_summary.csv` | 12 | 2486 | `2833a2dc6005809e34acaccad04c8fa806411f6e29931ce133b481208909ee67` | PASS |
+| `beijing/365d/retraining_events.csv` | 50 | 48001 | `4e3fbcaeaed5cbe554157f9a862f873f94c6c03e8e3bf059b827b1e291bf1fe5` | PASS |
+| `beijing/365d/run_metadata.json` | 12 | 55884 | `6a18a276b53f05f5ea4aff3878295c548972c6b0e9132788f94bb7be173f3ee4` | PASS |
+| `beijing/90d/development_drift_points.csv` | 26 | 26099 | `e48298217711c5682c64a05bb1161d8faf584dd785a20b9bba91bd8718a040a9` | PASS |
+| `beijing/90d/development_metrics.csv` | 12 | 13113 | `2bdecd72cf2e0c6d1e09d3c04a7b8c5289f667b6d999ab97e429b656a32730a4` | PASS |
+| `beijing/90d/development_predictions.csv` | 90672 | 17029441 | `59973313d914ce495e90db18c28a0cb656d5cd0039c86f81d7ab08b688e5810b` | PASS |
+| `beijing/90d/development_runs.csv` | 12 | 1244 | `018440db163acbd7c95dde49c462a7fd2a8e79be263a7ee1c4f902fb43c45db0` | PASS |
+| `beijing/90d/development_training_diagnostics.csv` | 49 | 37516 | `363b17a7737fc077b661b2b64e3d000f3972eda3c5cda711f84b390ae832f2b4` | PASS |
+| `beijing/90d/evaluator/evaluator.log` | — | 6196 | `068636e5b7cdf8340d031cbc0adb0b20e00614814d124a3c5f835a4d5bb29a4f` | PASS |
+| `beijing/90d/evaluator/metrics_by_run.csv` | 12 | 3064 | `643a477b2b4a3ed6b2617964d43a24dc888c22a28cde72f4642b9d4eccccc6e1` | PASS |
+| `beijing/90d/evaluator/metrics_summary.csv` | 12 | 2462 | `0acbfdf5749c3a8ee6ef17a0da61c5457f3a061aea87ebb1b4559630a8720c92` | PASS |
+| `beijing/90d/retraining_events.csv` | 49 | 46227 | `419e2a22de6e8f52ec3a74c905c76172df01df9851fa0587ab3517ad4333c6ee` | PASS |
+| `beijing/90d/run_metadata.json` | 12 | 56865 | `8679b4faafe59d6211ef18fa378bafbfd13e83429d018d8d4b5686d4ad671486` | PASS |
+| `cpu_scope_metadata.json` | — | 3122 | `01a244406003af70c1b9b4676d6d80821e2307b42bf17619ff2de2a196b23cab` | PASS |
+| `experiment_manifest.json` | — | 23038 | `0ba14091efad105b65e3810cd28724c640ff1039e16e6da828e460184843202c` | PASS |
+| `historical_reconciliation.csv` | 24 | 5387 | `261a77c148f8583aff3a382edfa559e8baac83088a39eb61da933bbf0e8840e8` | PASS |
+| `monitoring/README.md` | — | 2639 | `d013b7af705e09b3e615203a707fa1228bb5a396984fca46ae95fe979037c466` | PASS |
+| `monitoring/extended_history_365d.csv` | 8640 | 1974547 | `795a823c9206efa1c627848d84b54062ebef08531af69d35312838dc0e0b5e5c` | PASS |
+| `monitoring/extended_history_90d.csv` | 8640 | 1960465 | `81a52073a3ed6f507a9fec7f3491c657b81b28d7e55f590cb5332c2b42ce0e40` | PASS |
+| `monitoring/policy_history_365d.csv` | 8640 | 840863 | `4cf508d0f2803761bef05f273ff9baaa71bb998ab9ac89c77a78ef3f105be9c9` | PASS |
+| `monitoring/policy_history_90d.csv` | 8640 | 845886 | `9772e7f23355789b52dc51923b6e571a4aaa2fe0fd5757cfcf808b56eb221a36` | PASS |
+| `provenance/controlled_parity.json` | 4 | 733 | `e866fc92e2bd336da922ce472d658f592d96e58e46db994632b6acec835d5a52` | PASS |
+| `provenance/dataset_manifest.json` | — | 8910 | `2d96ff038f45418781cf1758797881fb590953e4a24caa86ec750f254871f547` | PASS |
+| `provenance/environment.txt` | — | 4083 | `995b69c6a7e7a34b8218a8066ce1ea19dc99845604ff2c82edd291cb06a7993b` | PASS |
+| `provenance/executed_runner.py` | — | 26203 | `89bb0ef8b92524e048238a02406b7ec1610e4c4d65e58bab0703fd3405384630` | PASS |
+| `provenance/execution_summary.json` | — | 1259 | `bdd3eb2a9691bd582a94ba20ecaabcda1ef3f47c0643353c00f11f7c93e4f276` | PASS |
+| `provenance/git_start.json` | — | 14519 | `2863e28cf0cac61fcfce957b8a467fa2307354b2e762f5bead55549e594cbe23` | PASS |
+| `provenance/historical_beijing_full_precision.json` | 24 | 34857 | `df38e374300b05c99b13c9a483a96dd0312ddd081e63c81a45bf64842215f744` | PASS |
+| `provenance/independent_reconciliation.json` | — | 13167 | `7280678ab01ed3505aa9f7919899a2f060ec6ecae3e10939b05549c34c92a529` | PASS |
+| `provenance/instrumentation.patch` | — | 8054 | `8f17c32de65181b906e04830c78abb583d44c67cbbe68c210c806ab3f0ba6fa9` | PASS |
+| `provenance/monitoring_contract.json` | — | 1443 | `907792cf9269807b616ccaeeecec9e3175dd16d8e8c7e90db03425d183e0914d` | PASS |
+| `provenance/notebook.patch` | — | 2517 | `05f69aebfccd1f4cb4e8f615267645e3ca036a86b8b85542573d20fc38494159` | PASS |
+| `provenance/notebook_validation.json` | — | 385 | `9e9433e238ae9d286cd45e48c301097bad8ac9411f6ae0a8c967071313cbb673` | PASS |
+| `provenance/pip-check.log` | — | 30 | `9261363b733079a641c2e4cc9bc46ffa1d8336945a87f807b6cf68847dbc9b09` | PASS |
+| `provenance/prior_checkpoint_verification.json` | 2 | 334 | `10ed07cf7465f22c947a4f90da78aad66639b80ac511330ea1870b69729d2792` | PASS |
+| `provenance/pytest.log` | — | 1570 | `c0e40679e1cc0eba1eb7d30286847fa202ff10c21097b23efd3c22cd254b971c` | PASS |
+| `provenance/recovery_audit.json` | — | 9456 | `06ec904d9ec3986f5f1ee17152bc35459ab6356675cca1eb7346ff13170ec44a` | PASS |
+| `provenance/regression.json` | — | 674 | `21c09ef66a55a09a3021947551a58d05eafba4011d489fb516f8f74f8113e763` | PASS |
+| `provenance/replay.log` | — | 2472 | `9702f64e533abc465ffdda8ab7f494c3dc5204c650c5b8355e2fc078874a46c6` | PASS |
+| `provenance/ruff-format.log` | — | 27 | `4327c987299d88b4f4a357992babe2c2d610c2ee6ae4106455f5eda8158364cc` | PASS |
+| `provenance/ruff-lint.log` | — | 19 | `82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18` | PASS |
+| `provenance/source_hashes.json` | — | 1255 | `3b17577ab37303a7ca2da29e9f942bc46a3e576cbe4b872755d0e75157a56e47` | PASS |
+| `provenance/validation.json` | — | 2132 | `557044862694ff10fb07ea2e42ec87e3e3c51a12cb52bde57f99e8a75f99236c` | PASS |
+| `provenance/verify_delivery.py` | — | 12483 | `4fa340502203bdaf76af901d8afdf6ec85df6875513de90d6eacb9c0f4875754` | PASS |
+| `reproduce.py` | — | 26422 | `e313d969e2799b2bf6e4b4c0db32bf055c3ae8739733fd567e19304a4f698d6b` | PASS |
+
+Full inventory: `/home/trggonos/hkdn_backups/HKDN-T02-P016-R01-EXECUTION/delivery_inventory.csv`.
+
+Post-execution checkpoint directory: `/home/trggonos/hkdn_backups/HKDN-T02-P016-R01-POSTEXEC-20261210T025729Z`; source, prompt and actual execution evidence will be verified there before final handoff.
+
+P016: PASS (offline evidence and quality gates). Git delivery: READY FOR OWNER REVIEW. Final research matrix: NOT EXECUTED.
+
+Final sealed-package clean-kernel Run All: PASS, 52 cells/25 code cells, no cell errors; source SHA-256 `2418dce8d873604dc97e21b9fea66e60a79dad8bd6530da2b6f7d04b25a50bb7`. Aggregate acceptance rate independently reconciles to 8/99 = 8.080808%; by window, 90d is 0/49 and 365d is 8/50. No-update per-run acceptance rate is undefined/null because no attempt occurred.
+
+Post-execution checkpoint source/prompt/execution inventory and SHA256SUMS verification: PASS at `/home/trggonos/hkdn_backups/HKDN-T02-P016-R01-POSTEXEC-20261210T025729Z`. Final tracked diff check and empty-index check: PASS. No commit or push.
+
+
+## P016-R02 — Final verification and Git delivery
+
+### CASE 28.17 — Execution audit and delivery plan
+
+Owner explicitly authorizes verification, commit and ordinary push directly to
+`improve/task2-model-update-policies`. R02 starts at
+`b74dc0d80d08357374e1754d33f1e5d32355e812`, equal to fetched origin (0/0).
+Initial status/log/diff checks passed; eight tracked changes and the RC2 directory
+are present, with an empty index. No reset, rebase or merge was performed.
+
+Re-audit actual R01 records and execution receipts; independently reconcile
+prediction identities, outcomes, drift, CPU and monitoring histories. Re-run
+clean-kernel notebook, full/targeted pytest, Ruff lint/format, pip check and both
+evaluators in the existing .venv; verify protected bytes, sealed RC2 checksums,
+portable archive and GitHub file-size limits. Keep the sealed RC2 unchanged.
+Record results here before explicit staging, review the entire index, then
+commit/push only after every mandatory offline gate passes. Verify remote SHA,
+pushed artifact inventory/accessibility and a post-delivery recovery checkpoint.
+No Elec2 experiment or final research matrix is authorized or executed.
+
+R02 validation evidence directory: `/home/trggonos/hkdn_backups/HKDN-T02-P016-R02-VERIFY-20261210T122859Z`.
+Status: mandatory gates IN PROGRESS; Git delivery NOT RUN.
+
+### CASE 28.18 — Actual execution, provenance and monitoring: PASS
+
+R02 independently read both prediction tables, both run tables, all run metadata,
+99 attempt rows and 53 drift rows. Result: 24 distinct configurations,
+181344 prediction records, 7556 exact common identities per run (90672/window).
+All four formerly missing 90d/0h configurations are new P016 executions.
+All 24 prediction sets match their external execution receipts exactly after
+UTC timestamp normalization; all non-time values match exactly. The 19 new
+metadata receipts match all original keys, runner/environment/source/configuration
+hashes, predictions and attempt records. All 53 drift rows match receipts.
+Five retained No update runs preserve original RC1 metadata and CPU; the 365d/0h
+P012 run remains explicitly reconstructed. No original P010 rows were fabricated.
+No experiment needed continuation or rerun; no CPU was borrowed across executions.
+
+Outcome reconciliation: 99 attempts = 8 accepted + 91 rejected + 0 failed;
+53 drift events. Actual execution timestamps, simulation timestamps, admitted
+training/validation extrema, sample counts and identity hashes are present.
+Failed outcomes are covered by regression tests; there are no failed matrix
+executions to invent. Candidate evaluation failures remain distinct from rejection.
+
+New-execution CPU seconds, independently summed from matching events/metadata:
+fit 134.290613554; replay candidate evaluation 12.323272866; whole attempt
+433.019387835. Residual overhead 286.405501415; fit/evaluation are nested scopes.
+Initial training 82.133607802 (fit component 24.733123825); initial plus updates
+515.152995637; total replay 787.969659907. Retained runs separately contribute
+28.842949712 initial and 97.124850810 replay CPU; initial fit CPU stays null.
+
+PR #66 was queried through GitHub again: open at unchanged
+`c44a41aaac7c9d924d787d3e8e234c7725f7cd2d`. Its strict validator accepted both
+8640-row nine-column histories, and its snapshot summary accepted all 24 runs.
+Independent reconciliation checked errors after label availability and every
+hour's attempts, accepted/rejected/failed outcomes, fit/evaluation/attempt CPU
+and drift across all 17280 extended-history rows. Importer compatibility PASS;
+live database/OTel/dashboard integration remains NOT RUN and outside delivery.
+
+### CASE 28.19 — Historical evidence and protected implementation: PASS
+
+All 11 baseline CSVs were byte-compared against `06e43e2`; all 33 RC1 files
+were byte-compared against `b74dc0d`, including exact inventory equality.
+RC1 `sha256sum -c SHA256SUMS`: 32/32 PASS. RC2: 53/53 PASS, covering all files
+except the checksum inventory itself; actual package inventory is exactly 54 files.
+Manifest paths, SHA-256, byte sizes, CSV record counts and field widths agree.
+All 174 previously tracked files outside the explicit eight-file change allowlist
+were byte-compared to `b74dc0d`: unchanged. This protects Task 1, official trainer,
+evaluator, teammate implementations and tracked production configuration.
+Original 50 notebook cells and notebook metadata are unchanged; two RC2 evidence
+cells are appended. Elec2 experiments and the final research matrix were NOT RUN.
+
+### CASE 28.20 — Fresh final quality gates: PASS
+
+Existing environment: `.venv/bin/python`, Python 3.11.11. Actual R02 commands:
+
+- Clean-kernel notebook via external `run_notebook.py`: PASS, 52 cells,
+  25 code cells, zero cell errors; both reproduction flags false. Source SHA-256
+  `2418dce8d873604dc97e21b9fea66e60a79dad8bd6530da2b6f7d04b25a50bb7`.
+  One IPKernelApp warning about local TCP transport without encryption.
+- `.venv/bin/python -m pytest -q -p no:cacheprovider`: 443 passed,
+  2 warnings, 15.78s; zero failed/skipped. Warnings: existing MLflow predict
+  type hints and Starlette/httpx TestClient deprecation.
+- Same pytest command with `tests/test_update_policies.py`,
+  `tests/test_beijing_update_policies.py`, `tests/test_elec2_update_policies.py`:
+  200 passed, 1 MLflow warning, 8.00s; zero failed/skipped. This is broader
+  than the R01 189-test selection; it includes instrumentation failure/CPU tests.
+  Elec2 unit regression is separate from an Elec2 research experiment.
+- `.venv/bin/ruff check .`: PASS; `.venv/bin/ruff format --check .`:
+  PASS, 96 files already formatted.
+- `.venv/bin/python -m pip check`: PASS, no broken requirements.
+- Existing `evaluate.py` for each 90d/365d package with cutoff
+  `2015-11-30T23:00:00Z`, full-matrix mode: PASS, 12 configurations and
+  90672 scored rows/window, 7556 common identities/run. Recomputed
+  `metrics_by_run.csv` and `metrics_summary.csv` match sealed RC2 exactly.
+- Package independent verifier, additional all-hour extended-history checker,
+  CPU/outcome/provenance reconciliation, baseline/RC1/RC2 checksums: PASS.
+- `git diff --check`: PASS. Explicit inventory credential-pattern/symlink scan:
+  PASS. No credentials, archives, private backups or unrelated paths included.
+
+No R02 mandatory gate failed. Existing historical provenance gaps and missing
+retained initial fit CPU remain explicit limitations; integrated-main and live
+monitoring tests are NOT RUN, with no claim that these separate tasks passed.
+The sealed R01 manifest/validation status records its original pre-delivery
+snapshot; this R02 journal supersedes that snapshot for current delivery status.
+
+RC2 is unchanged: 54 files, 40265625 bytes; largest file
+`beijing/90d/development_predictions.csv` is 17029441 bytes. All delivery files
+are below GitHub's 50 MiB warning/100 MiB hard file limits, rechecked against
+[GitHub documentation](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github).
+Git storage before staging: 24.36 MiB loose + 9.38 MiB packed. No LFS required.
+Portable archive: `/home/trggonos/hkdn_backups/HKDN-T02-P016-R01-EXECUTION/AI_MONITORING_HANDOFF_RC2.tar.gz`,
+4396455 bytes, SHA-256
+`e917fda78e9dc079a6e0e5499b9c83faff2a6a185cb1a4d93640716df8d6daad`.
+All 54 archive members match the working package byte-for-byte, with exact inventory.
+
+### CASE 28.21–28.22 — Authorized Git delivery inventory and remote gate
+
+All mandatory offline gates passed before staging. Stage exactly the following
+62 verified paths, check cached whitespace/stat/name inventory and compare staged
+blobs with verified working bytes before the authorized commit and ordinary push.
+Remote SHA equality, GitHub access and post-delivery recovery verification are
+performed after push and recorded in the external R02 delivery attestation and
+verified recovery checkpoint; no self-referential commit SHA is written here.
+No new branch, merge, force-push, PR or release tag is part of this delivery.
+
+```text
+docs/report_model_update_policies.md
+models/model_update_policies.ipynb
+models/reports/update_policies/v1.1.0-rc.2/README.md
+models/reports/update_policies/v1.1.0-rc.2/SHA256SUMS
+models/reports/update_policies/v1.1.0-rc.2/beijing/365d/development_drift_points.csv
+models/reports/update_policies/v1.1.0-rc.2/beijing/365d/development_metrics.csv
+models/reports/update_policies/v1.1.0-rc.2/beijing/365d/development_predictions.csv
+models/reports/update_policies/v1.1.0-rc.2/beijing/365d/development_runs.csv
+models/reports/update_policies/v1.1.0-rc.2/beijing/365d/development_training_diagnostics.csv
+models/reports/update_policies/v1.1.0-rc.2/beijing/365d/evaluator/evaluator.log
+models/reports/update_policies/v1.1.0-rc.2/beijing/365d/evaluator/metrics_by_run.csv
+models/reports/update_policies/v1.1.0-rc.2/beijing/365d/evaluator/metrics_summary.csv
+models/reports/update_policies/v1.1.0-rc.2/beijing/365d/retraining_events.csv
+models/reports/update_policies/v1.1.0-rc.2/beijing/365d/run_metadata.json
+models/reports/update_policies/v1.1.0-rc.2/beijing/90d/development_drift_points.csv
+models/reports/update_policies/v1.1.0-rc.2/beijing/90d/development_metrics.csv
+models/reports/update_policies/v1.1.0-rc.2/beijing/90d/development_predictions.csv
+models/reports/update_policies/v1.1.0-rc.2/beijing/90d/development_runs.csv
+models/reports/update_policies/v1.1.0-rc.2/beijing/90d/development_training_diagnostics.csv
+models/reports/update_policies/v1.1.0-rc.2/beijing/90d/evaluator/evaluator.log
+models/reports/update_policies/v1.1.0-rc.2/beijing/90d/evaluator/metrics_by_run.csv
+models/reports/update_policies/v1.1.0-rc.2/beijing/90d/evaluator/metrics_summary.csv
+models/reports/update_policies/v1.1.0-rc.2/beijing/90d/retraining_events.csv
+models/reports/update_policies/v1.1.0-rc.2/beijing/90d/run_metadata.json
+models/reports/update_policies/v1.1.0-rc.2/cpu_scope_metadata.json
+models/reports/update_policies/v1.1.0-rc.2/experiment_manifest.json
+models/reports/update_policies/v1.1.0-rc.2/historical_reconciliation.csv
+models/reports/update_policies/v1.1.0-rc.2/monitoring/README.md
+models/reports/update_policies/v1.1.0-rc.2/monitoring/extended_history_365d.csv
+models/reports/update_policies/v1.1.0-rc.2/monitoring/extended_history_90d.csv
+models/reports/update_policies/v1.1.0-rc.2/monitoring/policy_history_365d.csv
+models/reports/update_policies/v1.1.0-rc.2/monitoring/policy_history_90d.csv
+models/reports/update_policies/v1.1.0-rc.2/provenance/controlled_parity.json
+models/reports/update_policies/v1.1.0-rc.2/provenance/dataset_manifest.json
+models/reports/update_policies/v1.1.0-rc.2/provenance/environment.txt
+models/reports/update_policies/v1.1.0-rc.2/provenance/executed_runner.py
+models/reports/update_policies/v1.1.0-rc.2/provenance/execution_summary.json
+models/reports/update_policies/v1.1.0-rc.2/provenance/git_start.json
+models/reports/update_policies/v1.1.0-rc.2/provenance/historical_beijing_full_precision.json
+models/reports/update_policies/v1.1.0-rc.2/provenance/independent_reconciliation.json
+models/reports/update_policies/v1.1.0-rc.2/provenance/instrumentation.patch
+models/reports/update_policies/v1.1.0-rc.2/provenance/monitoring_contract.json
+models/reports/update_policies/v1.1.0-rc.2/provenance/notebook.patch
+models/reports/update_policies/v1.1.0-rc.2/provenance/notebook_validation.json
+models/reports/update_policies/v1.1.0-rc.2/provenance/pip-check.log
+models/reports/update_policies/v1.1.0-rc.2/provenance/prior_checkpoint_verification.json
+models/reports/update_policies/v1.1.0-rc.2/provenance/pytest.log
+models/reports/update_policies/v1.1.0-rc.2/provenance/recovery_audit.json
+models/reports/update_policies/v1.1.0-rc.2/provenance/regression.json
+models/reports/update_policies/v1.1.0-rc.2/provenance/replay.log
+models/reports/update_policies/v1.1.0-rc.2/provenance/ruff-format.log
+models/reports/update_policies/v1.1.0-rc.2/provenance/ruff-lint.log
+models/reports/update_policies/v1.1.0-rc.2/provenance/source_hashes.json
+models/reports/update_policies/v1.1.0-rc.2/provenance/validation.json
+models/reports/update_policies/v1.1.0-rc.2/provenance/verify_delivery.py
+models/reports/update_policies/v1.1.0-rc.2/reproduce.py
+models/update_policies/adapters.py
+models/update_policies/beijing.py
+models/update_policies/evaluation.py
+models/update_policies/replay.py
+tests/test_beijing_update_policies.py
+tests/test_update_policies.py
+```
+
+Staging note: the generic `*.log` ignore rule refused seven explicitly listed
+RC2 evidence logs on the first `git add`; the other 55 paths were staged.
+The seven already verified, checksummed logs were added by exact path with
+`git add -f --`; no ignore rule was changed and no unrelated log was staged.
+This was a staging correction, with no experimental/quality-gate failure.

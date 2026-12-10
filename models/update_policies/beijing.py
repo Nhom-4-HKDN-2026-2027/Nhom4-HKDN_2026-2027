@@ -266,6 +266,7 @@ class BeijingTrainer(TrainerAdapter):
     ):
         from models.train import FEATURES, train_model
 
+        self.last_fit_cpu_seconds = None
         if tuple(FEATURES) != self.feature_schema:
             raise ValueError("Official trainer schema mismatch")
 
@@ -351,6 +352,7 @@ class BeijingTrainer(TrainerAdapter):
         }
 
         result = train_model(data, config)
+        self.last_fit_cpu_seconds = result["metrics"]["train_cpu_seconds"]
 
         if result["train_samples"] != len(training):
             raise ValueError("Official trainer changed training population")

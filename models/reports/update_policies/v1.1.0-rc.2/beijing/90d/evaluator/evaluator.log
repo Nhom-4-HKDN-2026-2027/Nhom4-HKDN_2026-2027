@@ -1,0 +1,40 @@
+Beijing PM2.5 runs evaluated: 12
+Experiment matrix: 4 policies x 3 label delays x 1 seed = 12 runs
+Seed(s): [42]
+Dataset end / label-availability cutoff (UTC): 2015-11-30 23:00:00+00:00
+Latest eligible forecast timestamp (UTC): 2015-11-27 23:00:00+00:00
+Rule: exclude the final 72 forecast-hours from ALL label-delay settings.
+Common-sample rule: intersect prediction_id across all 12 policy/delay combinations.
+Scored prediction rows: 90672
+
+=== Per-run metrics; forecast quality compared with Persistence, policy CPU reported independently ===
+          policy  label_delay_hours  seed  n_scored     mae    rmse  persistence_mae  persistence_rmse  retrain_count  initial_train_cpu_seconds  retrain_cpu_seconds  total_cpu_seconds
+ Drift-triggered                  0    42      7556 10.4872 17.0338           9.7074           16.2761              5                     2.0004              11.4187            13.4191
+       No update                  0    42      7556 10.4872 17.0338           9.7074           16.2761              0                     3.7367               0.0000             3.7367
+Periodic + drift                  0    42      7556 10.4872 17.0338           9.7074           16.2761              8                     2.3957              20.5396            22.9353
+          Weekly                  0    42      7556 10.4872 17.0338           9.7074           16.2761              4                     2.0449               8.2917            10.3366
+ Drift-triggered                 24    42      7556 10.4326 17.0273           9.7074           16.2761              4                     2.5828               9.7843            12.3672
+       No update                 24    42      7556 10.4326 17.0273           9.7074           16.2761              0                     3.6522               0.0000             3.6522
+Periodic + drift                 24    42      7556 10.4326 17.0273           9.7074           16.2761              8                     2.3590              17.0135            19.3724
+          Weekly                 24    42      7556 10.4326 17.0273           9.7074           16.2761              4                     2.4934               9.1462            11.6396
+ Drift-triggered                 72    42      7556 10.4237 16.9825           9.7074           16.2761              4                     2.4068               8.3546            10.7614
+       No update                 72    42      7556 10.4237 16.9825           9.7074           16.2761              0                     3.9781               0.0000             3.9781
+Periodic + drift                 72    42      7556 10.4237 16.9825           9.7074           16.2761              8                     2.0708              17.3830            19.4538
+          Weekly                 72    42      7556 10.4237 16.9825           9.7074           16.2761              4                     1.9758               9.1643            11.1401
+
+=== Descriptive summary by policy and label delay (single seed; standard deviation omitted) ===
+          policy  label_delay_hours  n_scored     mae    rmse  persistence_mae  persistence_rmse  mae_delta_vs_persistence  rmse_delta_vs_persistence  retrain_count  initial_train_cpu_seconds  retrain_cpu_seconds  total_cpu_seconds
+ Drift-triggered                  0 7556.0000 10.4872 17.0338           9.7074           16.2761                    0.7798                     0.7577         5.0000                     2.0004              11.4187            13.4191
+ Drift-triggered                 24 7556.0000 10.4326 17.0273           9.7074           16.2761                    0.7252                     0.7512         4.0000                     2.5828               9.7843            12.3672
+ Drift-triggered                 72 7556.0000 10.4237 16.9825           9.7074           16.2761                    0.7164                     0.7064         4.0000                     2.4068               8.3546            10.7614
+       No update                  0 7556.0000 10.4872 17.0338           9.7074           16.2761                    0.7798                     0.7577         0.0000                     3.7367               0.0000             3.7367
+       No update                 24 7556.0000 10.4326 17.0273           9.7074           16.2761                    0.7252                     0.7512         0.0000                     3.6522               0.0000             3.6522
+       No update                 72 7556.0000 10.4237 16.9825           9.7074           16.2761                    0.7164                     0.7064         0.0000                     3.9781               0.0000             3.9781
+Periodic + drift                  0 7556.0000 10.4872 17.0338           9.7074           16.2761                    0.7798                     0.7577         8.0000                     2.3957              20.5396            22.9353
+Periodic + drift                 24 7556.0000 10.4326 17.0273           9.7074           16.2761                    0.7252                     0.7512         8.0000                     2.3590              17.0135            19.3724
+Periodic + drift                 72 7556.0000 10.4237 16.9825           9.7074           16.2761                    0.7164                     0.7064         8.0000                     2.0708              17.3830            19.4538
+          Weekly                  0 7556.0000 10.4872 17.0338           9.7074           16.2761                    0.7798                     0.7577         4.0000                     2.0449               8.2917            10.3366
+          Weekly                 24 7556.0000 10.4326 17.0273           9.7074           16.2761                    0.7252                     0.7512         4.0000                     2.4934               9.1462            11.6396
+          Weekly                 72 7556.0000 10.4237 16.9825           9.7074           16.2761                    0.7164                     0.7064         4.0000                     1.9758               9.1643            11.1401
+
+CSV outputs saved to: /home/trggonos/project/Nhom4-HKDN_2026-2027/models/reports/update_policies/v1.1.0-rc.2/beijing/90d/evaluator

@@ -246,6 +246,10 @@ def test_official_beijing_periodic_replay():
         assert event.training_succeeded
         assert event.training_ids
         assert event.validation_ids
+        assert event.fit_cpu_seconds is not None
+        assert event.fit_cpu_seconds >= 0
+        assert event.candidate_evaluation_cpu_seconds is not None
+        assert event.cpu_seconds >= (event.fit_cpu_seconds + event.candidate_evaluation_cpu_seconds)
 
         assert not (set(event.training_ids) & set(event.validation_ids))
 

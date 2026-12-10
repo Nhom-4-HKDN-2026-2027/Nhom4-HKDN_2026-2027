@@ -1,0 +1,500 @@
+{
+  "release_candidate": "v1.1.0-rc.2",
+  "prompt_id": "HKDN-T02-MUP-P016-R01",
+  "status": "P016: PASS \u2014 READY FOR OWNER REVIEW",
+  "source_revision": "b74dc0d80d08357374e1754d33f1e5d32355e812",
+  "executed_runner": "provenance/executed_runner.py",
+  "reproduction_runner_sha256": "e313d969e2799b2bf6e4b4c0db32bf055c3ae8739733fd567e19304a4f698d6b",
+  "source_patch": "provenance/instrumentation.patch",
+  "source_patch_sha256": "8f17c32de65181b906e04830c78abb583d44c67cbbe68c210c806ab3f0ba6fa9",
+  "notebook_sha256": "2418dce8d873604dc97e21b9fea66e60a79dad8bd6530da2b6f7d04b25a50bb7",
+  "baseline_revision": "06e43e2e8c811dc8316879db850576b62644be38",
+  "monitoring_revision": "c44a41aaac7c9d924d787d3e8e234c7725f7cd2d",
+  "dataset_manifest_raw_sha256": "2d96ff038f45418781cf1758797881fb590953e4a24caa86ec750f254871f547",
+  "dataset_manifest_copy": "provenance/dataset_manifest.json (normalized JSON; its file checksum is listed separately)",
+  "period_utc": "2015-11-01T00:00:00Z/2015-12-01T00:00:00Z",
+  "forecast_cutoff_utc": "2015-11-27T23:00:00Z",
+  "label_cutoff_utc": "2015-11-30T23:00:00Z",
+  "summary": {
+    "runs": 24,
+    "new_runs": 19,
+    "retained_runs": 5,
+    "original_p011_retained": 4,
+    "reconstructed_p012_retained": 1,
+    "predictions": 181344,
+    "common_population": 7556,
+    "attempts": 99,
+    "accepted": 8,
+    "rejected": 91,
+    "failed": 0,
+    "drift_events": 53,
+    "max_abs_historical_mae_delta": 1.7763568394002505e-15,
+    "max_abs_historical_rmse_delta": 1.7763568394002505e-15,
+    "cpu_by_provenance": {
+      "new P016 execution": {
+        "fit_cpu_seconds": 134.29061355400006,
+        "candidate_evaluation_cpu_seconds": 12.323272866000117,
+        "update_attempt_cpu_seconds": 433.01938783499986,
+        "initial_training_cpu": 82.1336078019999,
+        "initial_fit_cpu_seconds": 24.733123824999975,
+        "initial_plus_update_cpu_seconds": 515.1529956369998,
+        "replay_cpu": 787.9696599069999,
+        "additional_attempt_overhead_cpu_seconds": 286.40550141499966
+      },
+      "reused RC1 no-update": {
+        "fit_cpu_seconds": 0.0,
+        "candidate_evaluation_cpu_seconds": 0.0,
+        "update_attempt_cpu_seconds": 0.0,
+        "initial_training_cpu": 28.842949712,
+        "initial_fit_cpu_seconds": null,
+        "initial_plus_update_cpu_seconds": 28.842949712,
+        "replay_cpu": 97.12485081,
+        "additional_attempt_overhead_cpu_seconds": 0.0
+      }
+    }
+  },
+  "monitoring_experiment_ids": [
+    "nov2015_ai_rc2_90d",
+    "nov2015_ai_rc2_365d"
+  ],
+  "configuration_experiment_ids": [
+    "nov2015_ai_rc2_w90_d0_no_update",
+    "nov2015_ai_rc2_w90_d0_weekly",
+    "nov2015_ai_rc2_w90_d0_drift",
+    "nov2015_ai_rc2_w90_d0_hybrid",
+    "nov2015_ai_rc2_w90_d24_no_update",
+    "nov2015_ai_rc2_w90_d24_weekly",
+    "nov2015_ai_rc2_w90_d24_drift",
+    "nov2015_ai_rc2_w90_d24_hybrid",
+    "nov2015_ai_rc2_w90_d72_no_update",
+    "nov2015_ai_rc2_w90_d72_weekly",
+    "nov2015_ai_rc2_w90_d72_drift",
+    "nov2015_ai_rc2_w90_d72_hybrid",
+    "nov2015_ai_rc2_w365_d0_no_update",
+    "nov2015_ai_rc2_w365_d0_weekly",
+    "nov2015_ai_rc2_w365_d0_drift",
+    "nov2015_ai_rc2_w365_d0_hybrid",
+    "nov2015_ai_rc2_w365_d24_no_update",
+    "nov2015_ai_rc2_w365_d24_weekly",
+    "nov2015_ai_rc2_w365_d24_drift",
+    "nov2015_ai_rc2_w365_d24_hybrid",
+    "nov2015_ai_rc2_w365_d72_no_update",
+    "nov2015_ai_rc2_w365_d72_weekly",
+    "nov2015_ai_rc2_w365_d72_drift",
+    "nov2015_ai_rc2_w365_d72_hybrid"
+  ],
+  "original_p010_predictions_recovered": false,
+  "rc1": "Preserved unchanged, all 33 files; Elec2 evidence remains there",
+  "final_research_matrix": "NOT EXECUTED",
+  "git_delivery": "READY FOR OWNER REVIEW; no commit or push",
+  "known_limitations": [
+    "Original P010 predictions remain unavailable; new P016 executions replace missing evidence with new identities.",
+    "Five retained no-update initial fit-only CPU measurements are unavailable/null.",
+    "Official trainer internal validation CPU is not separately exposed; it is part of whole-attempt residual overhead.",
+    "Retained historical and new CPU are separate executions; hardware/load parity is not established for cross-execution CPU comparisons.",
+    "Monitoring DB import, Grafana changes, snapshot experiment/window/delay dimensions and live integration remain Phu-side work.",
+    "Integrated-main regression NOT RUN; final research approval and team acceptance pending."
+  ],
+  "quality_gates": {
+    "status": "P016: PASS \u2014 READY FOR OWNER REVIEW",
+    "full_pytest": "443 passed, 2 warnings",
+    "targeted_pytest": "189 passed, 1 warning",
+    "ruff_lint": "PASS",
+    "ruff_format": "PASS (96 files)",
+    "pip_check": "PASS",
+    "evaluator_90d": "PASS 12 configurations, 7556 common predictions each",
+    "evaluator_365d": "PASS 12 configurations, 7556 common predictions each",
+    "baseline_preservation": "PASS 11 byte-identical CSVs",
+    "rc1_preservation": "PASS 33 files, SHA256SUMS verified",
+    "notebook": "PASS clean kernel, 52 cells, 25 code cells, existing .venv; final/reproduction flags disabled",
+    "instrumentation_parity": "PASS exact predictions, IDs, model fingerprints, populations, triggers, acceptance and drift",
+    "historical_reconciliation": "PASS max MAE/RMSE difference 1.78e-15; all counts and fingerprints agree",
+    "monitoring_importer": "PASS pinned PR66 strict validator on both 8640-row histories",
+    "independent_reconciliation": "PASS; see independent_reconciliation.json",
+    "timestamp_serialization": "UTC output normalized; original instants and non-time fields unchanged, original evaluator unmodified",
+    "integrated_main_regression": "NOT RUN",
+    "live_monitoring_database_or_otel": "NOT RUN",
+    "final_research_matrix": "NOT EXECUTED",
+    "notebook_warnings": [
+      "IPKernelApp local TCP transport warning; no notebook cell errors"
+    ],
+    "evaluator_derived_scored_predictions": "Retained externally; omitted redundant derived rows from package, all inputs and two metric outputs retained",
+    "source_patch_application": "PASS both zero-context patches reproduce current AI/tests/notebook bytes exactly from pre-execution source",
+    "git_diff_check": "PASS tracked and all new package files",
+    "credential_scan": "PASS no active local MinIO credential values found in package",
+    "artifact_size": {
+      "largest_path": "beijing/90d/development_predictions.csv",
+      "largest_bytes": 17029441,
+      "all_below_50_MiB": true,
+      "lfs_introduced": false,
+      "github_reference": "https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github"
+    }
+  },
+  "files": [
+    {
+      "path": "README.md",
+      "data_rows": null,
+      "bytes": 6899,
+      "sha256": "0049a7797a31fec5e345be7c34e49e6475cb05ab65d257359c0f5bc7f8731b41",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "beijing/365d/development_drift_points.csv",
+      "data_rows": 27,
+      "bytes": 27242,
+      "sha256": "de166fd155a078cdc7e526a36a1a25c21644f58920769be4b9f69bb97d250610",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "beijing/365d/development_metrics.csv",
+      "data_rows": 12,
+      "bytes": 13130,
+      "sha256": "a4fbf88be8d4acb0b96b508612dc84bbfb5ac570ebff0a8402169472ee9baa87",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "beijing/365d/development_predictions.csv",
+      "data_rows": 90672,
+      "bytes": 17005937,
+      "sha256": "fda80eb8354143c245f533397c9a38bea355b76045bf3f2888265ef8d1ba93a3",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "beijing/365d/development_runs.csv",
+      "data_rows": 12,
+      "bytes": 1244,
+      "sha256": "32dd539c6fa56903f83e333c5b2af1a162484675166dece46eb64f23abe3ca13",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "beijing/365d/development_training_diagnostics.csv",
+      "data_rows": 50,
+      "bytes": 39111,
+      "sha256": "826aacf75aefea56711e0a547e89b7b4f9b526cb6bff4e24102dc1c2545cf46d",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "beijing/365d/evaluator/evaluator.log",
+      "data_rows": null,
+      "bytes": 6171,
+      "sha256": "89fe0ef5c9f7b8b6e5ae178c41422d4399a3c683463047a8ea3d2ea2967e23c1",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "beijing/365d/evaluator/metrics_by_run.csv",
+      "data_rows": 12,
+      "bytes": 3085,
+      "sha256": "87ea7dd5db49eda84c63b891c4873b9bc10b2737a7ecdecd32b66c73169bf808",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "beijing/365d/evaluator/metrics_summary.csv",
+      "data_rows": 12,
+      "bytes": 2486,
+      "sha256": "2833a2dc6005809e34acaccad04c8fa806411f6e29931ce133b481208909ee67",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "beijing/365d/retraining_events.csv",
+      "data_rows": 50,
+      "bytes": 48001,
+      "sha256": "4e3fbcaeaed5cbe554157f9a862f873f94c6c03e8e3bf059b827b1e291bf1fe5",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "beijing/365d/run_metadata.json",
+      "data_rows": 12,
+      "bytes": 55884,
+      "sha256": "6a18a276b53f05f5ea4aff3878295c548972c6b0e9132788f94bb7be173f3ee4",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "beijing/90d/development_drift_points.csv",
+      "data_rows": 26,
+      "bytes": 26099,
+      "sha256": "e48298217711c5682c64a05bb1161d8faf584dd785a20b9bba91bd8718a040a9",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "beijing/90d/development_metrics.csv",
+      "data_rows": 12,
+      "bytes": 13113,
+      "sha256": "2bdecd72cf2e0c6d1e09d3c04a7b8c5289f667b6d999ab97e429b656a32730a4",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "beijing/90d/development_predictions.csv",
+      "data_rows": 90672,
+      "bytes": 17029441,
+      "sha256": "59973313d914ce495e90db18c28a0cb656d5cd0039c86f81d7ab08b688e5810b",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "beijing/90d/development_runs.csv",
+      "data_rows": 12,
+      "bytes": 1244,
+      "sha256": "018440db163acbd7c95dde49c462a7fd2a8e79be263a7ee1c4f902fb43c45db0",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "beijing/90d/development_training_diagnostics.csv",
+      "data_rows": 49,
+      "bytes": 37516,
+      "sha256": "363b17a7737fc077b661b2b64e3d000f3972eda3c5cda711f84b390ae832f2b4",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "beijing/90d/evaluator/evaluator.log",
+      "data_rows": null,
+      "bytes": 6196,
+      "sha256": "068636e5b7cdf8340d031cbc0adb0b20e00614814d124a3c5f835a4d5bb29a4f",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "beijing/90d/evaluator/metrics_by_run.csv",
+      "data_rows": 12,
+      "bytes": 3064,
+      "sha256": "643a477b2b4a3ed6b2617964d43a24dc888c22a28cde72f4642b9d4eccccc6e1",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "beijing/90d/evaluator/metrics_summary.csv",
+      "data_rows": 12,
+      "bytes": 2462,
+      "sha256": "0acbfdf5749c3a8ee6ef17a0da61c5457f3a061aea87ebb1b4559630a8720c92",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "beijing/90d/retraining_events.csv",
+      "data_rows": 49,
+      "bytes": 46227,
+      "sha256": "419e2a22de6e8f52ec3a74c905c76172df01df9851fa0587ab3517ad4333c6ee",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "beijing/90d/run_metadata.json",
+      "data_rows": 12,
+      "bytes": 56865,
+      "sha256": "8679b4faafe59d6211ef18fa378bafbfd13e83429d018d8d4b5686d4ad671486",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "cpu_scope_metadata.json",
+      "data_rows": null,
+      "bytes": 3122,
+      "sha256": "01a244406003af70c1b9b4676d6d80821e2307b42bf17619ff2de2a196b23cab",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "historical_reconciliation.csv",
+      "data_rows": 24,
+      "bytes": 5387,
+      "sha256": "261a77c148f8583aff3a382edfa559e8baac83088a39eb61da933bbf0e8840e8",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "monitoring/README.md",
+      "data_rows": null,
+      "bytes": 2639,
+      "sha256": "d013b7af705e09b3e615203a707fa1228bb5a396984fca46ae95fe979037c466",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "monitoring/extended_history_365d.csv",
+      "data_rows": 8640,
+      "bytes": 1974547,
+      "sha256": "795a823c9206efa1c627848d84b54062ebef08531af69d35312838dc0e0b5e5c",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "monitoring/extended_history_90d.csv",
+      "data_rows": 8640,
+      "bytes": 1960465,
+      "sha256": "81a52073a3ed6f507a9fec7f3491c657b81b28d7e55f590cb5332c2b42ce0e40",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "monitoring/policy_history_365d.csv",
+      "data_rows": 8640,
+      "bytes": 840863,
+      "sha256": "4cf508d0f2803761bef05f273ff9baaa71bb998ab9ac89c77a78ef3f105be9c9",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "monitoring/policy_history_90d.csv",
+      "data_rows": 8640,
+      "bytes": 845886,
+      "sha256": "9772e7f23355789b52dc51923b6e571a4aaa2fe0fd5757cfcf808b56eb221a36",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "provenance/controlled_parity.json",
+      "data_rows": 4,
+      "bytes": 733,
+      "sha256": "e866fc92e2bd336da922ce472d658f592d96e58e46db994632b6acec835d5a52",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "provenance/dataset_manifest.json",
+      "data_rows": null,
+      "bytes": 8910,
+      "sha256": "2d96ff038f45418781cf1758797881fb590953e4a24caa86ec750f254871f547",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "provenance/environment.txt",
+      "data_rows": null,
+      "bytes": 4083,
+      "sha256": "995b69c6a7e7a34b8218a8066ce1ea19dc99845604ff2c82edd291cb06a7993b",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "provenance/executed_runner.py",
+      "data_rows": null,
+      "bytes": 26203,
+      "sha256": "89bb0ef8b92524e048238a02406b7ec1610e4c4d65e58bab0703fd3405384630",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "provenance/execution_summary.json",
+      "data_rows": null,
+      "bytes": 1259,
+      "sha256": "bdd3eb2a9691bd582a94ba20ecaabcda1ef3f47c0643353c00f11f7c93e4f276",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "provenance/git_start.json",
+      "data_rows": null,
+      "bytes": 14519,
+      "sha256": "2863e28cf0cac61fcfce957b8a467fa2307354b2e762f5bead55549e594cbe23",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "provenance/historical_beijing_full_precision.json",
+      "data_rows": 24,
+      "bytes": 34857,
+      "sha256": "df38e374300b05c99b13c9a483a96dd0312ddd081e63c81a45bf64842215f744",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "provenance/independent_reconciliation.json",
+      "data_rows": null,
+      "bytes": 13167,
+      "sha256": "7280678ab01ed3505aa9f7919899a2f060ec6ecae3e10939b05549c34c92a529",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "provenance/instrumentation.patch",
+      "data_rows": null,
+      "bytes": 8054,
+      "sha256": "8f17c32de65181b906e04830c78abb583d44c67cbbe68c210c806ab3f0ba6fa9",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "provenance/monitoring_contract.json",
+      "data_rows": null,
+      "bytes": 1443,
+      "sha256": "907792cf9269807b616ccaeeecec9e3175dd16d8e8c7e90db03425d183e0914d",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "provenance/notebook.patch",
+      "data_rows": null,
+      "bytes": 2517,
+      "sha256": "05f69aebfccd1f4cb4e8f615267645e3ca036a86b8b85542573d20fc38494159",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "provenance/notebook_validation.json",
+      "data_rows": null,
+      "bytes": 385,
+      "sha256": "9e9433e238ae9d286cd45e48c301097bad8ac9411f6ae0a8c967071313cbb673",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "provenance/pip-check.log",
+      "data_rows": null,
+      "bytes": 30,
+      "sha256": "9261363b733079a641c2e4cc9bc46ffa1d8336945a87f807b6cf68847dbc9b09",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "provenance/prior_checkpoint_verification.json",
+      "data_rows": 2,
+      "bytes": 334,
+      "sha256": "10ed07cf7465f22c947a4f90da78aad66639b80ac511330ea1870b69729d2792",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "provenance/pytest.log",
+      "data_rows": null,
+      "bytes": 1570,
+      "sha256": "c0e40679e1cc0eba1eb7d30286847fa202ff10c21097b23efd3c22cd254b971c",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "provenance/recovery_audit.json",
+      "data_rows": null,
+      "bytes": 9456,
+      "sha256": "06ec904d9ec3986f5f1ee17152bc35459ab6356675cca1eb7346ff13170ec44a",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "provenance/regression.json",
+      "data_rows": null,
+      "bytes": 674,
+      "sha256": "21c09ef66a55a09a3021947551a58d05eafba4011d489fb516f8f74f8113e763",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "provenance/replay.log",
+      "data_rows": null,
+      "bytes": 2472,
+      "sha256": "9702f64e533abc465ffdda8ab7f494c3dc5204c650c5b8355e2fc078874a46c6",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "provenance/ruff-format.log",
+      "data_rows": null,
+      "bytes": 27,
+      "sha256": "4327c987299d88b4f4a357992babe2c2d610c2ee6ae4106455f5eda8158364cc",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "provenance/ruff-lint.log",
+      "data_rows": null,
+      "bytes": 19,
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "provenance/source_hashes.json",
+      "data_rows": null,
+      "bytes": 1255,
+      "sha256": "3b17577ab37303a7ca2da29e9f942bc46a3e576cbe4b872755d0e75157a56e47",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "provenance/validation.json",
+      "data_rows": null,
+      "bytes": 2132,
+      "sha256": "557044862694ff10fb07ea2e42ec87e3e3c51a12cb52bde57f99e8a75f99236c",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "provenance/verify_delivery.py",
+      "data_rows": null,
+      "bytes": 12483,
+      "sha256": "4fa340502203bdaf76af901d8afdf6ec85df6875513de90d6eacb9c0f4875754",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    },
+    {
+      "path": "reproduce.py",
+      "data_rows": null,
+      "bytes": 26422,
+      "sha256": "e313d969e2799b2bf6e4b4c0db32bf055c3ae8739733fd567e19304a4f698d6b",
+      "validation": "PASS; file-specific evidence in provenance/validation.json and independent_reconciliation.json"
+    }
+  ],
+  "inventory_note": "Payload files are indexed here. SHA256SUMS also covers this manifest; neither integrity file self-hashes. The external post-execution delivery inventory records every package file including both integrity files."
+}
