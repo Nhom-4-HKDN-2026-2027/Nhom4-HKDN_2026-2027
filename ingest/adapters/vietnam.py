@@ -1,4 +1,6 @@
-"""Read Vietnam PM2.5 observations and join weather for the same station and hour."""
+"""Read OpenAQ PM2.5 observations and join weather for the same station and hour."""
+
+from pathlib import Path
 
 import pandas as pd
 
@@ -16,7 +18,26 @@ def read_observations(settings, *, start_utc, end_utc) -> pd.DataFrame:
         )
     else:
         config = load_config(PROJECT_ROOT / settings["pipeline_config"])
-        _, pm, weather = load_or_fetch_vn_datasets(raw_dir=config.path("raw_dir"), config=config)
+        raw_dir_setting = settings.get("raw_dir")
+        raw_dir = (
+            (
+                Path(raw_dir_setting)
+                if Path(raw_dir_setting).is_absolute()
+                else PROJECT_ROOT / raw_dir_setting
+            )
+            if raw_dir_setting
+            else config.path("raw_dir")
+        )
+        fetch_kwargs = {}
+        if "cities" in settings:
+            fetch_kwargs["city_bboxes"] = settings["cities"]
+        if "country_iso" in settings:
+            fetch_kwargs["country_iso"] = settings["country_iso"]
+        _, pm, weather = load_or_fetch_vn_datasets(
+            raw_dir=raw_dir,
+            config=config,
+            **fetch_kwargs,
+        )
         completeness, _ = compute_completeness_and_gaps(pm, **config.metrics_kwargs())
         stations = select_usable_station_ids(completeness)
         pm = pm.loc[pm.station_id.isin(stations)]

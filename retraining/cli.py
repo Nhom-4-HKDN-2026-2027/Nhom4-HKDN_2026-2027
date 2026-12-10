@@ -16,6 +16,7 @@ from opentelemetry.sdk.resources import Resource
 from retraining.adapters import FeatureTableDataProvider, HttpServingReloader
 from retraining.config import RetrainingConfig
 from retraining.cooldown import FileCooldownStore
+from retraining.dispatcher import DriftEventDispatcher
 from retraining.evaluator import VerifyChampionEvaluator
 from retraining.metrics import (
     MetricsRunLogger,
@@ -108,6 +109,16 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Enable OTLP metrics with the actual policy name for this run",
     )
+    parser.add_argument(
+        "--drift-events-file",
+        default=None,
+        help="Optional Watchdog drift_events.jsonl file to dispatch instead of a single request",
+    )
+    parser.add_argument(
+        "--drift-state-file",
+        default="logs/processed_drift_events.json",
+        help="JSON file tracking processed drift event IDs",
+    )
     return parser
 
 
@@ -183,47 +194,71 @@ def main(argv: list[str] | None = None) -> int:
         )
         trainer = ObservedTrainer(trainer, training_observer)
 
-    orchestrator = RetrainingOrchestrator(
-        config=config,
-        data_provider=FeatureTableDataProvider(args.input),
-        trainer=trainer,
-        registry=MlflowRegisterModelRegistry(tracking_uri=tracking_uri, env=runtime_env),
-        evaluator=VerifyChampionEvaluator(env=runtime_env),
-        serving=HttpServingReloader(serving_url=serving_url),
-        cooldown_store=FileCooldownStore(args.cooldown_file),
-        run_logger=run_logger,
-    )
-
-    trigger_type = TriggerType(args.trigger)
-    request = RetrainingRequest(
-        trigger_type=trigger_type,
-        requested_at=requested_at,
-        event_id=args.event_id,
-        trigger_retraining=args.trigger_retraining if trigger_type is TriggerType.DRIFT else None,
-    )
     try:
+        orchestrator = RetrainingOrchestrator(
+            config=config,
+            data_provider=FeatureTableDataProvider(args.input),
+            trainer=trainer,
+            registry=MlflowRegisterModelRegistry(tracking_uri=tracking_uri, env=runtime_env),
+            evaluator=VerifyChampionEvaluator(env=runtime_env),
+            serving=HttpServingReloader(serving_url=serving_url),
+            cooldown_store=FileCooldownStore(args.cooldown_file),
+            run_logger=run_logger,
+        )
+
+        if args.drift_events_file:
+            dispatcher = DriftEventDispatcher(orchestrator, state_file=args.drift_state_file)
+            outcomes = dispatcher.dispatch_file(args.drift_events_file)
+            print(
+                json.dumps(
+                    [
+                        {
+                            "run_id": o.run_id,
+                            "status": o.status.value,
+                            "promoted": o.promoted,
+                            "candidate_version": o.candidate_version,
+                            "champion_before": o.champion_before,
+                            "message": o.message,
+                        }
+                        for o in outcomes
+                    ],
+                    indent=2,
+                    ensure_ascii=False,
+                )
+            )
+            return 1 if any(o.status is RunStatus.FAILED for o in outcomes) else 0
+
+        trigger_type = TriggerType(args.trigger)
+        request = RetrainingRequest(
+            trigger_type=trigger_type,
+            requested_at=requested_at,
+            event_id=args.event_id,
+            trigger_retraining=args.trigger_retraining
+            if trigger_type is TriggerType.DRIFT
+            else None,
+        )
         outcome = orchestrator.run(request)
+        print(
+            json.dumps(
+                {
+                    "run_id": outcome.run_id,
+                    "status": outcome.status.value,
+                    "promoted": outcome.promoted,
+                    "candidate_version": outcome.candidate_version,
+                    "champion_before": outcome.champion_before,
+                    "message": outcome.message,
+                },
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
+        return 1 if outcome.status is RunStatus.FAILED else 0
     finally:
         if meter_provider is not None:
             try:
                 meter_provider.force_flush(timeout_millis=15000)
             finally:
                 meter_provider.shutdown(timeout_millis=15000)
-    print(
-        json.dumps(
-            {
-                "run_id": outcome.run_id,
-                "status": outcome.status.value,
-                "promoted": outcome.promoted,
-                "candidate_version": outcome.candidate_version,
-                "champion_before": outcome.champion_before,
-                "message": outcome.message,
-            },
-            indent=2,
-            ensure_ascii=False,
-        )
-    )
-    return 1 if outcome.status is RunStatus.FAILED else 0
 
 
 if __name__ == "__main__":

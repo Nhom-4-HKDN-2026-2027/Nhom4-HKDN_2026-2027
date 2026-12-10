@@ -252,6 +252,108 @@ def test_window_checks_hour_alignment_only_for_selected_rows(tmp_path):
         )
 
 
+def test_danang_source_uses_cities_from_sources_toml(tmp_path, monkeypatch):
+    from unittest.mock import Mock
+
+    import ingest.fetch_openaq as aq
+    import ingest.verify_vietnam_data as pipeline
+    from ingest.adapters import vietnam
+
+    (tmp_path / "ingest").mkdir()
+    (tmp_path / "ingest" / "vietnam_pipeline.toml").write_text(
+        '[pipeline]\nwindow_start_utc="2025-01-01T00:00:00Z"\n'
+        'window_end_utc="2025-01-02T00:00:00Z"\n'
+        'alive_cutoff_utc="2025-01-01T12:00:00Z"\n'
+        'sample_start_utc="2025-01-01T00:00:00Z"\n'
+        'sample_end_utc="2025-01-02T00:00:00Z"\n'
+    )
+    monkeypatch.setattr(vietnam, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setenv("OPENAQ_API_KEY", "dummy")
+
+    times = pd.date_range("2025-01-01T00:00:00Z", periods=24, freq="h")
+    hourly_results = [
+        {
+            "value": 18.5,
+            "period": {"datetimeFrom": {"utc": t.strftime("%Y-%m-%dT%H:%M:%SZ")}},
+            "parameter": {"id": 2, "units": "µg/m³"},
+            "coverage": {"percentComplete": 100},
+        }
+        for t in times
+    ]
+    locations_resp = Mock()
+    locations_resp.json.return_value = {
+        "results": [
+            {
+                "id": 101,
+                "name": "Hanoi Station",
+                "locality": "Hanoi",
+                "coordinates": {"latitude": 21.03, "longitude": 105.85},
+                "sensors": [{"id": 1001, "parameter": {"id": 2, "name": "pm25"}}],
+            },
+            {
+                "id": 102,
+                "name": "HCMC Station",
+                "locality": "Ho Chi Minh City",
+                "coordinates": {"latitude": 10.78, "longitude": 106.70},
+                "sensors": [{"id": 1002, "parameter": {"id": 2, "name": "pm25"}}],
+            },
+            {
+                "id": 103,
+                "name": "Da Nang Station",
+                "locality": "Da Nang",
+                "coordinates": {"latitude": 16.05, "longitude": 108.20},
+                "sensors": [{"id": 1003, "parameter": {"id": 2, "name": "pm25"}}],
+            },
+        ]
+    }
+    hourly_resp = Mock()
+    hourly_resp.json.return_value = {"results": hourly_results}
+
+    def fake_get(*, url, **kwargs):
+        return locations_resp if url.endswith("/locations") else hourly_resp
+
+    monkeypatch.setattr(aq, "_get_with_retry", fake_get)
+    weather = pd.DataFrame(
+        {
+            "city": "DaNang",
+            "station_id": 103,
+            "station_name": "Da Nang Station",
+            "latitude": 16.05,
+            "longitude": 108.20,
+            "event_time": times.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "temperature_c": 24.0,
+            "relative_humidity_pct": 80.0,
+            "wind_speed_m_s": 2.5,
+            "wind_direction_deg": 90.0,
+            "precipitation_mm": 0.0,
+        }
+    )
+    monkeypatch.setattr(pipeline, "fetch_usable_stations_weather_2yr", Mock(return_value=weather))
+
+    batch = load_observations("danang", CONFIG)
+    assert list(batch) == FEATURE_COLUMNS
+    assert len(batch) == 24
+    assert batch["station_id"].unique().tolist() == ["103"]
+    assert (tmp_path / "data" / "raw" / "danang" / "fetch_manifest.json").is_file()
+
+
+def test_invalid_city_bbox_rejected(tmp_path, monkeypatch, caplog):
+    import ingest.verify_vietnam_data as pipeline
+
+    monkeypatch.setenv("OPENAQ_API_KEY", "dummy")
+    monkeypatch.setattr(pipeline, "RAW_DIR", tmp_path / "raw")
+    pipeline_cfg = tmp_path / "vietnam.toml"
+    pipeline_cfg.write_text(f'[pipeline]\nraw_dir="{(tmp_path / "raw").as_posix()}"\n')
+    config = tmp_path / "sources.toml"
+    config.write_text(
+        f'[sources.badcity]\nadapter="vietnam"\npipeline_config="{pipeline_cfg.as_posix()}"\n'
+        "[sources.badcity.cities]\nBroken = [108.4, 15.9, 107.8, 16.3]\n"
+    )
+    with pytest.raises(ValueError, match="min_lon < max_lon"):
+        load_observations("badcity", config)
+    assert "data_quality_alert source=badcity" in caplog.text
+
+
 @pytest.mark.parametrize("checksums", [None, []])
 def test_malformed_beijing_manifest_alerts(monkeypatch, caplog, checksums):
     from ingest.adapters import beijing

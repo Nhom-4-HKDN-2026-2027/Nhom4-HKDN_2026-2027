@@ -1,9 +1,11 @@
-"""OpenAQ API v3 data fetcher and 2-year completeness/gap calculator for Hanoi and HCMC."""
+"""OpenAQ API v3 data fetcher and 2-year completeness/gap calculator."""
 
 from __future__ import annotations
 
 import logging
 import time
+import tomllib
+from collections.abc import Mapping
 from email.utils import parsedate_to_datetime
 from typing import Any
 
@@ -11,17 +13,46 @@ import numpy as np
 import pandas as pd
 import requests
 
+from ingest.pipeline_config import PROJECT_ROOT
+
 logger = logging.getLogger(__name__)
 
 OPENAQ_BASE_URL = "https://api.openaq.org/v3"
 VIETNAM_COUNTRY_ISO = "VN"
 VIETNAM_COUNTRY_ID = 56
 PM25_PARAMETER_ID = 2
+SOURCES_CONFIG_PATH = PROJECT_ROOT / "ingest" / "sources.toml"
 
-CITY_BBOXES: dict[str, tuple[float, float, float, float]] = {
-    "Hanoi": (105.2, 20.5, 106.1, 21.5),
-    "HCMC": (106.3, 10.3, 107.1, 11.2),
-}
+
+def _parse_city_bboxes(
+    raw_cities: Mapping[str, Any],
+) -> dict[str, tuple[float, float, float, float]]:
+    """Validate a mapping of city names to [min_lon, min_lat, max_lon, max_lat] bounding boxes."""
+    if not isinstance(raw_cities, Mapping) or not raw_cities:
+        raise ValueError("cities must be a non-empty mapping of city names to 4-coordinate boxes")
+    parsed: dict[str, tuple[float, float, float, float]] = {}
+    for city, box in raw_cities.items():
+        if not isinstance(city, str) or not city.strip():
+            raise ValueError(f"Invalid city name in cities config: {city!r}")
+        if not isinstance(box, (list, tuple)) or len(box) != 4:
+            raise ValueError(
+                f"City {city!r} bbox must have 4 numbers [min_lon, min_lat, max_lon, max_lat]"
+            )
+        min_lon, min_lat, max_lon, max_lat = (float(v) for v in box)
+        if not (min_lon < max_lon and min_lat < max_lat):
+            raise ValueError(
+                f"City {city!r} bbox must satisfy min_lon < max_lon and min_lat < max_lat"
+            )
+        parsed[city] = (min_lon, min_lat, max_lon, max_lat)
+    return parsed
+
+
+def default_city_bboxes() -> dict[str, tuple[float, float, float, float]]:
+    """Load default OpenAQ city bounding boxes from ingest/sources.toml."""
+    with SOURCES_CONFIG_PATH.open("rb") as handle:
+        vietnam_cfg = (tomllib.load(handle).get("sources") or {}).get("vietnam") or {}
+    return _parse_city_bboxes(vietnam_cfg.get("cities") or {})
+
 
 LIFECYCLE_CATEGORIES: list[str] = [
     "not_fetched (activity unknown)",
@@ -178,17 +209,28 @@ def _get_with_retry(
     raise RuntimeError(f"Exhausted {max_retries} retries for {url}") from last_exc
 
 
-def _infer_city(lat: float | None, lon: float | None, locality: str | None) -> str | None:
-    """Assign a station to Hanoi or HCMC based on coordinates or locality string."""
+def _infer_city(
+    lat: float | None,
+    lon: float | None,
+    locality: str | None,
+    city_bboxes: Mapping[str, tuple[float, float, float, float]] | None = None,
+) -> str | None:
+    """Assign a station to a configured city based on coordinates or locality string."""
+    bboxes = default_city_bboxes() if city_bboxes is None else _parse_city_bboxes(city_bboxes)
     if lat is not None and lon is not None and not (pd.isna(lat) or pd.isna(lon)):
-        for city, (min_lon, min_lat, max_lon, max_lat) in CITY_BBOXES.items():
+        for city, (min_lon, min_lat, max_lon, max_lat) in bboxes.items():
             if min_lat <= lat <= max_lat and min_lon <= lon <= max_lon:
                 return city
     loc_text = (locality or "").lower()
-    if "hanoi" in loc_text or "hà nội" in loc_text:
+    if "Hanoi" in bboxes and ("hanoi" in loc_text or "hà nội" in loc_text):
         return "Hanoi"
-    if "ho chi minh" in loc_text or "hồ chí minh" in loc_text or "hcmc" in loc_text:
+    if "HCMC" in bboxes and (
+        "ho chi minh" in loc_text or "hồ chí minh" in loc_text or "hcmc" in loc_text
+    ):
         return "HCMC"
+    for city in bboxes:
+        if city.lower() in loc_text:
+            return city
     return None
 
 
@@ -251,8 +293,14 @@ def _select_primary_pm25_sensor(
     return int(sorted_sensors[0]["id"])
 
 
-def fetch_vietnam_pm25_stations(api_key: str, timeout: int = 30) -> pd.DataFrame:
-    """Fetch all PM2.5 monitoring locations in Hanoi and HCMC from OpenAQ API v3."""
+def fetch_vietnam_pm25_stations(
+    api_key: str,
+    timeout: int = 30,
+    city_bboxes: Mapping[str, tuple[float, float, float, float]] | None = None,
+    country_iso: str = VIETNAM_COUNTRY_ISO,
+) -> pd.DataFrame:
+    """Fetch PM2.5 monitoring locations within configured city bboxes from OpenAQ API v3."""
+    bboxes = default_city_bboxes() if city_bboxes is None else _parse_city_bboxes(city_bboxes)
     headers = {"X-API-Key": api_key, "Accept": "application/json"}
     rows: list[dict[str, Any]] = []
     sensor_candidates: dict[int, list[int]] = {}
@@ -264,7 +312,7 @@ def fetch_vietnam_pm25_stations(api_key: str, timeout: int = 30) -> pd.DataFrame
             url=f"{OPENAQ_BASE_URL}/locations",
             headers=headers,
             params={
-                "iso": VIETNAM_COUNTRY_ISO,
+                "iso": country_iso,
                 "parameters_id": PM25_PARAMETER_ID,
                 "limit": 1000,
                 "page": page,
@@ -285,7 +333,7 @@ def fetch_vietnam_pm25_stations(api_key: str, timeout: int = 30) -> pd.DataFrame
             coords = loc.get("coordinates") or {}
             lat = coords.get("latitude")
             lon = coords.get("longitude")
-            city = _infer_city(lat, lon, loc.get("locality"))
+            city = _infer_city(lat, lon, loc.get("locality"), city_bboxes=bboxes)
             if city is None:
                 continue
 
