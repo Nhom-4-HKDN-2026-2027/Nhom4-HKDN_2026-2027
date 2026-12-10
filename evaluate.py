@@ -97,9 +97,7 @@ def parse_args(argv=None):
         return args
 
     if not args.predictions or not args.runs:
-        parser.error(
-            "Provide both --predictions and --runs, or --results-csv."
-        )
+        parser.error("Provide both --predictions and --runs, or --results-csv.")
 
     return args
 
@@ -108,10 +106,7 @@ def require_columns(frame, required, filename):
     missing = sorted(required - set(frame.columns))
 
     if missing:
-        raise ValueError(
-            f"{filename} is missing required columns: "
-            f"{', '.join(missing)}"
-        )
+        raise ValueError(f"{filename} is missing required columns: {', '.join(missing)}")
 
 
 def require_finite_numeric(frame, columns, filename):
@@ -125,8 +120,7 @@ def require_finite_numeric(frame, columns, filename):
 
         if not np.isfinite(values).all():
             raise ValueError(
-                f"{filename}.{column} contains missing, "
-                "non-numeric, or non-finite values."
+                f"{filename}.{column} contains missing, non-numeric, or non-finite values."
             )
 
 
@@ -166,17 +160,13 @@ def load_inputs(args):
             pred[column],
             np.floor(pred[column]),
         ).all():
-            raise ValueError(
-                f"predictions.csv.{column} must contain integers."
-            )
+            raise ValueError(f"predictions.csv.{column} must contain integers.")
 
         if not np.equal(
             runs[column],
             np.floor(runs[column]),
         ).all():
-            raise ValueError(
-                f"runs.csv.{column} must contain integers."
-            )
+            raise ValueError(f"runs.csv.{column} must contain integers.")
 
         pred[column] = pred[column].astype(int)
         runs[column] = runs[column].astype(int)
@@ -185,9 +175,7 @@ def load_inputs(args):
         runs["retrain_count"],
         np.floor(runs["retrain_count"]),
     ).all():
-        raise ValueError(
-            "runs.csv.retrain_count must contain integers."
-        )
+        raise ValueError("runs.csv.retrain_count must contain integers.")
 
     runs["retrain_count"] = runs["retrain_count"].astype(int)
 
@@ -204,65 +192,38 @@ def load_inputs(args):
     )
 
     if pred["forecast_time"].isna().any():
-        raise ValueError(
-            "forecast_time contains invalid or missing timestamps."
-        )
+        raise ValueError("forecast_time contains invalid or missing timestamps.")
 
     if pred["label_available_time"].isna().any():
-        raise ValueError(
-            "label_available_time contains invalid or missing timestamps."
-        )
+        raise ValueError("label_available_time contains invalid or missing timestamps.")
 
-    if pred[
-        ["run_id", "prediction_id", "policy"]
-    ].isna().any().any():
-        raise ValueError(
-            "Prediction run_id, prediction_id, and policy cannot be empty."
-        )
+    if pred[["run_id", "prediction_id", "policy"]].isna().any().any():
+        raise ValueError("Prediction run_id, prediction_id, and policy cannot be empty.")
 
     if runs[["run_id", "policy"]].isna().any().any():
-        raise ValueError(
-            "Run run_id and policy cannot be empty."
-        )
+        raise ValueError("Run run_id and policy cannot be empty.")
 
     pred["run_id"] = pred["run_id"].astype(str).str.strip()
-    pred["prediction_id"] = (
-        pred["prediction_id"].astype(str).str.strip()
-    )
+    pred["prediction_id"] = pred["prediction_id"].astype(str).str.strip()
     pred["policy"] = pred["policy"].astype(str).str.strip()
 
     runs["run_id"] = runs["run_id"].astype(str).str.strip()
     runs["policy"] = runs["policy"].astype(str).str.strip()
 
-    if (
-        pred[["run_id", "prediction_id", "policy"]]
-        .eq("")
-        .any()
-        .any()
-    ):
+    if pred[["run_id", "prediction_id", "policy"]].eq("").any().any():
         raise ValueError("Prediction identifiers cannot be empty.")
 
     if runs[["run_id", "policy"]].eq("").any().any():
         raise ValueError("Run identifiers cannot be empty.")
 
-    if pred.duplicated(
-        ["run_id", "prediction_id"]
-    ).any():
-        raise ValueError(
-            "Duplicate (run_id, prediction_id) rows in predictions.csv."
-        )
+    if pred.duplicated(["run_id", "prediction_id"]).any():
+        raise ValueError("Duplicate (run_id, prediction_id) rows in predictions.csv.")
 
     if runs["run_id"].duplicated().any():
-        raise ValueError(
-            "runs.csv must contain exactly one row per run_id."
-        )
+        raise ValueError("runs.csv must contain exactly one row per run_id.")
 
-    if runs.duplicated(
-        ["policy", "label_delay_hours", "seed"]
-    ).any():
-        raise ValueError(
-            "Duplicate policy/delay/seed combinations in runs.csv."
-        )
+    if runs.duplicated(["policy", "label_delay_hours", "seed"]).any():
+        raise ValueError("Duplicate policy/delay/seed combinations in runs.csv.")
 
     cpu_columns = [
         "retrain_count",
@@ -271,90 +232,51 @@ def load_inputs(args):
     ]
 
     if (runs[cpu_columns] < 0).any().any():
-        raise ValueError(
-            "Retraining counts and CPU seconds cannot be negative."
-        )
+        raise ValueError("Retraining counts and CPU seconds cannot be negative.")
 
     if not set(pred["label_delay_hours"]).issubset(DELAYS):
-        raise ValueError(
-            f"Only label delays {DELAYS} are supported."
-        )
+        raise ValueError(f"Only label delays {DELAYS} are supported.")
 
     if not set(runs["label_delay_hours"]).issubset(DELAYS):
-        raise ValueError(
-            f"Only label delays {DELAYS} are supported."
-        )
+        raise ValueError(f"Only label delays {DELAYS} are supported.")
 
-    if (
-        not set(pred["seed"]).issubset(SEEDS)
-        or not set(runs["seed"]).issubset(SEEDS)
-    ):
-        raise ValueError(
-            f"This evaluator supports seed(s) {SEEDS} only."
-        )
+    if not set(pred["seed"]).issubset(SEEDS) or not set(runs["seed"]).issubset(SEEDS):
+        raise ValueError(f"This evaluator supports seed(s) {SEEDS} only.")
 
     if not set(pred["policy"]).issubset(POLICIES):
-        unexpected = sorted(
-            set(pred["policy"]) - set(POLICIES)
-        )
-        raise ValueError(
-            f"Unexpected policy values in predictions.csv: {unexpected}"
-        )
+        unexpected = sorted(set(pred["policy"]) - set(POLICIES))
+        raise ValueError(f"Unexpected policy values in predictions.csv: {unexpected}")
 
     if not set(runs["policy"]).issubset(POLICIES):
-        unexpected = sorted(
-            set(runs["policy"]) - set(POLICIES)
-        )
-        raise ValueError(
-            f"Unexpected policy values in runs.csv: {unexpected}"
-        )
+        unexpected = sorted(set(runs["policy"]) - set(POLICIES))
+        raise ValueError(f"Unexpected policy values in runs.csv: {unexpected}")
 
     pred_run_ids = set(pred["run_id"])
     run_ids = set(runs["run_id"])
 
     if pred_run_ids - run_ids:
-        raise ValueError(
-            "Some prediction rows have no matching runs.csv metadata."
-        )
+        raise ValueError("Some prediction rows have no matching runs.csv metadata.")
 
     if run_ids - pred_run_ids:
-        raise ValueError(
-            "Some runs.csv entries have no prediction rows."
-        )
+        raise ValueError("Some runs.csv entries have no prediction rows.")
 
-    descriptors = pred[
-        ["run_id", "policy", "label_delay_hours", "seed"]
-    ].drop_duplicates()
+    descriptors = pred[["run_id", "policy", "label_delay_hours", "seed"]].drop_duplicates()
 
     if descriptors["run_id"].duplicated().any():
-        raise ValueError(
-            "A run_id maps to multiple policy/delay/seed combinations."
-        )
+        raise ValueError("A run_id maps to multiple policy/delay/seed combinations.")
 
     check = descriptors.merge(
-        runs[
-            ["run_id", "policy", "label_delay_hours", "seed"]
-        ],
+        runs[["run_id", "policy", "label_delay_hours", "seed"]],
         on="run_id",
         suffixes=("_pred", "_run"),
         validate="one_to_one",
     )
 
     for column in ("policy", "label_delay_hours", "seed"):
-        if not (
-            check[f"{column}_pred"]
-            == check[f"{column}_run"]
-        ).all():
-            raise ValueError(
-                f"Prediction/run metadata mismatch for {column}."
-            )
+        if not (check[f"{column}_pred"] == check[f"{column}_run"]).all():
+            raise ValueError(f"Prediction/run metadata mismatch for {column}.")
 
-    expected = {
-        (policy, delay, seed)
-        for policy in POLICIES
-        for delay in DELAYS
-        for seed in SEEDS
-    }
+    expected = {(policy, delay, seed) for policy in POLICIES for delay in DELAYS for seed in SEEDS}
 
     actual = set(
         zip(
@@ -367,10 +289,7 @@ def load_inputs(args):
     missing = expected - actual
 
     if missing and not args.allow_incomplete_matrix:
-        raise ValueError(
-            f"Incomplete experiment matrix. Missing combinations: "
-            f"{sorted(missing)}"
-        )
+        raise ValueError(f"Incomplete experiment matrix. Missing combinations: {sorted(missing)}")
 
     if not actual:
         raise ValueError("No experimental runs found.")
@@ -387,14 +306,11 @@ def calculate(
     forecast_cutoff = cutoff - pd.Timedelta(hours=72)
 
     eligible = pred.loc[
-        (pred["forecast_time"] <= forecast_cutoff)
-        & (pred["label_available_time"] <= cutoff)
+        (pred["forecast_time"] <= forecast_cutoff) & (pred["label_available_time"] <= cutoff)
     ].copy()
 
     if eligible.empty:
-        raise ValueError(
-            "No eligible prediction rows remain after applying the cutoff."
-        )
+        raise ValueError("No eligible prediction rows remain after applying the cutoff.")
 
     common_by_seed = {}
 
@@ -404,13 +320,9 @@ def calculate(
         prediction_sets = []
 
         for run_id in seed_runs["run_id"]:
-            run_rows = eligible.loc[
-                eligible["run_id"] == run_id
-            ]
+            run_rows = eligible.loc[eligible["run_id"] == run_id]
 
-            prediction_sets.append(
-                set(run_rows["prediction_id"])
-            )
+            prediction_sets.append(set(run_rows["prediction_id"]))
 
         if not prediction_sets:
             continue
@@ -418,9 +330,7 @@ def calculate(
         common_ids = set.intersection(*prediction_sets)
 
         if not common_ids:
-            raise ValueError(
-                f"No common prediction instances remain for seed {seed}."
-            )
+            raise ValueError(f"No common prediction instances remain for seed {seed}.")
 
         common_by_seed[seed] = common_ids
 
@@ -432,30 +342,18 @@ def calculate(
         )
     ]
 
-    scored = eligible.loc[
-        eligible["common_sample"]
-    ].copy()
+    scored = eligible.loc[eligible["common_sample"]].copy()
 
     if scored.empty:
-        raise ValueError(
-            "No common prediction rows remain after intersection."
-        )
+        raise ValueError("No common prediction rows remain after intersection.")
 
-    scored["abs_error"] = (
-        scored["y_true"] - scored["y_pred"]
-    ).abs()
+    scored["abs_error"] = (scored["y_true"] - scored["y_pred"]).abs()
 
-    scored["squared_error"] = (
-        scored["y_true"] - scored["y_pred"]
-    ) ** 2
+    scored["squared_error"] = (scored["y_true"] - scored["y_pred"]) ** 2
 
-    scored["persistence_abs_error"] = (
-        scored["y_true"] - scored["y_pred_persistence"]
-    ).abs()
+    scored["persistence_abs_error"] = (scored["y_true"] - scored["y_pred_persistence"]).abs()
 
-    scored["persistence_squared_error"] = (
-        scored["y_true"] - scored["y_pred_persistence"]
-    ) ** 2
+    scored["persistence_squared_error"] = (scored["y_true"] - scored["y_pred_persistence"]) ** 2
 
     group_keys = [
         "run_id",
@@ -477,9 +375,7 @@ def calculate(
 
     metrics["rmse"] = np.sqrt(metrics.pop("mse"))
 
-    metrics["persistence_rmse"] = np.sqrt(
-        metrics.pop("persistence_mse")
-    )
+    metrics["persistence_rmse"] = np.sqrt(metrics.pop("persistence_mse"))
 
     metrics = metrics.merge(
         runs[
@@ -495,17 +391,12 @@ def calculate(
     )
 
     metrics["total_cpu_seconds"] = (
-        metrics["initial_train_cpu_seconds"]
-        + metrics["retrain_cpu_seconds"]
+        metrics["initial_train_cpu_seconds"] + metrics["retrain_cpu_seconds"]
     )
 
-    metrics["mae_delta_vs_persistence"] = (
-        metrics["mae"] - metrics["persistence_mae"]
-    )
+    metrics["mae_delta_vs_persistence"] = metrics["mae"] - metrics["persistence_mae"]
 
-    metrics["rmse_delta_vs_persistence"] = (
-        metrics["rmse"] - metrics["persistence_rmse"]
-    )
+    metrics["rmse_delta_vs_persistence"] = metrics["rmse"] - metrics["persistence_rmse"]
 
     common_counts = pd.DataFrame(
         [
@@ -523,9 +414,7 @@ def calculate(
         how="left",
     )
 
-    metrics = metrics.sort_values(
-        ["label_delay_hours", "policy", "seed"]
-    ).reset_index(drop=True)
+    metrics = metrics.sort_values(["label_delay_hours", "policy", "seed"]).reset_index(drop=True)
 
     latest_eligible_forecast = scored["forecast_time"].max()
 
@@ -555,35 +444,19 @@ def build_station_metrics(scored):
     work = scored.copy()
 
     if "station_id" not in work.columns:
-        work["station_id"] = (
-            work["prediction_id"].map(parse_station_id)
-        )
+        work["station_id"] = work["prediction_id"].map(parse_station_id)
 
     if "abs_error" not in work.columns:
-        work["abs_error"] = (
-            work["y_true"] - work["y_pred"]
-        ).abs()
+        work["abs_error"] = (work["y_true"] - work["y_pred"]).abs()
 
     if "squared_error" not in work.columns:
-        work["squared_error"] = (
-            work["y_true"] - work["y_pred"]
-        ) ** 2
+        work["squared_error"] = (work["y_true"] - work["y_pred"]) ** 2
 
-    if (
-        "persistence_abs_error" not in work.columns
-        and "y_pred_persistence" in work.columns
-    ):
-        work["persistence_abs_error"] = (
-            work["y_true"] - work["y_pred_persistence"]
-        ).abs()
+    if "persistence_abs_error" not in work.columns and "y_pred_persistence" in work.columns:
+        work["persistence_abs_error"] = (work["y_true"] - work["y_pred_persistence"]).abs()
 
-    if (
-        "persistence_squared_error" not in work.columns
-        and "y_pred_persistence" in work.columns
-    ):
-        work["persistence_squared_error"] = (
-            work["y_true"] - work["y_pred_persistence"]
-        ) ** 2
+    if "persistence_squared_error" not in work.columns and "y_pred_persistence" in work.columns:
+        work["persistence_squared_error"] = (work["y_true"] - work["y_pred_persistence"]) ** 2
 
     agg_spec = {
         "n_station_hours": ("prediction_id", "nunique"),
@@ -592,8 +465,7 @@ def build_station_metrics(scored):
     }
 
     has_persistence = (
-        "persistence_abs_error" in work.columns
-        and "persistence_squared_error" in work.columns
+        "persistence_abs_error" in work.columns and "persistence_squared_error" in work.columns
     )
 
     if has_persistence:
@@ -625,13 +497,11 @@ def build_station_metrics(scored):
     station["rmse"] = np.sqrt(station.pop("mse"))
 
     if has_persistence:
-        station["persistence_rmse"] = np.sqrt(
-            station.pop("persistence_mse")
-        )
+        station["persistence_rmse"] = np.sqrt(station.pop("persistence_mse"))
 
-    return station.sort_values(
-        ["label_delay_hours", "policy", "seed", "station_id"]
-    ).reset_index(drop=True)
+    return station.sort_values(["label_delay_hours", "policy", "seed", "station_id"]).reset_index(
+        drop=True
+    )
 
 
 def holm_adjust(p_values):
@@ -642,11 +512,7 @@ def holm_adjust(p_values):
 
     adjusted = [float("nan")] * count
 
-    valid = [
-        (index, float(value))
-        for index, value in enumerate(p_values)
-        if np.isfinite(value)
-    ]
+    valid = [(index, float(value)) for index, value in enumerate(p_values) if np.isfinite(value)]
 
     valid.sort(key=lambda item: item[1])
 
@@ -753,19 +619,11 @@ def _evaluate_unit_tests(
     friedman_rows = []
     wilcoxon_rows = []
 
-    for (delay, seed), group in frame.groupby(
-        ["label_delay_hours", "seed"]
-    ):
-        policies = [
-            policy
-            for policy in POLICIES
-            if policy in set(group["policy"])
-        ]
+    for (delay, seed), group in frame.groupby(["label_delay_hours", "seed"]):
+        policies = [policy for policy in POLICIES if policy in set(group["policy"])]
 
         if not policies:
-            policies = sorted(
-                group["policy"].unique().tolist()
-            )
+            policies = sorted(group["policy"].unique().tolist())
 
         for metric in metric_cols:
             pivot = group.pivot_table(
@@ -775,29 +633,18 @@ def _evaluate_unit_tests(
                 aggfunc="mean",
             )
 
-            policies_present = [
-                policy
-                for policy in policies
-                if policy in pivot.columns
-            ]
+            policies_present = [policy for policy in policies if policy in pivot.columns]
 
             if not policies_present:
                 continue
 
-            pivot = pivot.dropna(
-                subset=policies_present
-            )
+            pivot = pivot.dropna(subset=policies_present)
 
             n_blocks = len(pivot)
 
-            vectors = [
-                pivot[policy].to_numpy(dtype=float)
-                for policy in policies_present
-            ]
+            vectors = [pivot[policy].to_numpy(dtype=float) for policy in policies_present]
 
-            f_stat, f_p, f_note = _safe_friedman(
-                vectors
-            )
+            f_stat, f_p, f_note = _safe_friedman(vectors)
 
             friedman_rows.append(
                 {
@@ -809,9 +656,7 @@ def _evaluate_unit_tests(
                     "n_blocks": n_blocks,
                     "statistic": f_stat,
                     "p_value": f_p,
-                    "significant_0_05": bool(
-                        np.isfinite(f_p) and f_p < 0.05
-                    ),
+                    "significant_0_05": bool(np.isfinite(f_p) and f_p < 0.05),
                     "note": f_note,
                 }
             )
@@ -842,17 +687,10 @@ def _evaluate_unit_tests(
                         "policy_a": policy_a,
                         "policy_b": policy_b,
                         "n_blocks": n_blocks,
-                        "mean_a": (
-                            float(np.mean(arr_a))
-                            if n_blocks else float("nan")
-                        ),
-                        "mean_b": (
-                            float(np.mean(arr_b))
-                            if n_blocks else float("nan")
-                        ),
+                        "mean_a": (float(np.mean(arr_a)) if n_blocks else float("nan")),
+                        "mean_b": (float(np.mean(arr_b)) if n_blocks else float("nan")),
                         "mean_diff_a_minus_b": (
-                            float(np.mean(arr_a - arr_b))
-                            if n_blocks else float("nan")
+                            float(np.mean(arr_a - arr_b)) if n_blocks else float("nan")
                         ),
                         "statistic": w_stat,
                         "p_value_raw": w_p,
@@ -869,9 +707,7 @@ def _evaluate_unit_tests(
             ):
                 record["p_value_holm"] = p_adj
 
-                record["significant_0_05_holm"] = bool(
-                    np.isfinite(p_adj) and p_adj < 0.05
-                )
+                record["significant_0_05_holm"] = bool(np.isfinite(p_adj) and p_adj < 0.05)
 
                 wilcoxon_rows.append(record)
 
@@ -887,10 +723,7 @@ def run_statistical_tests(
     friedman_all = []
     wilcoxon_all = []
 
-    if (
-        stat_unit in ("station", "both")
-        and station_metrics is not None
-    ):
+    if stat_unit in ("station", "both") and station_metrics is not None:
         f_rows, w_rows = _evaluate_unit_tests(
             station_metrics,
             unit="station",
@@ -901,21 +734,14 @@ def run_statistical_tests(
         friedman_all.extend(f_rows)
         wilcoxon_all.extend(w_rows)
 
-    if (
-        stat_unit in ("station_hour", "both")
-        and scored is not None
-    ):
+    if stat_unit in ("station_hour", "both") and scored is not None:
         work = scored.copy()
 
         if "abs_error" not in work.columns:
-            work["abs_error"] = (
-                work["y_true"] - work["y_pred"]
-            ).abs()
+            work["abs_error"] = (work["y_true"] - work["y_pred"]).abs()
 
         if "squared_error" not in work.columns:
-            work["squared_error"] = (
-                work["y_true"] - work["y_pred"]
-            ) ** 2
+            work["squared_error"] = (work["y_true"] - work["y_pred"]) ** 2
 
         f_rows, w_rows = _evaluate_unit_tests(
             work,
@@ -951,7 +777,6 @@ def run_stats_from_results_csv(
         "y_pred",
         "prediction_id",
     }.issubset(frame.columns):
-
         required = {
             "policy",
             "label_delay_hours",
@@ -985,12 +810,8 @@ def run_stats_from_results_csv(
         "label_delay_hours",
         "seed",
     }.issubset(frame.columns):
-
         if stat_unit == "station_hour":
-            raise ValueError(
-                "station_metrics.csv only supports "
-                "--stat-unit station."
-            )
+            raise ValueError("station_metrics.csv only supports --stat-unit station.")
 
         friedman_df, wilcoxon_df = run_statistical_tests(
             None,
@@ -1046,10 +867,7 @@ def main(argv=None):
                 )
             )
 
-            print(
-                f"\nStatistical CSV outputs saved to: "
-                f"{output_dir.resolve()}"
-            )
+            print(f"\nStatistical CSV outputs saved to: {output_dir.resolve()}")
 
             return 0
 
@@ -1133,43 +951,26 @@ def main(argv=None):
             index=False,
         )
 
-        print(
-            f"Beijing PM2.5 runs evaluated: {len(metrics)}"
-        )
+        print(f"Beijing PM2.5 runs evaluated: {len(metrics)}")
 
-        print(
-            f"Experiment matrix: {len(metrics)} evaluated runs"
-        )
+        print(f"Experiment matrix: {len(metrics)} evaluated runs")
 
-        print(
-            f"Seed(s): {sorted(metrics['seed'].unique().tolist())}"
-        )
+        print(f"Seed(s): {sorted(metrics['seed'].unique().tolist())}")
 
-        print(
-            f"Dataset end / label-availability cutoff (UTC): {cutoff}"
-        )
+        print(f"Dataset end / label-availability cutoff (UTC): {cutoff}")
 
-        print(
-            f"Latest eligible forecast timestamp (UTC): {latest_forecast}"
-        )
+        print(f"Latest eligible forecast timestamp (UTC): {latest_forecast}")
 
-        print(
-            "Forecast rule: exclude the final 72 forecast-hours "
-            "for all label-delay settings."
-        )
+        print("Forecast rule: exclude the final 72 forecast-hours for all label-delay settings.")
 
         print(
             "Common-sample rule: intersect prediction_id "
             "across all available policy/delay combinations per seed."
         )
 
-        print(
-            f"Scored prediction rows: {len(scored)}"
-        )
+        print(f"Scored prediction rows: {len(scored)}")
 
-        print(
-            "\n=== Per-run metrics ==="
-        )
+        print("\n=== Per-run metrics ===")
 
         per_run_columns = [
             "policy",
@@ -1193,9 +994,7 @@ def main(argv=None):
             )
         )
 
-        print(
-            "\n=== Descriptive summary by policy and label delay ==="
-        )
+        print("\n=== Descriptive summary by policy and label delay ===")
 
         print(
             summary.to_string(
@@ -1213,9 +1012,7 @@ def main(argv=None):
             )
         )
 
-        print(
-            "\n=== Wilcoxon pairwise tests (Holm-adjusted) ==="
-        )
+        print("\n=== Wilcoxon pairwise tests (Holm-adjusted) ===")
 
         print(
             wilcoxon_df.to_string(
@@ -1224,9 +1021,7 @@ def main(argv=None):
             )
         )
 
-        print(
-            f"\nCSV outputs saved to: {output_dir.resolve()}"
-        )
+        print(f"\nCSV outputs saved to: {output_dir.resolve()}")
 
         return 0
 
