@@ -97,3 +97,55 @@ This integration does not establish end-to-end HTTP policy replay.
 
 Delivery artifacts and local verification logs remain outside the committed
 source files.
+
+## RC2 integration update
+
+Source commit: 5251184587be968b3fd83df03da5b068aaf099ae.
+Package: models/reports/update_policies/v1.1.0-rc.2/.
+
+The RC1 coverage and limitations above describe the historical RC1 delivery.
+RC2 supplies all 24 Beijing configurations: four policies, three additional
+label delays and two training windows. Each run uses 7556 common prediction IDs.
+
+Verification performed:
+- 53 exact delivery checksums verified on a separate LF-normalized copy.
+- All 24 runs reconciled against predictions and evaluator metrics.
+- 99 attempt events reconciled against hourly CPU/outcome histories.
+- 53 drift events reconciled against hourly extended histories.
+- Nine-column histories reconciled with extended histories.
+- PostgreSQL policy_history contains 8640 rows and 12 configurations per RC2 experiment.
+
+Experiment IDs:
+- nov2015_ai_rc2_90d
+- nov2015_ai_rc2_365d
+
+Dashboard: PM2.5 - AI Policy Quality and Fit CPU (RC2).
+Configuration: infra/observability/grafana/dashboards/ai-development-cost.json.
+
+The dashboard shows cumulative MAE, RMSE and update estimator-fit CPU.
+Initial training CPU is excluded. Rejected fits retain their measured cost.
+Events continue through the original replay, including after the common
+forecast cutoff.
+
+Fit CPU and replay candidate-evaluation CPU are components within whole-attempt
+CPU. They must not be added to whole-attempt CPU. Trainer-internal validation
+remains within attempt overhead rather than the separately measured replay
+evaluation phase. Retained initial fit CPU remains unavailable/null.
+
+The nine-column import remains separate from the extended-history import.
+monitoring.ai_extended_history now stores 8640 rows and 12 runs per window,
+including drift, accepted/rejected/failed outcomes and separate CPU scopes.
+Final run totals reconcile to 99 attempts, 8 accepted, 91 rejected, 0 failed
+and 53 drift events across both windows.
+
+The RC2 Grafana dashboard displays six panels: MAE, RMSE, cumulative update
+fit CPU, training attempts, detected drift events and offline update outcomes.
+Extended validator/importer tests: 21 passed. PostgreSQL import and Grafana
+display were checked locally.
+
+Live OTel snapshot experiment/window/delay dimensions remain pending.
+Explicit event outcome must be used to distinguish post-fit evaluation failures.
+
+RC1 and January 2016 results are preserved. Live HTTP/OTel integration,
+integrated-main regression and the final onboarding item remain separate
+pending checks.
