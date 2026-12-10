@@ -481,22 +481,36 @@ The workflow CPU and promotion counter names were verified using diagnostic zero
 | `ai_replay_update_attempts` | Not specified | `ai_replay_update_attempts` | Gauge | All training attempts, including rejected and failed attempts. |
 | `ai_replay_update_outcomes` | Not specified | `ai_replay_update_outcomes` | Gauge | Attempt counts by `outcome`: accepted, rejected, failed. Accepted does not imply Registry promotion. |
 | `ai_replay_initial_cpu` | `s` | `ai_replay_initial_cpu_seconds` | Gauge | Initial-model training CPU, reported separately. |
-| `ai_replay_update_attempt_cpu` | `s` | `ai_replay_update_attempt_cpu_seconds` | Gauge | Update CPU covering training and candidate evaluation. Not directly comparable with orchestrator CPU. |
+| `ai_replay_update_attempt_cpu` | `s` | `ai_replay_update_attempt_cpu_seconds` | Gauge | Whole update-attempt CPU, including training, replay evaluation and additional overhead. Not directly comparable with orchestrator CPU. |
+| `ai_replay_update_fit_cpu` | `s` | `ai_replay_update_fit_cpu_seconds` | Gauge | RC2 cumulative estimator-fit CPU for update attempts; nested within whole-attempt CPU. |
+| `ai_replay_candidate_evaluation_cpu` | `s` | `ai_replay_candidate_evaluation_cpu_seconds` | Gauge | RC2 cumulative replay candidate-evaluation CPU; nested within whole-attempt CPU. |
 
 - These are snapshot gauges, not live event counters. Do not apply `rate()` or `increase()`.
 - They do not replace the proposed live `drift_detected_total` counter or the Registry promotion counter.
 - Re-exporting the same result sets values again without incrementing them.
 - Within one exporter resource and label set, a new snapshot replaces the previous snapshot.
-- These metrics do not preserve separate experiment or label-delay histories. Do not publish multiple scenarios with identical labels concurrently.
-- Application labels are `model_name`, `environment`, `dataset`, `policy`, and `source`; outcome series also use `outcome`.
+- RC2 snapshot exports require `experiment_id`, `training_window_days` and `delay_hours` to distinguish scenarios. The legacy `ReplayResult` API accepts either all three or none; omit them only for one isolated scenario. These gauges are snapshots, not a history store.
+- Application labels are `model_name`, `environment`, `dataset`, `policy`, and `source`; RC2 also uses `experiment_id`, `training_window_days`, and `delay_hours`. Outcome series additionally use `outcome`. Run/execution IDs remain provenance fields in PostgreSQL, not metric labels.
 - `source="ai_replay_snapshot"`.
 - The adapter validates per-attempt CPU and checks its sum against `ReplayResult.retraining_cpu_seconds`.
 - Rejected and failed attempts retain their reported CPU costs.
-- Accepted, rejected, and failed outcomes are mutually exclusive and sum to the attempt count.
+- Accepted, rejected, and failed outcomes are mutually exclusive and sum to the attempt count. Explicit event `outcome` takes precedence: a post-fit evaluation exception is failed even when `training_succeeded=true`. Legacy objects without `outcome` retain the previous boolean classification.
 - Unit tests and compatibility with the AI `ReplayResult` dataclass passed.
 - Exported names and values were verified through OTLP -> Collector -> Prometheus using synthetic data under `environment="monitoring_test"`.
 - Synthetic verification values are not experimental results.
-- Integration with actual AI replay results remains pending.
+- RC2 artifacts have been independently reconciled and imported locally into PostgreSQL: 24 configurations, 99 attempts (8 accepted / 91 rejected / 0 failed), and 53 drift events.
+- `scripts/export_ai_history_snapshot.py` validates extended history and exports the latest row for one explicitly selected scenario. It omits initial CPU because that field is absent from extended history. No retraining or live event counter is triggered.
+- The CLI and real OTel SDK collection are covered by tests. RC2 365d/24h/Drift-triggered was verified through local OTLP -> Collector -> Prometheus: 5 attempts, 5 drift events, 1 accepted, 4 rejected and 0 failed. This is historical artifact export, not live workflow/HTTP integration.
+
+**RC2 offline history and CPU boundaries:**
+
+- `monitoring.policy_history` stores the nine-column RC2 error/fit-CPU history under separate `nov2015_ai_rc2_90d` and `nov2015_ai_rc2_365d` experiment IDs.
+- `monitoring.ai_extended_history` stores execution provenance, explicit outcomes, cumulative drift and additional CPU scopes. Each window contains 8640 hourly rows across 12 configurations; January and RC1 experiments are preserved.
+- Dashboard `ai-development-cost.json` shows MAE, RMSE, update fit CPU, attempts, drift and offline outcomes on the November 2015 simulation clock.
+- `retrain_cpu_seconds` in RC2 monitoring history is fit-only. The similarly named evaluator field has whole-attempt scope; do not substitute it.
+- Fit CPU and replay candidate-evaluation CPU are nonoverlapping components nested in whole-attempt CPU. Their sum need not equal whole-attempt CPU because additional overhead includes trainer-internal validation and preparation. Never add a component to its enclosing CPU measurement.
+- Attempts and drift cover the full original replay, including after the common forecast cutoff. No-update update CPU/counts are measured absent attempts; unavailable retained initial fit CPU remains null.
+- RC2 mixes new executions and retained no-update runs; hardware/load parity is not established. This is development evidence, not the final research matrix or a Registry promotion demonstration.
 
 #### 5.2. Metric Labels
 
@@ -510,6 +524,9 @@ Application labels are metric-specific. Not every metric carries every label lis
 | `station_id` | STRING | Station associated with Serving prediction counters or matched-label replay quality observations. Not attached to aggregate replay created/matched/pending counters or CPU metrics. |
 | `policy` | STRING | Actual policy identifier associated with the observation. A manual snapshot uses the explicitly supplied policy; the exporter does not infer it. |
 | `dataset` | STRING | Dataset identifier on AI replay snapshot metrics, for example `beijing` or `elec2`. |
+| `experiment_id` | STRING | Bounded, curated experiment identifier for offline AI snapshots; not a per-execution ID. |
+| `training_window_days` | INTEGER | AI snapshot training window: 90 or 365 days. |
+| `delay_hours` | INTEGER | Additional AI snapshot label delay: 0, 24 or 72 hours; forecast horizon is separate. |
 | `source` | STRING | Measurement origin on snapshot metrics: `mlflow_snapshot` or `ai_replay_snapshot`. |
 | `validation_role` | STRING | Role on `model_validation_mae`: `candidate` or `persistence`. |
 | `outcome` | STRING | AI replay snapshot outcome: `accepted`, `rejected`, or `failed`. Acceptance does not imply Registry promotion. |
@@ -549,6 +566,8 @@ Dashboard definitions are stored under `infra/observability/grafana/dashboards/`
 | `real-api-replay.json` | Serving API replay quality and separate training CPU observations | Telemetry collection time |
 | `policy-replay-comparison.json` | Offline policy history read from PostgreSQL | Simulated replay time |
 | `training-run-snapshot.json` | Training CPU and candidate/Persistence validation MAE from one selected MLflow run | Snapshot collection time |
+| `ai-development-history.json` | Historical RC1 prediction-only evidence; incomplete configuration coverage | Simulated replay time |
+| `ai-development-cost.json` | RC2 quality, update fit CPU, attempts, drift and explicit outcomes | Simulated replay time |
 
 - Provisioned JSON files contain dashboard configuration, not metric or experiment data.
 - Training snapshots are historical measurements; their collection time is not the original training time.

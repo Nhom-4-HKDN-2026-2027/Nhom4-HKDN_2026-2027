@@ -143,9 +143,61 @@ fit CPU, training attempts, detected drift events and offline update outcomes.
 Extended validator/importer tests: 21 passed. PostgreSQL import and Grafana
 display were checked locally.
 
-Live OTel snapshot experiment/window/delay dimensions remain pending.
-Explicit event outcome must be used to distinguish post-fit evaluation failures.
+Snapshot code now supports experiment/window/delay dimensions and explicit event
+outcome, including post-fit evaluation failures. The RC2 snapshot CLI selects one
+validated final scenario row; runtime Collector verification remains to be run.
 
 RC1 and January 2016 results are preserved. Live HTTP/OTel integration,
-integrated-main regression and the final onboarding item remain separate
-pending checks.
+integrated-main regression remain separate pending checks. The onboarding PR
+review/merge item is evidenced by approved and merged PR #35 in docs/TEAM.md.
+
+## Export an RC2 OTel snapshot
+
+Run from the project root, using the existing verified RC2 package. Start with
+`--dry-run`; this validates the entire CSV and selects the latest matching row
+without network, Docker, database or training actions.
+
+```powershell
+$rc2 = "logs/ai-handoff/rc2-5251184/models/reports/update_policies/v1.1.0-rc.2-verified-lf"
+& $pythonExe -m scripts.export_ai_history_snapshot --input "$rc2/monitoring/extended_history_365d.csv" --experiment-id nov2015_ai_rc2_365d --training-window-days 365 --delay-hours 24 --policy "Drift-triggered" --model-name pm25_forecasting --environment replay --dry-run
+```
+
+Remove `--dry-run` to export and remain alive for 30 seconds for scraping.
+The exporter uses OTLP localhost:4317 by default; override with --otlp-endpoint.
+In Prometheus, query:
+
+```promql
+{__name__=~"ai_replay_.*",experiment_id="nov2015_ai_rc2_365d",training_window_days="365",delay_hours="24",policy="Drift-triggered"}
+```
+
+Compare count/CPU values with the final extended-history row for that scenario.
+Initial CPU is omitted because extended history does not contain it. Repeating
+an export sets gauges again; it does not increment attempts or promotions.
+One exporter resource/label set represents one selected snapshot. Changing
+model or experiment provenance requires an appropriately curated experiment ID.
+This is historical artifact export, not live policy replay through HTTP.
+
+## Final review checklist
+
+- [x] RC2 artifact checksum, prediction, CPU/outcome and drift reconciliation reported.
+- [x] PostgreSQL imports and the six-panel RC2 dashboard checked locally.
+- [x] Onboarding reviewed/merged PR evidenced by PR #35.
+- [x] Snapshot scenario labels and explicit failed-evaluation handling implemented.
+- [x] RC2 365d/24h/Drift-triggered snapshot verified through OTLP -> Collector -> Prometheus.
+- [ ] Latest branch CI and owner review completed.
+- [ ] Shared workflow/HTTP integration verified, if required for end-to-end acceptance.
+
+Do not mark runtime or review items complete from unit tests alone.
+
+## RC2 snapshot runtime evidence
+
+Verified scenario: nov2015_ai_rc2_365d, window 365 days, delay 24 hours,
+policy Drift-triggered. Prometheus received the scenario labels and:
+- Attempts: 5; drift events: 5.
+- Accepted: 1; rejected: 4; failed: 0.
+- Update fit CPU: 9.278612680000037 seconds.
+- Replay candidate-evaluation CPU: 0.5836690250001766 seconds.
+- Whole update-attempt CPU: 31.813507748000006 seconds.
+
+Initial CPU was omitted. CPU components are nested within whole-attempt CPU.
+This verifies historical artifact export, not a live retraining workflow.

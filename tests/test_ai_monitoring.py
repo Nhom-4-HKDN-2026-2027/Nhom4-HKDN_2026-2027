@@ -63,3 +63,27 @@ def test_no_update_has_zero_update_cost():
     summary = summarize_ai_replay(make_result((), declared_cpu=0))
     assert summary["training_attempts"] == 0
     assert summary["update_attempt_cpu_seconds"] == 0
+
+
+def test_explicit_post_fit_failure_is_failed_not_rejected():
+    attempt = event(1, 0.2, succeeded=True)
+    attempt.outcome = "failed"
+    summary = summarize_ai_replay(make_result((attempt,), 0.2))
+    assert summary["failed_updates"] == 1
+    assert summary["rejected_updates"] == 0
+
+
+@pytest.mark.parametrize(
+    "outcome,succeeded,accepted",
+    [
+        ("accepted", True, False),
+        ("rejected", False, False),
+        ("failed", True, True),
+        ("unknown", True, False),
+    ],
+)
+def test_inconsistent_explicit_outcomes_are_rejected(outcome, succeeded, accepted):
+    attempt = event(1, 0.2, succeeded=succeeded, accepted=accepted)
+    attempt.outcome = outcome
+    with pytest.raises(ValueError):
+        summarize_ai_replay(make_result((attempt,), 0.2))

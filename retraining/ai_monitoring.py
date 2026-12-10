@@ -32,12 +32,25 @@ def summarize_ai_replay(result):
             raise ValueError("Accepted update cannot have failed training")
 
         cpu_values.append(nonnegative_number(event.cpu_seconds, "attempt CPU"))
-        if not event.training_succeeded:
-            failed += 1
-        elif event.accepted:
-            accepted += 1
+        if hasattr(event, "outcome"):
+            outcome = event.outcome
+            if outcome not in {"accepted", "rejected", "failed"}:
+                raise ValueError("Invalid outcome")
+            if event.accepted != (outcome == "accepted"):
+                raise ValueError("Outcome and accepted flag disagree")
+            if not event.training_succeeded and outcome != "failed":
+                raise ValueError("Failed training must have failed outcome")
         else:
-            rejected += 1
+            outcome = (
+                "failed"
+                if not event.training_succeeded
+                else "accepted"
+                if event.accepted
+                else "rejected"
+            )
+        failed += outcome == "failed"
+        accepted += outcome == "accepted"
+        rejected += outcome == "rejected"
 
     attempt_cpu = math.fsum(cpu_values)
     declared_cpu = nonnegative_number(result.retraining_cpu_seconds, "retraining CPU")
