@@ -1,0 +1,191 @@
+{
+  "records": [
+    {
+      "source": "P010",
+      "source_path": "HKDN-T02-P010-EXPERIMENT/beijing-replay-results.jsonl",
+      "sha256": "5a5d3a8bb9a2aeb3b017554de14a4a6a9b58865891f49b3b212881e531081814",
+      "available_fields": "Beijing aggregate CPU and model fingerprints",
+      "available": true,
+      "actual_sha256": "5a5d3a8bb9a2aeb3b017554de14a4a6a9b58865891f49b3b212881e531081814",
+      "verified": true
+    },
+    {
+      "source": "P011",
+      "source_path": "HKDN-T02-P011-EXPERIMENT/beijing-matrix.json",
+      "sha256": "61f359d7cc26a3844d4a43c6bc8bd979cf00e517afc6bd6c3a47bbe19e7ba0e5",
+      "available_fields": "24 configuration aggregate",
+      "available": true,
+      "actual_sha256": "61f359d7cc26a3844d4a43c6bc8bd979cf00e517afc6bd6c3a47bbe19e7ba0e5",
+      "verified": true
+    },
+    {
+      "source": "P012",
+      "source_path": "HKDN-T02-P012-EXPERIMENT/predictions.csv",
+      "sha256": "d942d43760eb042a3483cb8b0727a5227c7285a2fa58a5790139531f72cf2111",
+      "available_fields": "four reconstructed runs",
+      "available": true,
+      "actual_sha256": "d942d43760eb042a3483cb8b0727a5227c7285a2fa58a5790139531f72cf2111",
+      "verified": true
+    },
+    {
+      "source": "RC1",
+      "source_path": "HKDN-T02-V1.1.0-RC1/artifact-manifest.json",
+      "sha256": "ff3e90c12867c5e3258f0a2799d92cab5991f6e942b0c8ad701b0a71af7ffd1a",
+      "available_fields": "source inventory",
+      "available": true,
+      "actual_sha256": "ff3e90c12867c5e3258f0a2799d92cab5991f6e942b0c8ad701b0a71af7ffd1a",
+      "verified": true
+    },
+    {
+      "source": "P011",
+      "source_path": "HKDN-T02-P011-EXPERIMENT/predictions-d24-w365-Drift-triggered.csv",
+      "sha256": "4e13cb05776308b34a109e729d3b1047c6544da2e0d46e646172e0859fd3c348",
+      "available_fields": "measured prediction identity, actual and prediction; execution identified by file configuration",
+      "available": true,
+      "actual_sha256": "4e13cb05776308b34a109e729d3b1047c6544da2e0d46e646172e0859fd3c348",
+      "verified": true
+    },
+    {
+      "source": "P011",
+      "source_path": "HKDN-T02-P011-EXPERIMENT/predictions-d24-w365-Hybrid.csv",
+      "sha256": "4e13cb05776308b34a109e729d3b1047c6544da2e0d46e646172e0859fd3c348",
+      "available_fields": "measured prediction identity, actual and prediction; execution identified by file configuration",
+      "available": true,
+      "actual_sha256": "4e13cb05776308b34a109e729d3b1047c6544da2e0d46e646172e0859fd3c348",
+      "verified": true
+    },
+    {
+      "source": "P011",
+      "source_path": "HKDN-T02-P011-EXPERIMENT/predictions-d24-w365-No-update.csv",
+      "sha256": "621eb29a3d77c18a72645c997918837e1ffcabf76aa4ea918d48fff2f7292d18",
+      "available_fields": "measured prediction identity, actual and prediction; execution identified by file configuration",
+      "available": true,
+      "actual_sha256": "621eb29a3d77c18a72645c997918837e1ffcabf76aa4ea918d48fff2f7292d18",
+      "verified": true
+    },
+    {
+      "source": "P011",
+      "source_path": "HKDN-T02-P011-EXPERIMENT/predictions-d24-w365-Weekly.csv",
+      "sha256": "621eb29a3d77c18a72645c997918837e1ffcabf76aa4ea918d48fff2f7292d18",
+      "available_fields": "measured prediction identity, actual and prediction; execution identified by file configuration",
+      "available": true,
+      "actual_sha256": "621eb29a3d77c18a72645c997918837e1ffcabf76aa4ea918d48fff2f7292d18",
+      "verified": true
+    },
+    {
+      "source": "P011",
+      "source_path": "HKDN-T02-P011-EXPERIMENT/predictions-d24-w90-Drift-triggered.csv",
+      "sha256": "c298d88aa84e63b4cd5e2abb74cdb6b0474c440f8754783b21e985a40290860f",
+      "available_fields": "measured prediction identity, actual and prediction; execution identified by file configuration",
+      "available": true,
+      "actual_sha256": "c298d88aa84e63b4cd5e2abb74cdb6b0474c440f8754783b21e985a40290860f",
+      "verified": true
+    },
+    {
+      "source": "P011",
+      "source_path": "HKDN-T02-P011-EXPERIMENT/predictions-d24-w90-Hybrid.csv",
+      "sha256": "c298d88aa84e63b4cd5e2abb74cdb6b0474c440f8754783b21e985a40290860f",
+      "available_fields": "measured prediction identity, actual and prediction; execution identified by file configuration",
+      "available": true,
+      "actual_sha256": "c298d88aa84e63b4cd5e2abb74cdb6b0474c440f8754783b21e985a40290860f",
+      "verified": true
+    },
+    {
+      "source": "P011",
+      "source_path": "HKDN-T02-P011-EXPERIMENT/predictions-d24-w90-No-update.csv",
+      "sha256": "c298d88aa84e63b4cd5e2abb74cdb6b0474c440f8754783b21e985a40290860f",
+      "available_fields": "measured prediction identity, actual and prediction; execution identified by file configuration",
+      "available": true,
+      "actual_sha256": "c298d88aa84e63b4cd5e2abb74cdb6b0474c440f8754783b21e985a40290860f",
+      "verified": true
+    },
+    {
+      "source": "P011",
+      "source_path": "HKDN-T02-P011-EXPERIMENT/predictions-d24-w90-Weekly.csv",
+      "sha256": "c298d88aa84e63b4cd5e2abb74cdb6b0474c440f8754783b21e985a40290860f",
+      "available_fields": "measured prediction identity, actual and prediction; execution identified by file configuration",
+      "available": true,
+      "actual_sha256": "c298d88aa84e63b4cd5e2abb74cdb6b0474c440f8754783b21e985a40290860f",
+      "verified": true
+    },
+    {
+      "source": "P011",
+      "source_path": "HKDN-T02-P011-EXPERIMENT/predictions-d72-w365-Drift-triggered.csv",
+      "sha256": "f05c03090df58a06c8b58850cf70f688ae627b6558087cc922217ca36ede54e3",
+      "available_fields": "measured prediction identity, actual and prediction; execution identified by file configuration",
+      "available": true,
+      "actual_sha256": "f05c03090df58a06c8b58850cf70f688ae627b6558087cc922217ca36ede54e3",
+      "verified": true
+    },
+    {
+      "source": "P011",
+      "source_path": "HKDN-T02-P011-EXPERIMENT/predictions-d72-w365-Hybrid.csv",
+      "sha256": "f05c03090df58a06c8b58850cf70f688ae627b6558087cc922217ca36ede54e3",
+      "available_fields": "measured prediction identity, actual and prediction; execution identified by file configuration",
+      "available": true,
+      "actual_sha256": "f05c03090df58a06c8b58850cf70f688ae627b6558087cc922217ca36ede54e3",
+      "verified": true
+    },
+    {
+      "source": "P011",
+      "source_path": "HKDN-T02-P011-EXPERIMENT/predictions-d72-w365-No-update.csv",
+      "sha256": "3904de888e53c532c375d4cd5b75a343aec285b284475daffccc186be0d48df8",
+      "available_fields": "measured prediction identity, actual and prediction; execution identified by file configuration",
+      "available": true,
+      "actual_sha256": "3904de888e53c532c375d4cd5b75a343aec285b284475daffccc186be0d48df8",
+      "verified": true
+    },
+    {
+      "source": "P011",
+      "source_path": "HKDN-T02-P011-EXPERIMENT/predictions-d72-w365-Weekly.csv",
+      "sha256": "5c8ea136c5741a1ac1032f371f0989c98b09acbf1862fc7849bc9e300f82fb45",
+      "available_fields": "measured prediction identity, actual and prediction; execution identified by file configuration",
+      "available": true,
+      "actual_sha256": "5c8ea136c5741a1ac1032f371f0989c98b09acbf1862fc7849bc9e300f82fb45",
+      "verified": true
+    },
+    {
+      "source": "P011",
+      "source_path": "HKDN-T02-P011-EXPERIMENT/predictions-d72-w90-Drift-triggered.csv",
+      "sha256": "48be644e3cb3a7c51f71e750c1af9520047348c50c365b8e844b01f4d0a3ce7c",
+      "available_fields": "measured prediction identity, actual and prediction; execution identified by file configuration",
+      "available": true,
+      "actual_sha256": "48be644e3cb3a7c51f71e750c1af9520047348c50c365b8e844b01f4d0a3ce7c",
+      "verified": true
+    },
+    {
+      "source": "P011",
+      "source_path": "HKDN-T02-P011-EXPERIMENT/predictions-d72-w90-Hybrid.csv",
+      "sha256": "48be644e3cb3a7c51f71e750c1af9520047348c50c365b8e844b01f4d0a3ce7c",
+      "available_fields": "measured prediction identity, actual and prediction; execution identified by file configuration",
+      "available": true,
+      "actual_sha256": "48be644e3cb3a7c51f71e750c1af9520047348c50c365b8e844b01f4d0a3ce7c",
+      "verified": true
+    },
+    {
+      "source": "P011",
+      "source_path": "HKDN-T02-P011-EXPERIMENT/predictions-d72-w90-No-update.csv",
+      "sha256": "48be644e3cb3a7c51f71e750c1af9520047348c50c365b8e844b01f4d0a3ce7c",
+      "available_fields": "measured prediction identity, actual and prediction; execution identified by file configuration",
+      "available": true,
+      "actual_sha256": "48be644e3cb3a7c51f71e750c1af9520047348c50c365b8e844b01f4d0a3ce7c",
+      "verified": true
+    },
+    {
+      "source": "P011",
+      "source_path": "HKDN-T02-P011-EXPERIMENT/predictions-d72-w90-Weekly.csv",
+      "sha256": "48be644e3cb3a7c51f71e750c1af9520047348c50c365b8e844b01f4d0a3ce7c",
+      "available_fields": "measured prediction identity, actual and prediction; execution identified by file configuration",
+      "available": true,
+      "actual_sha256": "48be644e3cb3a7c51f71e750c1af9520047348c50c365b8e844b01f4d0a3ce7c",
+      "verified": true
+    }
+  ],
+  "original_p010_predictions_recovered": false,
+  "p011_measured_runs": 16,
+  "p012_reconstructed_runs": 4,
+  "rc1_improved_prediction_rows": 151120,
+  "missing_90d_0h_runs": 4,
+  "improved_per_event_fit_cpu_available": false,
+  "decision": "retain five no-update RC1 runs with matched predictions/run CPU and proven zero attempts; execute 19 configurations including priority A four runs"
+}

@@ -1,0 +1,14 @@
+{
+  "models/train.py": "5d793e37137c92778d29efb1111abc8c68859db49981533c44d84a62e674655a",
+  "scripts/verify_champion.py": "9a0c292c38b6c1b6039e278c0a668f3bd52cd066540b34d0f61d3c3ddafe3800",
+  "evaluate.py": "0a3b1c1c2f52e2a851521b190e5b42502ba1937276951c95fae2968a0bf5307d",
+  "models/update_policies/__init__.py": "2eb6d7e438921fc63fe5c2928e3b9faa953b78cae91f149365751d98b1915555",
+  "models/update_policies/acceptance.py": "90794a71ea4990cc100c7c55e942874b1ed9dfcfaf706ae9a724ef3d2bcd0c54",
+  "models/update_policies/adapters.py": "9af0cacce5f562111c46c14db3f05eef5f1b32f9238c13514864c404e5f072cc",
+  "models/update_policies/beijing.py": "daa4ad4f3cf41a41599289a67d0a3b63be575c50308df9bed9b4a18b261cdd84",
+  "models/update_policies/elec2.py": "31a92f452dcdf3b25bf9f9759e8c78ee80326281b9be4eb910aba88a79394da3",
+  "models/update_policies/elec2_experiment.py": "9204eb60fb75278ea590745f8fd010e17555c80ecfad6246f7e9aa9ba1aaca47",
+  "models/update_policies/evaluation.py": "3fffc93ff8a59f90a03e8c12ad8ee7e481bf7374a4e6ab91ee142691e9372379",
+  "models/update_policies/policies.py": "4f9ffc80623b5b681921f9534cee0525cc22de3ada42ce9a98edff6993feb66c",
+  "models/update_policies/replay.py": "969185355fb0b9cc93f056dc8ee6f69f7e933645e21e2a0a33a288966255e453"
+}

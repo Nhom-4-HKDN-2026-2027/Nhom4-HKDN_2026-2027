@@ -1,0 +1,13 @@
+run_id,policy,label_delay_hours,seed,retrain_count,initial_train_cpu_seconds,retrain_cpu_seconds
+p011-beijing-w365-d24-no-update,No update,24,42,0,6.551688061000007,0.0
+p011-beijing-w365-d24-weekly,Weekly,24,42,4,6.233895415999996,28.13877176700001
+p011-beijing-w365-d24-drift-triggered,Drift-triggered,24,42,5,6.311017141999997,36.290257376
+p011-beijing-w365-d24-hybrid,Periodic + drift,24,42,9,8.387517745999986,66.76923275999991
+p011-beijing-w365-d72-no-update,No update,72,42,0,6.200767744999993,0.0
+p011-beijing-w365-d72-weekly,Weekly,72,42,4,6.0637571549999905,25.21339219500001
+p011-beijing-w365-d72-drift-triggered,Drift-triggered,72,42,4,6.112043853999978,25.300078448999955
+p011-beijing-w365-d72-hybrid,Periodic + drift,72,42,7,6.244135070999988,43.01113039799998
+p012-beijing-w365-d0-no-update,No update,0,42,0,8.460119346,0.0
+p012-beijing-w365-d0-weekly,Weekly,0,42,4,7.151430116,27.230431257000006
+p012-beijing-w365-d0-drift-triggered,Drift-triggered,0,42,5,6.56519804700001,33.356611304000026
+p012-beijing-w365-d0-hybrid,Periodic + drift,0,42,8,5.863350975999992,49.81212726099997

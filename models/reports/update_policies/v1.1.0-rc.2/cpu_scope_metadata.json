@@ -1,0 +1,16 @@
+{
+  "clock": "time.process_time() in replay process, includes its threads, excludes child processes",
+  "fit_cpu_seconds": "Official train_model metrics.train_cpu_seconds, measured around estimator.fit including x_train.astype(float64) argument preparation. Null if trainer did not return its measurement.",
+  "candidate_evaluation_cpu_seconds": "Measured after adapter fit returns: replay candidate/snapshot and validation batch creation, candidate and champion validation predictions, champion fingerprint check, acceptance gates and accepted training-ID bookkeeping. Partial elapsed value retained if this phase raises; null when not entered.",
+  "update_attempt_cpu_seconds": "Measured from training-example construction through adapter fitting, replay candidate evaluation and exception handling, ending before policy callback and event-record construction. Same as existing RetrainEvent.cpu_seconds and ReplayResult.retraining_cpu_seconds summed across attempts.",
+  "additional_attempt_overhead": "update_attempt - fit - replay candidate evaluation when both components measured: adapter frame preparation/population checks, official trainer internal validation predictions/metrics, wrapping and return checks, Python/error overhead. Not an independent internal-validation measurement.",
+  "initial_fit_cpu_seconds": "Official fit-only measurement for new initial models; unavailable/null for retained RC1 initial models.",
+  "initial_training_cpu": "Existing measured replay boundary including initial selection, adapter training and internal validation, separate from update attempts.",
+  "initial_plus_update_cpu": "initial_training_cpu + update_attempt_cpu_seconds; evaluate.py total_cpu_seconds uses this scope, not whole replay.",
+  "total_replay_process_cpu": "ReplayResult.total_cpu_seconds / run_metadata replay_cpu includes stream validation, initial work, updates, inference, label scoring, detectors, model hashes and result preparation; excludes outer loader/export/evaluator work.",
+  "no_update": "Known absent attempts have actual count and update component totals zero; unavailable initial fit measurement remains null.",
+  "nesting": "fit and replay evaluation are nonoverlapping components nested in update-attempt. Never add either component to its enclosing attempt. Components alone need not equal attempt CPU.",
+  "population_boundaries": "Event training_start/end and validation_start/end are inclusive observed label_available_at extrema. Configuration windows remain right-closed in simulation time; labels must have arrived. IDs hashed in actual admitted order.",
+  "failed_attempts": "outcome failed for training or evaluation exceptions; training_succeeded records fit completion independently. Preserve measured whole/partial phase CPU and null unavailable components. Legacy monitoring snapshot classifies only training_succeeded; use outcome for evaluation failures.",
+  "monitoring_retrain_cpu_seconds": "Cumulative estimator-fit CPU only, matches PR66 compare_policy_replay. Missing component makes cumulative value null; strict importer then blocks rather than receiving zero."
+}

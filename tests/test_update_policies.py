@@ -1417,6 +1417,82 @@ def test_replay_failure_preserves_champion():
     assert all(e.champion_before == e.champion_after for e in result.retrain_events)
 
 
+@pytest.mark.parametrize("fail", [False, True])
+def test_replay_attempt_telemetry(fail, monkeypatch):
+    from models.update_policies import replay
+
+    ticks = iter(range(1000))
+    monkeypatch.setattr(replay, "process_time", lambda: float(next(ticks)))
+    history, stream = synthetic_stream()
+    result = replay.run_replay(
+        SyntheticTrainer(fail=fail), PeriodicPolicy(START), history, stream, synthetic_config()
+    )
+    events = result.retrain_events
+    assert events
+    assert [e.attempt_id for e in events] == list(range(1, len(events) + 1))
+    assert result.retraining_cpu_seconds == sum(e.cpu_seconds for e in events)
+    assert result.retrain_count == (
+        result.accepted_updates + result.rejected_updates + result.failed_updates
+    )
+    for event in events:
+        assert event.timestamp.tzinfo is not None
+        assert event.execution_started_at <= event.execution_finished_at
+        assert (
+            event.training_end <= event.validation_start <= event.validation_end <= event.timestamp
+        )
+        assert event.fit_cpu_seconds is None
+        assert event.trigger_reason == "periodic_due"
+        if fail:
+            assert event.outcome == "failed"
+            assert event.candidate_evaluation_cpu_seconds is None
+            assert event.cpu_seconds > 0
+        else:
+            assert event.outcome == ("accepted" if event.accepted else "rejected")
+            assert 0 < event.candidate_evaluation_cpu_seconds < event.cpu_seconds
+
+
+def test_replay_does_not_reuse_initial_fit_cpu_after_failure():
+    from models.update_policies.replay import run_replay
+
+    class Trainer(SyntheticTrainer):
+        def fit(self, examples):
+            model = super().fit(examples)
+            self.last_fit_cpu_seconds = 0.0
+            return model
+
+    history, stream = synthetic_stream()
+    result = run_replay(
+        Trainer(fail=True), PeriodicPolicy(START), history, stream, synthetic_config()
+    )
+    assert result.initial_fit_cpu_seconds == 0.0
+    assert all(e.fit_cpu_seconds is None for e in result.retrain_events)
+
+
+def test_replay_evaluation_failure_preserves_fit_measurement():
+    from models.update_policies.replay import run_replay
+
+    class Trainer(SyntheticTrainer):
+        def fit(self, examples):
+            self.candidate = super().fit(examples)
+            self.last_fit_cpu_seconds = 0.0
+            return self.candidate
+
+        def predict(self, estimator, features):
+            if len(self.calls) > 1 and estimator is self.candidate:
+                raise RuntimeError("candidate evaluation failed")
+            return super().predict(estimator, features)
+
+    history, stream = synthetic_stream()
+    result = run_replay(Trainer(), PeriodicPolicy(START), history, stream, synthetic_config())
+    assert result.failed_updates == result.retrain_count > 0
+    assert result.rejected_updates == result.accepted_updates == 0
+    for event in result.retrain_events:
+        assert event.outcome == "failed" and event.training_succeeded
+        assert event.fit_cpu_seconds == 0.0
+        assert event.candidate_evaluation_cpu_seconds >= 0
+        assert event.champion_before == event.champion_after
+
+
 def test_replay_drift_cooldown():
     from models.update_policies.replay import run_replay
 
