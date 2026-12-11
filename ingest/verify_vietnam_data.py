@@ -239,6 +239,8 @@ def load_or_fetch_vn_datasets(
     write_outputs: bool = True,
     allow_legacy_cache: bool = False,
     config: PipelineConfig = DEFAULT_CONFIG,
+    city_bboxes: dict[str, tuple[float, float, float, float]] | None = None,
+    country_iso: str | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Load 2-year raw CSVs from raw_dir if present, otherwise fetch via OpenAQ & Open-Meteo APIs."""
     stations_csv, pm25_2yr_csv, wx_2yr_csv = [raw_dir / name for name in CACHE_FILES]
@@ -323,7 +325,12 @@ def load_or_fetch_vn_datasets(
             "Register a free key at https://explore.openaq.org/register to fetch 2-year raw data."
         )
 
-    df_stations = fetch_vietnam_pm25_stations(api_key=api_key)
+    fetch_kwargs: dict[str, object] = {}
+    if city_bboxes is not None:
+        fetch_kwargs["city_bboxes"] = city_bboxes
+    if country_iso is not None:
+        fetch_kwargs["country_iso"] = country_iso
+    df_stations = fetch_vietnam_pm25_stations(api_key=api_key, **fetch_kwargs)
 
     df_pm25_2yr = fetch_all_active_stations_2yr(
         stations_df=df_stations,

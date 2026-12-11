@@ -1,6 +1,20 @@
 [sources.vietnam]
 adapter = "vietnam"
 pipeline_config = "ingest/vietnam_pipeline.toml"
+country_iso = "VN"
+
+[sources.vietnam.cities]
+Hanoi = [105.2, 20.5, 106.1, 21.5]
+HCMC = [106.3, 10.3, 107.1, 11.2]
+
+[sources.danang]
+adapter = "vietnam"
+pipeline_config = "ingest/vietnam_pipeline.toml"
+raw_dir = "data/raw/danang"
+country_iso = "VN"
+
+[sources.danang.cities]
+DaNang = [107.8, 15.9, 108.4, 16.3]
 
 [sources.vietnam_sample]
 adapter = "vietnam"
