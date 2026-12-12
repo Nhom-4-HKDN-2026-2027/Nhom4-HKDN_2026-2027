@@ -7,14 +7,14 @@ country_iso = "VN"
 Hanoi = [105.2, 20.5, 106.1, 21.5]
 HCMC = [106.3, 10.3, 107.1, 11.2]
 
-[sources.danang]
+[sources.chiangmai]
 adapter = "vietnam"
 pipeline_config = "ingest/vietnam_pipeline.toml"
-raw_dir = "data/raw/danang"
-country_iso = "VN"
+raw_dir = "data/raw/chiangmai"
+country_iso = "TH"
 
-[sources.danang.cities]
-DaNang = [107.8, 15.9, 108.4, 16.3]
+[sources.chiangmai.cities]
+ChiangMai = [98.7, 18.6, 99.2, 19.0]
 
 [sources.vietnam_sample]
 adapter = "vietnam"
