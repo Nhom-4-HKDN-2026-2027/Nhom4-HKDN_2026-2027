@@ -252,7 +252,7 @@ def test_window_checks_hour_alignment_only_for_selected_rows(tmp_path):
         )
 
 
-def test_danang_source_uses_cities_from_sources_toml(tmp_path, monkeypatch):
+def test_chiangmai_source_uses_cities_from_sources_toml(tmp_path, monkeypatch):
     from unittest.mock import Mock
 
     import ingest.fetch_openaq as aq
@@ -292,16 +292,16 @@ def test_danang_source_uses_cities_from_sources_toml(tmp_path, monkeypatch):
             },
             {
                 "id": 102,
-                "name": "HCMC Station",
-                "locality": "Ho Chi Minh City",
-                "coordinates": {"latitude": 10.78, "longitude": 106.70},
+                "name": "Bangkok Station",
+                "locality": "Bangkok",
+                "coordinates": {"latitude": 13.75, "longitude": 100.50},
                 "sensors": [{"id": 1002, "parameter": {"id": 2, "name": "pm25"}}],
             },
             {
                 "id": 103,
-                "name": "Da Nang Station",
-                "locality": "Da Nang",
-                "coordinates": {"latitude": 16.05, "longitude": 108.20},
+                "name": "Chiang Mai Station",
+                "locality": "Chiang Mai",
+                "coordinates": {"latitude": 18.79, "longitude": 98.99},
                 "sensors": [{"id": 1003, "parameter": {"id": 2, "name": "pm25"}}],
             },
         ]
@@ -309,17 +309,20 @@ def test_danang_source_uses_cities_from_sources_toml(tmp_path, monkeypatch):
     hourly_resp = Mock()
     hourly_resp.json.return_value = {"results": hourly_results}
 
-    def fake_get(*, url, **kwargs):
-        return locations_resp if url.endswith("/locations") else hourly_resp
+    def fake_get(*, url, params, **kwargs):
+        if url.endswith("/locations"):
+            assert params["iso"] == "TH"
+            return locations_resp
+        return hourly_resp
 
     monkeypatch.setattr(aq, "_get_with_retry", fake_get)
     weather = pd.DataFrame(
         {
-            "city": "DaNang",
+            "city": "ChiangMai",
             "station_id": 103,
-            "station_name": "Da Nang Station",
-            "latitude": 16.05,
-            "longitude": 108.20,
+            "station_name": "Chiang Mai Station",
+            "latitude": 18.79,
+            "longitude": 98.99,
             "event_time": times.strftime("%Y-%m-%dT%H:%M:%SZ"),
             "temperature_c": 24.0,
             "relative_humidity_pct": 80.0,
@@ -330,11 +333,11 @@ def test_danang_source_uses_cities_from_sources_toml(tmp_path, monkeypatch):
     )
     monkeypatch.setattr(pipeline, "fetch_usable_stations_weather_2yr", Mock(return_value=weather))
 
-    batch = load_observations("danang", CONFIG)
+    batch = load_observations("chiangmai", CONFIG)
     assert list(batch) == FEATURE_COLUMNS
     assert len(batch) == 24
     assert batch["station_id"].unique().tolist() == ["103"]
-    assert (tmp_path / "data" / "raw" / "danang" / "fetch_manifest.json").is_file()
+    assert (tmp_path / "data" / "raw" / "chiangmai" / "fetch_manifest.json").is_file()
 
 
 def test_invalid_city_bbox_rejected(tmp_path, monkeypatch, caplog):
