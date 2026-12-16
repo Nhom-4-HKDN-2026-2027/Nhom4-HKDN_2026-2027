@@ -13,6 +13,19 @@ SELECT
     precipitation_mm
 FROM {{ ref('stg_replay_hourly_batches') }}
 
+{% elif mode == 'chiangmai_minio' %}
+SELECT
+    city,
+    station_id,
+    event_time,
+    pm25_ug_m3,
+    temperature_c,
+    relative_humidity_pct,
+    wind_speed_m_s,
+    wind_direction_deg,
+    precipitation_mm
+FROM {{ ref('stg_chiangmai_pm25_weather') }}
+
 {% elif mode == 'vietnam_sample' %}
 SELECT
     p.city,
