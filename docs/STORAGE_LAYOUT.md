@@ -319,6 +319,43 @@ notebook reads both objects (`electricity-normalized.csv` and
 `ingest.notebook_inputs.read_input`.
 The prediction table used by the label-based notebook is hashed in memory.
 
+## Shared data storage
+
+Local MinIO (`localhost:9000`) stays as-is for the local pipeline and MLflow. To
+exchange datasets and experiment outputs across the team without committing large
+files to Git, use the shared private Cloudflare R2 bucket (`nhom4-data`) via
+`scripts/shared_data.py`.
+
+### Setup
+
+1. Ensure `.venv` is active with `requirements-dev.txt` installed (`boto3` is
+   already included).
+2. Add the `SHARED_S3_*` variables from `.env.example` to your local `.env` and
+   fill in `SHARED_S3_ACCESS_KEY` and `SHARED_S3_SECRET_KEY` (keep keys private;
+   never commit them or share them in GitHub, ClickUp, screenshots, or group chat).
+   Leave `MINIO_ENDPOINT` and `AWS_*` unchanged for local MinIO and MLflow.
+3. Load `.env` into your shell (Git Bash / Bash / Zsh):
+
+```bash
+set -a; source .env; set +a
+```
+
+### Commands
+
+```bash
+python scripts/shared_data.py push <file> <key>
+python scripts/shared_data.py pull <key> <file>
+python scripts/shared_data.py list [prefix]
+```
+
+### Rules
+
+- Raw data goes to `raw/<source>/<month>/`, and experiment output goes to
+  `reports/<name>/<version>/`.
+- Do not overwrite an existing file; upload a new version instead.
+- Git keeps only small summary tables, `SHA256SUMS`, and the path on the shared
+  storage.
+
 ## Checks
 
 ```bash
