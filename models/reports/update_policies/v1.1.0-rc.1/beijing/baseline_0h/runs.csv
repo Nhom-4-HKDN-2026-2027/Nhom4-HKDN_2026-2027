@@ -1,0 +1,5 @@
+run_id,policy,label_delay_hours,seed,retrain_count,initial_train_cpu_seconds,retrain_cpu_seconds
+beijing-dev-d0-p1,No update,0,42,0,1.92649128,0.0
+beijing-dev-d0-p2,Weekly,0,42,4,1.79854525,7.832539517000001
+beijing-dev-d0-p3,Drift-triggered,0,42,5,1.8246120559999996,9.630914369999983
+beijing-dev-d0-p4,Periodic + drift,0,42,8,1.8280400830000048,15.602417873999997

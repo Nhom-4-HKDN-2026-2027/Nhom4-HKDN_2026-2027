@@ -1,0 +1,16 @@
+[
+  {
+    "checkpoint": "HKDN-T02-P014-R02-POSTDELIVERY",
+    "checksum_file": "CHECKPOINT-SHA256SUMS",
+    "exit_code": 0,
+    "verified_files": 6,
+    "failures": []
+  },
+  {
+    "checkpoint": "HKDN-T02-V1.1.0-CASE22-R01",
+    "checksum_file": "SHA256SUMS-v2",
+    "exit_code": 0,
+    "verified_files": 32,
+    "failures": []
+  }
+]

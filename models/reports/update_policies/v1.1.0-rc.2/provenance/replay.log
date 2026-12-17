@@ -1,0 +1,41 @@
+START 90 0 No update p016-w90-d0-f265bc47d04d4c44bc16d95df549fe96
+/home/trggonos/project/Nhom4-HKDN_2026-2027/.venv/lib/python3.11/site-packages/mlflow/pyfunc/utils/data_validation.py:187: UserWarning: [33mAdd type hints to the `predict` method to enable data validation and automatic signature inference during model logging. Check https://mlflow.org/docs/latest/model/python_model.html#type-hint-usage-in-pythonmodel for more details.[0m
+  color_warning(
+DONE 90 0 No update attempts 0
+START 90 0 Weekly p016-w90-d0-6f4e9936babf4e12bd1ed16ae88a0ea8
+DONE 90 0 Weekly attempts 4
+START 90 0 Drift-triggered p016-w90-d0-7699ca2e5b7d4e2e807e6a2bbf56e86e
+DONE 90 0 Drift-triggered attempts 5
+START 90 0 Periodic + drift p016-w90-d0-bda3b3c1fe564d1fa7dd3f003e8e6b5d
+DONE 90 0 Periodic + drift attempts 8
+START 90 24 Weekly p016-w90-d24-49ee5a14927b4559b685178d1220b390
+DONE 90 24 Weekly attempts 4
+START 90 24 Drift-triggered p016-w90-d24-f2259657d59e4c84a389133ded6e7f75
+DONE 90 24 Drift-triggered attempts 4
+START 90 24 Periodic + drift p016-w90-d24-83e5246f56cc4468be5d04cb34d9807c
+DONE 90 24 Periodic + drift attempts 8
+START 90 72 Weekly p016-w90-d72-480810a62a354287a1e3009f03ace1f0
+DONE 90 72 Weekly attempts 4
+START 90 72 Drift-triggered p016-w90-d72-f9f1cba5baeb44c5a823a1e5ffd17623
+DONE 90 72 Drift-triggered attempts 4
+START 90 72 Periodic + drift p016-w90-d72-9df0565b106c4ac49d1a5480dc516d54
+DONE 90 72 Periodic + drift attempts 8
+START 365 0 Weekly p016-w365-d0-8be0c99a4d104162881618d65a55086f
+DONE 365 0 Weekly attempts 4
+START 365 0 Drift-triggered p016-w365-d0-61c6e885c6aa43d2af23b4c1f75b32bb
+DONE 365 0 Drift-triggered attempts 5
+START 365 0 Periodic + drift p016-w365-d0-e9431e2509d84b95b72420047806ebe1
+DONE 365 0 Periodic + drift attempts 8
+START 365 24 Weekly p016-w365-d24-7ed64c1f385446418e299945d9ec5663
+DONE 365 24 Weekly attempts 4
+START 365 24 Drift-triggered p016-w365-d24-b8de22241b064010b5475377c4280a5d
+DONE 365 24 Drift-triggered attempts 5
+START 365 24 Periodic + drift p016-w365-d24-8d75fc4d57c64e9881985eb1f9ae331d
+DONE 365 24 Periodic + drift attempts 9
+START 365 72 Weekly p016-w365-d72-85bee6abb87f4ef794cabe7c3a85621c
+DONE 365 72 Weekly attempts 4
+START 365 72 Drift-triggered p016-w365-d72-9df01a007e9649bb8f0565b306e15802
+DONE 365 72 Drift-triggered attempts 4
+START 365 72 Periodic + drift p016-w365-d72-1b3f411e211c4ea2bed64ae7f03cc6ed
+DONE 365 72 Periodic + drift attempts 7
+COMPLETE 7556 common IDs; 19 new and 5 retained runs

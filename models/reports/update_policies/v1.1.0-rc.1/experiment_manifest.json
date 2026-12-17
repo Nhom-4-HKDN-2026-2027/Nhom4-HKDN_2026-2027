@@ -1,0 +1,288 @@
+{
+  "release_candidate": "v1.1.0-rc.1",
+  "status": "PARTIAL DELIVERY — OWNER REVIEW REQUIRED",
+  "source_revision": "f93a2a535938e9098b71f829520e5421e436840c",
+  "baseline_revision": "06e43e2e8c811dc8316879db850576b62644be38",
+  "beijing_dataset_manifest_sha256": "2d96ff038f45418781cf1758797881fb590953e4a24caa86ec750f254871f547",
+  "elec2_dataset_sha256": "b65fe68d54c39d4a50d95b3d611b22dbf70cb0fc7a89748bdbd7bf7a10974e80",
+  "beijing_population_sha256": "a1e4fde9703c272e7fd9f8eeb22aae9f16fc99d954c0f225df3bed068e9058e1",
+  "elec2_delayed_population_sha256": "116fa747111be3580c05abd8ad79e727c7e25e56d6cb6a93caa28ade0b38a170",
+  "beijing": {
+    "period_utc": "2015-11-01T00:00:00Z/2015-12-01T00:00:00Z",
+    "forecast_cutoff_utc": "2015-11-27T23:00:00Z",
+    "label_cutoff_utc": "2015-11-30T23:00:00Z",
+    "forecast_horizon_hours": 1,
+    "additional_label_delays_hours": [
+      0,
+      24,
+      72
+    ],
+    "seed": 42,
+    "validation_days": 7,
+    "window_days": [
+      90,
+      365
+    ],
+    "policy_names": [
+      "No update",
+      "Weekly",
+      "Drift-triggered",
+      "Periodic + drift"
+    ],
+    "prediction_runs": 20,
+    "prediction_rows": 151120,
+    "common_population": 7556,
+    "evaluator": "90d incomplete matrix; 365d complete configuration matrix including four reconstructed runs"
+  },
+  "elec2": {
+    "delayed_prediction_runs": 18,
+    "delayed_prediction_rows": 138816,
+    "delayed_population": 7712,
+    "causal_aggregate_runs": 7,
+    "causal_population": 8000,
+    "causal_prediction_rows": "unavailable"
+  },
+  "cpu_scope": "AI update-attempt CPU includes training and candidate evaluation; total replay CPU distinct; official monitoring uses fit CPU",
+  "missing": [
+    "P010 90d/0h original predictions",
+    "P010 365d/0h original predictions",
+    "P010 Elec2 immediate prediction records",
+    "improved Beijing per-event timestamps and fit/evaluation CPU",
+    "complete importer-compatible monitoring histories"
+  ],
+  "monitoring": "BLOCKED; prediction-only histories provided",
+  "review": "owner approval pending",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 5388,
+      "data_rows": null,
+      "sha256": "098c9142e5ca0c2d2694be8d0e6f929090f4ce73c346dfd8d217fc1713101e80",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "beijing/365d/development_predictions.csv",
+      "bytes": 16885440,
+      "data_rows": 90672,
+      "sha256": "753e037570cf5be9e322c24b4ceefc7e8e482f95cd85dc365d5104331241bf6e",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "beijing/365d/development_runs.csv",
+      "bytes": 1095,
+      "data_rows": 12,
+      "sha256": "edc144bd7d01f2374b1cb24cce9be760739e3e2a882cf5fc54d10dc42fd4d5c5",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "beijing/365d/evaluator/metrics_by_run.csv",
+      "bytes": 2934,
+      "data_rows": 12,
+      "sha256": "e8df172b808f89e4741cdf19d6e2d3cc9667ebd40682a30179d5f5fd06ee5cb3",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "beijing/365d/evaluator/metrics_summary.csv",
+      "bytes": 2470,
+      "data_rows": 12,
+      "sha256": "94941d4cfdc6997dac59c1ee3adc5b734b45caeb0a04a9b4079a06d0c7aa6ea1",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "beijing/365d/run_metadata.json",
+      "bytes": 18973,
+      "data_rows": null,
+      "sha256": "3b810556f542a533578e7aadac96400abcd4cc847e64901e650bd303584bd11a",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "beijing/90d/development_predictions.csv",
+      "bytes": 11237275,
+      "data_rows": 60448,
+      "sha256": "3d77d46eef6ac8f24b02bc34335b847d16b9cfc0cc087920a47215168ae7acd8",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "beijing/90d/development_runs.csv",
+      "bytes": 772,
+      "data_rows": 8,
+      "sha256": "93eb8f9466749dffda2a4808517b0b41282e120af4b9c9c540b1171220f86b7b",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "beijing/90d/evaluator/metrics_by_run.csv",
+      "bytes": 2023,
+      "data_rows": 8,
+      "sha256": "9e75da35af0f5b51e289bdfff2f178aeb88d3fa08e310e6ebac94c05d578e861",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "beijing/90d/evaluator/metrics_summary.csv",
+      "bytes": 1707,
+      "data_rows": 8,
+      "sha256": "7afbce29957a2fb78c0e93a4d99ca13581d615e28a8ad839cfb4f589a812d82d",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "beijing/90d/run_metadata.json",
+      "bytes": 12680,
+      "data_rows": null,
+      "sha256": "c86fe414ce063989ac1cac689354df58480d3f2ebd7cf33b5c0da92cf2a145b0",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "beijing/baseline_0h/development_drift_points.csv",
+      "bytes": 1205,
+      "data_rows": 10,
+      "sha256": "8e70d7355267ff766cfc3ca9d45a18e7ebe621f767cab1e1e42f271d9f008a41",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "beijing/baseline_0h/development_training_diagnostics.csv",
+      "bytes": 5261,
+      "data_rows": 17,
+      "sha256": "ce0c07607ac70a2acb61348f946c7dbc85539620aa49639504d2cc9d30c5f882",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "beijing/baseline_0h/p010_comparison.csv",
+      "bytes": 1329,
+      "data_rows": 4,
+      "sha256": "5c1124376008ea55d41d5b0b1cad83f80a16d689103e52963faebf59d3ba835e",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "beijing/baseline_0h/predictions.csv",
+      "bytes": 5195451,
+      "data_rows": 30224,
+      "sha256": "628e750f04e4dd904911004c3a27b075c4384b39d47dce2fdd973af7127f48ea",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "beijing/baseline_0h/runs.csv",
+      "bytes": 366,
+      "data_rows": 4,
+      "sha256": "400739074f3fa7f3f525f5ddaef1b11cc4a6c9260c84ca2281bb33de3844aaad",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "beijing/training_window_comparison.json",
+      "bytes": 33337,
+      "data_rows": null,
+      "sha256": "8aef9b84d8054c092742e8b7e92b8a7e712eae12cc98777e28ca3cc023b5a238",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "beijing/training_window_validation_by_period.csv",
+      "bytes": 4232,
+      "data_rows": 12,
+      "sha256": "537fffdaf4049fb060b9921acb7f04cac16e1f270982642ebae5ab5557670b0a",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "elec2/causal_8000/adwin_sensitivity.csv",
+      "bytes": 769,
+      "data_rows": 3,
+      "sha256": "5a266f6361a833c1e46691d4ded625779d16decac121bfbf8f55d0d5a681886d",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "elec2/causal_8000/aggregate_evidence.json",
+      "bytes": 5253,
+      "data_rows": null,
+      "sha256": "d66f72a28215a82be893c079143f8c6611835173efe5e9a5b314801c2fefdc6c",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "elec2/causal_8000/error_threshold_sensitivity.csv",
+      "bytes": 801,
+      "data_rows": 3,
+      "sha256": "4f4257d4e67768042e48f61f9158adf0920dcdfaf663a953ca31eab1baae344e",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "elec2/causal_8000/threshold_trace_0.1.csv",
+      "bytes": 911149,
+      "data_rows": 8017,
+      "sha256": "b37643f885ce564114e8fd7d1923726b74e36e71583fd860ce2626c7914088ee",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "elec2/causal_8000/threshold_trace_0.2.csv",
+      "bytes": 1019329,
+      "data_rows": 8013,
+      "sha256": "99f91c5035b8c413a719db604fd5f2a540d32f49c64a8d92694110eeb0607ff8",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "elec2/causal_8000/threshold_trace_0.3.csv",
+      "bytes": 876010,
+      "data_rows": 8021,
+      "sha256": "296b283bd377535f0184d93af386dcf7306875d09de58501f5c088ff7b47e89a",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "elec2/delayed_7712/development_predictions.csv",
+      "bytes": 5992274,
+      "data_rows": 138816,
+      "sha256": "4172a89b911fd31bf3fc6d1b8511afdaf26b91eecef4621b763751ac64ac6e8b",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "elec2/delayed_7712/learning_rate_aggregate.json",
+      "bytes": 1336,
+      "data_rows": null,
+      "sha256": "daeb451cea7947af8bfec5a4de955bbbd3e83156a8e0550b2c09dc49e5e4d3e9",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "elec2/delayed_7712/run_metadata.json",
+      "bytes": 24030,
+      "data_rows": null,
+      "sha256": "b41febd18658817ad41530ed935a57a514eec9f2933aee0b4e0d679f27426b45",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "monitoring/README.md",
+      "bytes": 595,
+      "data_rows": null,
+      "sha256": "6b6e361d5ae7efb8a84fb908c5fd25306e2a1625b8856d5014342a5704e79a82",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "monitoring/prediction_history_365d.csv",
+      "bytes": 973639,
+      "data_rows": 8640,
+      "sha256": "5282e376b28caaf14dbfbfa12cd1038ef3a26212ca7695eac0daaee9eae37c77",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "monitoring/prediction_history_90d.csv",
+      "bytes": 644276,
+      "data_rows": 5760,
+      "sha256": "a4ffbf3458c2f6df3e4e633195f264e26c2937326905eecc65d4341eb3157f7a",
+      "validation": "content and provenance checks vary by file; see README"
+    },
+    {
+      "path": "recovery_evidence.csv",
+      "bytes": 9414,
+      "data_rows": 46,
+      "sha256": "230b4045762be498a7c6d8c0cfd88a6ca0e1529b941fbe7fbcbee62b2002b88b",
+      "validation": "content and provenance checks vary by file; see README"
+    }
+  ],
+  "delivery_review": {
+    "status": "PARTIAL RESEARCH DELIVERY",
+    "beijing_prediction_coverage": "20/24",
+    "reconstructed": "four 365d/0h P012 runs; original prediction-level equality unverified",
+    "missing_original": "four P010 90d/0h prediction sets; original P010 365d/0h predictions also unavailable",
+    "baseline": "0h baseline evidence separately retained",
+    "elec2": "P010 causal 8000 aggregate-only",
+    "monitoring": "BLOCKED: improved event-level retraining timestamps and outcomes unavailable; importer history not delivered",
+    "cpu": "estimator-fit CPU differs from AI update-attempt CPU including candidate evaluation",
+    "checkpoint": "CASE22-R01 SHA256SUMS has three mismatches; SHA256SUMS-v2 verified",
+    "integrated_main_regression": "NOT RUN",
+    "final_research_approval": "PENDING",
+    "team_acceptance": "PENDING"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "pull_request": 66,
+  "revision": "c44a41aaac7c9d924d787d3e8e234c7725f7cd2d",
+  "files": {
+    "scripts/import_policy_history.py": "d9c2fd3958ff5b2f9c1c8925c5edc9838f6ab5c902512875e79ec791e5acb372",
+    "scripts/compare_policy_replay.py": "9501be556f55f527ae4bfe923aa79b6b1ff7fa5004feac49c523693fd33c0dda",
+    "retraining/policy_history_validation.py": "c239ac0d64bad809a0232ac7795c2f7f40b589428d47d439d46de3075a8ab05a",
+    "retraining/ai_monitoring.py": "ba7301bf3dcbb822cd6b938d0b70157aece8ed5ed2d257a0f99572e1a3db3f0b",
+    "retraining/ai_snapshot_metrics.py": "5dd2c000a3ec3824070844ff46d5f35ed584ab73e117af5d3ebe4482ab2c481f",
+    "docs/CONTRACTS.md": "16aba1a53acdf55c827534e5f9363f4129959fbc01ba4245d78855904000f8c8",
+    "infra/observability/grafana/dashboards/policy-replay-comparison.json": "272f7a5037a04a9268503c4d4fad112d7857d95a9a8fc0bfb5598469a440f0ec",
+    "infra/observability/grafana/dashboards/ai-development-history.json": "43cfbd239c0a6b0eed14444981af0a06013438a27b5aaf6da7e1dd0fbe0fe91a"
+  },
+  "main_revision": "1bc8b973b5abffd99553706914221d059a3f09d2",
+  "strict_history_columns": [
+    "sim_time",
+    "policy",
+    "delay_hours",
+    "matched",
+    "mae",
+    "rmse",
+    "retrain_cpu_seconds",
+    "training_attempts",
+    "accepted_updates"
+  ],
+  "history_cpu": "official train_model estimator-fit CPU only",
+  "snapshot_cpu": "whole AI update-attempt process CPU, nested fit/evaluation scopes not added"
+}

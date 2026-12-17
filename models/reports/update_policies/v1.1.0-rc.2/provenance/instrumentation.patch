@@ -1,0 +1,173 @@
+diff --git a/models/update_policies/adapters.py b/models/update_policies/adapters.py
+index 410b7be..84b05ce 100644
+--- a/models/update_policies/adapters.py
++++ b/models/update_policies/adapters.py
+@@ -67,0 +68 @@ class TrainerAdapter(ABC):
++    last_fit_cpu_seconds: float | None = None
+diff --git a/models/update_policies/beijing.py b/models/update_policies/beijing.py
+index af03fa6..2512c3b 100644
+--- a/models/update_policies/beijing.py
++++ b/models/update_policies/beijing.py
+@@ -268,0 +269 @@ class BeijingTrainer(TrainerAdapter):
++        self.last_fit_cpu_seconds = None
+@@ -353,0 +355 @@ class BeijingTrainer(TrainerAdapter):
++        self.last_fit_cpu_seconds = result["metrics"]["train_cpu_seconds"]
+diff --git a/models/update_policies/evaluation.py b/models/update_policies/evaluation.py
+index 569d8dc..c2a790e 100644
+--- a/models/update_policies/evaluation.py
++++ b/models/update_policies/evaluation.py
+@@ -45,0 +46,11 @@ class RetrainEvent:
++    trigger_reason: str | None = None
++    detector: str | None = None
++    execution_started_at: datetime | None = None
++    execution_finished_at: datetime | None = None
++    training_start: datetime | None = None
++    training_end: datetime | None = None
++    validation_start: datetime | None = None
++    validation_end: datetime | None = None
++    fit_cpu_seconds: float | None = None
++    candidate_evaluation_cpu_seconds: float | None = None
++    outcome: str | None = None
+@@ -63,0 +75 @@ class ReplayResult:
++    initial_fit_cpu_seconds: float | None = None
+@@ -75 +87,6 @@ class ReplayResult:
+-        return sum(event.training_succeeded and not event.accepted for event in self.retrain_events)
++        return sum(
++            event.outcome == "rejected"
++            if event.outcome is not None
++            else event.training_succeeded and not event.accepted
++            for event in self.retrain_events
++        )
+@@ -79 +96,4 @@ class ReplayResult:
+-        return sum(not event.training_succeeded for event in self.retrain_events)
++        return sum(
++            event.outcome == "failed" if event.outcome is not None else not event.training_succeeded
++            for event in self.retrain_events
++        )
+diff --git a/models/update_policies/replay.py b/models/update_policies/replay.py
+index f995d77..415124a 100644
+--- a/models/update_policies/replay.py
++++ b/models/update_policies/replay.py
+@@ -330,0 +331 @@ def run_replay(
++    adapter.last_fit_cpu_seconds = None
+@@ -361,0 +363 @@ def run_replay(
++    initial_fit_cpu = adapter.last_fit_cpu_seconds
+@@ -516,0 +519,5 @@ def run_replay(
++        attempt_outcome = "failed"
++        evaluation_start = None
++        evaluation_cpu = None
++        adapter.last_fit_cpu_seconds = None
++        execution_started_at = datetime.now(UTC)
+@@ -535,0 +543 @@ def run_replay(
++            evaluation_start = process_time()
+@@ -582,0 +591 @@ def run_replay(
++            attempt_outcome = "accepted" if accepted else "rejected"
+@@ -595,0 +605,2 @@ def run_replay(
++        if evaluation_start is not None:
++            evaluation_cpu = process_time() - evaluation_start
+@@ -596,0 +608 @@ def run_replay(
++        execution_finished_at = datetime.now(UTC)
+@@ -621,0 +634,11 @@ def run_replay(
++                trigger_reason=decision.reason,
++                detector=getattr(policy, "detector_name", None),
++                execution_started_at=execution_started_at,
++                execution_finished_at=execution_finished_at,
++                training_start=min(s.label_available_at for s in training),
++                training_end=max(s.label_available_at for s in training),
++                validation_start=min(s.label_available_at for s in validation),
++                validation_end=max(s.label_available_at for s in validation),
++                fit_cpu_seconds=adapter.last_fit_cpu_seconds,
++                candidate_evaluation_cpu_seconds=evaluation_cpu,
++                outcome=attempt_outcome,
+@@ -758,0 +782 @@ def run_replay(
++        initial_fit_cpu_seconds=initial_fit_cpu,
+diff --git a/tests/test_beijing_update_policies.py b/tests/test_beijing_update_policies.py
+index 8480fb1..67da52f 100644
+--- a/tests/test_beijing_update_policies.py
++++ b/tests/test_beijing_update_policies.py
+@@ -248,0 +249,4 @@ def test_official_beijing_periodic_replay():
++        assert event.fit_cpu_seconds is not None
++        assert event.fit_cpu_seconds >= 0
++        assert event.candidate_evaluation_cpu_seconds is not None
++        assert event.cpu_seconds >= (event.fit_cpu_seconds + event.candidate_evaluation_cpu_seconds)
+diff --git a/tests/test_update_policies.py b/tests/test_update_policies.py
+index e5b2d35..6b903e5 100644
+--- a/tests/test_update_policies.py
++++ b/tests/test_update_policies.py
+@@ -1419,0 +1420,76 @@ def test_replay_failure_preserves_champion():
++@pytest.mark.parametrize("fail", [False, True])
++def test_replay_attempt_telemetry(fail, monkeypatch):
++    from models.update_policies import replay
++
++    ticks = iter(range(1000))
++    monkeypatch.setattr(replay, "process_time", lambda: float(next(ticks)))
++    history, stream = synthetic_stream()
++    result = replay.run_replay(
++        SyntheticTrainer(fail=fail), PeriodicPolicy(START), history, stream, synthetic_config()
++    )
++    events = result.retrain_events
++    assert events
++    assert [e.attempt_id for e in events] == list(range(1, len(events) + 1))
++    assert result.retraining_cpu_seconds == sum(e.cpu_seconds for e in events)
++    assert result.retrain_count == (
++        result.accepted_updates + result.rejected_updates + result.failed_updates
++    )
++    for event in events:
++        assert event.timestamp.tzinfo is not None
++        assert event.execution_started_at <= event.execution_finished_at
++        assert (
++            event.training_end <= event.validation_start <= event.validation_end <= event.timestamp
++        )
++        assert event.fit_cpu_seconds is None
++        assert event.trigger_reason == "periodic_due"
++        if fail:
++            assert event.outcome == "failed"
++            assert event.candidate_evaluation_cpu_seconds is None
++            assert event.cpu_seconds > 0
++        else:
++            assert event.outcome == ("accepted" if event.accepted else "rejected")
++            assert 0 < event.candidate_evaluation_cpu_seconds < event.cpu_seconds
++
++
++def test_replay_does_not_reuse_initial_fit_cpu_after_failure():
++    from models.update_policies.replay import run_replay
++
++    class Trainer(SyntheticTrainer):
++        def fit(self, examples):
++            model = super().fit(examples)
++            self.last_fit_cpu_seconds = 0.0
++            return model
++
++    history, stream = synthetic_stream()
++    result = run_replay(
++        Trainer(fail=True), PeriodicPolicy(START), history, stream, synthetic_config()
++    )
++    assert result.initial_fit_cpu_seconds == 0.0
++    assert all(e.fit_cpu_seconds is None for e in result.retrain_events)
++
++
++def test_replay_evaluation_failure_preserves_fit_measurement():
++    from models.update_policies.replay import run_replay
++
++    class Trainer(SyntheticTrainer):
++        def fit(self, examples):
++            self.candidate = super().fit(examples)
++            self.last_fit_cpu_seconds = 0.0
++            return self.candidate
++
++        def predict(self, estimator, features):
++            if len(self.calls) > 1 and estimator is self.candidate:
++                raise RuntimeError("candidate evaluation failed")
++            return super().predict(estimator, features)
++
++    history, stream = synthetic_stream()
++    result = run_replay(Trainer(), PeriodicPolicy(START), history, stream, synthetic_config())
++    assert result.failed_updates == result.retrain_count > 0
++    assert result.rejected_updates == result.accepted_updates == 0
++    for event in result.retrain_events:
++        assert event.outcome == "failed" and event.training_succeeded
++        assert event.fit_cpu_seconds == 0.0
++        assert event.candidate_evaluation_cpu_seconds >= 0
++        assert event.champion_before == event.champion_after
++
++
