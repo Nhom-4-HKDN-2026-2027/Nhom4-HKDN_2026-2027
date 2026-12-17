@@ -1,0 +1,9 @@
+run_id,policy,label_delay_hours,seed,retrain_count,initial_train_cpu_seconds,retrain_cpu_seconds
+p011-beijing-w90-d24-no-update,No update,24,42,0,3.6522303139999988,0.0
+p011-beijing-w90-d24-weekly,Weekly,24,42,4,2.0523478569999973,8.547038057000002
+p011-beijing-w90-d24-drift-triggered,Drift-triggered,24,42,4,1.9459028799999984,8.895696386000012
+p011-beijing-w90-d24-hybrid,Periodic + drift,24,42,8,2.0438942719999886,17.673727169999978
+p011-beijing-w90-d72-no-update,No update,72,42,0,3.9781442459999994,0.0
+p011-beijing-w90-d72-weekly,Weekly,72,42,4,2.3435845089999994,9.321174320000004
+p011-beijing-w90-d72-drift-triggered,Drift-triggered,72,42,4,1.9866582980000018,8.766680346000001
+p011-beijing-w90-d72-hybrid,Periodic + drift,72,42,8,2.629673642,17.353501967000028

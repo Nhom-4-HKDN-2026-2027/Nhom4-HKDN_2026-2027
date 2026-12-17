@@ -1,0 +1,38 @@
+{
+  "runs": 24,
+  "new_runs": 19,
+  "retained_runs": 5,
+  "original_p011_retained": 4,
+  "reconstructed_p012_retained": 1,
+  "predictions": 181344,
+  "common_population": 7556,
+  "attempts": 99,
+  "accepted": 8,
+  "rejected": 91,
+  "failed": 0,
+  "drift_events": 53,
+  "max_abs_historical_mae_delta": 1.7763568394002505e-15,
+  "max_abs_historical_rmse_delta": 1.7763568394002505e-15,
+  "cpu_by_provenance": {
+    "new P016 execution": {
+      "fit_cpu_seconds": 134.29061355400006,
+      "candidate_evaluation_cpu_seconds": 12.323272866000117,
+      "update_attempt_cpu_seconds": 433.01938783499986,
+      "initial_training_cpu": 82.1336078019999,
+      "initial_fit_cpu_seconds": 24.733123824999975,
+      "initial_plus_update_cpu_seconds": 515.1529956369998,
+      "replay_cpu": 787.9696599069999,
+      "additional_attempt_overhead_cpu_seconds": 286.40550141499966
+    },
+    "reused RC1 no-update": {
+      "fit_cpu_seconds": 0.0,
+      "candidate_evaluation_cpu_seconds": 0.0,
+      "update_attempt_cpu_seconds": 0.0,
+      "initial_training_cpu": 28.842949712,
+      "initial_fit_cpu_seconds": null,
+      "initial_plus_update_cpu_seconds": 28.842949712,
+      "replay_cpu": 97.12485081,
+      "additional_attempt_overhead_cpu_seconds": 0.0
+    }
+  }
+}

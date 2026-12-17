@@ -1,3 +1,7 @@
+-- depends_on: {{ ref('cn_holidays') }}
+-- depends_on: {{ ref('vn_holidays') }}
+-- depends_on: {{ ref('th_holidays') }}
+
 {{
     config(
         materialized='table',
@@ -13,6 +17,18 @@
         ] if var('export_features', true) else [])
     )
 }}
+
+{% set tz_override = var('local_timezone', '') %}
+{% set city_timezones = var('city_timezones', {}) %}
+{% set default_tz = var('default_timezone', 'UTC') %}
+
+{% set cal_override = var('holiday_calendar', '') %}
+{% set city_calendars = var('city_holiday_calendars', {}) %}
+{% set calendar_seeds = {
+    'cn': ref('cn_holidays'),
+    'vn': ref('vn_holidays'),
+    'th': ref('th_holidays')
+} %}
 
 WITH base AS (
 
@@ -76,11 +92,17 @@ time_features AS (
 
     SELECT
         *,
+        {% if tz_override != '' %}
+        event_time AT TIME ZONE '{{ tz_override }}' AS local_event_time
+        {% else %}
         CASE
-            WHEN city = 'Beijing' OR station_id LIKE 'beijing_%'
-                THEN event_time AT TIME ZONE 'Asia/Shanghai'
-            ELSE event_time AT TIME ZONE 'Asia/Ho_Chi_Minh'
+            {% for city_name, tz_name in city_timezones.items() %}
+            WHEN city = '{{ city_name }}'
+                THEN event_time AT TIME ZONE '{{ tz_name }}'
+            {% endfor %}
+            ELSE event_time AT TIME ZONE '{{ default_tz }}'
         END AS local_event_time
+        {% endif %}
 
     FROM lag_features
 
@@ -118,21 +140,32 @@ SELECT
     EXTRACT(ISODOW FROM local_event_time) IN (6, 7)
         AS is_weekend,
 
+    {% if cal_override != '' %}
+        {% if cal_override in calendar_seeds %}
+        EXISTS (
+            SELECT 1
+            FROM {{ calendar_seeds[cal_override] }} AS h
+            WHERE h.holiday_date = CAST(f.local_event_time AS DATE)
+              AND h.is_day_off = TRUE
+        )
+        {% else %}
+        FALSE
+        {% endif %}
+    {% else %}
     CASE
-        WHEN f.city = 'Beijing' OR f.station_id LIKE 'beijing_%' THEN
+        {% for city_name, cal_key in city_calendars.items() %}
+            {% if cal_key in calendar_seeds %}
+        WHEN f.city = '{{ city_name }}' THEN
             EXISTS (
                 SELECT 1
-                FROM {{ ref('cn_holidays') }} AS h
+                FROM {{ calendar_seeds[cal_key] }} AS h
                 WHERE h.holiday_date = CAST(f.local_event_time AS DATE)
                   AND h.is_day_off = TRUE
             )
-        ELSE
-            EXISTS (
-                SELECT 1
-                FROM {{ ref('vn_holidays') }} AS h
-                WHERE h.holiday_date = CAST(f.local_event_time AS DATE)
-                  AND h.is_day_off = TRUE
-            )
-    END AS is_holiday
+            {% endif %}
+        {% endfor %}
+        ELSE FALSE
+    END
+    {% endif %} AS is_holiday
 
 FROM time_features AS f

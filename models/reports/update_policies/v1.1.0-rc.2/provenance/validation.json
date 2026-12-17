@@ -1,0 +1,35 @@
+{
+  "status": "P016: PASS \u2014 READY FOR OWNER REVIEW",
+  "full_pytest": "443 passed, 2 warnings",
+  "targeted_pytest": "189 passed, 1 warning",
+  "ruff_lint": "PASS",
+  "ruff_format": "PASS (96 files)",
+  "pip_check": "PASS",
+  "evaluator_90d": "PASS 12 configurations, 7556 common predictions each",
+  "evaluator_365d": "PASS 12 configurations, 7556 common predictions each",
+  "baseline_preservation": "PASS 11 byte-identical CSVs",
+  "rc1_preservation": "PASS 33 files, SHA256SUMS verified",
+  "notebook": "PASS clean kernel, 52 cells, 25 code cells, existing .venv; final/reproduction flags disabled",
+  "instrumentation_parity": "PASS exact predictions, IDs, model fingerprints, populations, triggers, acceptance and drift",
+  "historical_reconciliation": "PASS max MAE/RMSE difference 1.78e-15; all counts and fingerprints agree",
+  "monitoring_importer": "PASS pinned PR66 strict validator on both 8640-row histories",
+  "independent_reconciliation": "PASS; see independent_reconciliation.json",
+  "timestamp_serialization": "UTC output normalized; original instants and non-time fields unchanged, original evaluator unmodified",
+  "integrated_main_regression": "NOT RUN",
+  "live_monitoring_database_or_otel": "NOT RUN",
+  "final_research_matrix": "NOT EXECUTED",
+  "notebook_warnings": [
+    "IPKernelApp local TCP transport warning; no notebook cell errors"
+  ],
+  "evaluator_derived_scored_predictions": "Retained externally; omitted redundant derived rows from package, all inputs and two metric outputs retained",
+  "source_patch_application": "PASS both zero-context patches reproduce current AI/tests/notebook bytes exactly from pre-execution source",
+  "git_diff_check": "PASS tracked and all new package files",
+  "credential_scan": "PASS no active local MinIO credential values found in package",
+  "artifact_size": {
+    "largest_path": "beijing/90d/development_predictions.csv",
+    "largest_bytes": 17029441,
+    "all_below_50_MiB": true,
+    "lfs_introduced": false,
+    "github_reference": "https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github"
+  }
+}

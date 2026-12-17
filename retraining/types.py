@@ -33,10 +33,18 @@ class RetrainingRequest:
 
     @classmethod
     def from_drift_event(cls, payload: dict[str, Any]) -> "RetrainingRequest":
-        """Build a DRIFT RetrainingRequest from a watchdog/drift_events.jsonl payload."""
+        """Build a DRIFT RetrainingRequest from Watchdog JSONL or AI drift_event/1.0."""
+        detected_at = payload.get("detected_at")
+        window = payload.get("window")
         raw_ts = payload.get("requested_at") or payload.get("timestamp")
+        if (not raw_ts or not str(raw_ts).strip()) and isinstance(detected_at, dict):
+            raw_ts = detected_at.get("time")
+        if (not raw_ts or not str(raw_ts).strip()) and isinstance(window, dict):
+            raw_ts = window.get("end_time")
         if not raw_ts or not str(raw_ts).strip():
-            raise ValueError("Drift event must include requested_at or timestamp")
+            raise ValueError(
+                "Drift event must include requested_at, timestamp, or detected_at.time"
+            )
 
         normalized = str(raw_ts).strip().replace("Z", "+00:00")
         parsed_ts = datetime.fromisoformat(normalized)
@@ -45,8 +53,13 @@ class RetrainingRequest:
         else:
             parsed_ts = parsed_ts.astimezone(timezone.utc)
 
+        retrain_block = payload.get("retrain")
         trigger_flag = payload.get("trigger_retraining")
+        if trigger_flag is None and isinstance(retrain_block, dict) and "trigger" in retrain_block:
+            trigger_flag = retrain_block.get("trigger")
         if trigger_flag is None:
+            if payload.get("schema_version") == "drift_event/1.0":
+                raise ValueError("drift_event/1.0 payload must include retrain.trigger")
             trigger_flag = payload.get("event_type") == "drift_detected"
 
         return cls(

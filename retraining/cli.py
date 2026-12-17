@@ -76,8 +76,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--training-window-days",
         type=int,
-        default=90,
-        help="Training window length in days (default: 90)",
+        default=365,
+        help="Training window length in days (default: 365)",
     )
     parser.add_argument(
         "--event-id",

@@ -1,0 +1,367 @@
+{
+  "branch": "improve/task2-model-update-policies",
+  "previous_local_head": "b74dc0d80d08357374e1754d33f1e5d32355e812",
+  "remote_head": "b74dc0d80d08357374e1754d33f1e5d32355e812",
+  "synchronized_head": "b74dc0d80d08357374e1754d33f1e5d32355e812",
+  "origin_main": "1bc8b973b5abffd99553706914221d059a3f09d2",
+  "ahead_behind": "0\t0",
+  "working_tree": "",
+  "baseline": [
+    {
+      "path": "models/reports/update_policies/beijing/development_drift_points.csv",
+      "sha256": "dab9c81e40d697bb228804552565dd3713019357165453d9e5d1d733d9d7d858",
+      "bytes": 2925
+    },
+    {
+      "path": "models/reports/update_policies/beijing/development_evaluator_metrics_by_run.csv",
+      "sha256": "7b47e07617b207b377d492d31ffa45fe3e49752c962a31592c98ba316e8cea98",
+      "bytes": 2760
+    },
+    {
+      "path": "models/reports/update_policies/beijing/development_evaluator_metrics_summary.csv",
+      "sha256": "7316087a7f84cc7cb72462aa7020e9f788ba594a0e0aa0f93a3dfd99fac2c4e3",
+      "bytes": 2452
+    },
+    {
+      "path": "models/reports/update_policies/beijing/development_metrics.csv",
+      "sha256": "abc4300588af43b07607de4852f934bdcd5038ac4bc344ef04f44cf362cfe1b2",
+      "bytes": 3132
+    },
+    {
+      "path": "models/reports/update_policies/beijing/development_predictions.csv",
+      "sha256": "68c8e764009ab7daa097274382a7ab88ed627f4c6f99044354e3168cf42cdf48",
+      "bytes": 15716219
+    },
+    {
+      "path": "models/reports/update_policies/beijing/development_runs.csv",
+      "sha256": "0e99d3b45f8dd51117832993d78b2507dbb6afb4a1b69d84c288f022fc775932",
+      "bytes": 950
+    },
+    {
+      "path": "models/reports/update_policies/beijing/development_training_diagnostics.csv",
+      "sha256": "5247986949d17ae603ae0f651bb5dbaa882873053a6a5718b8be511921fecad2",
+      "bytes": 14513
+    },
+    {
+      "path": "models/reports/update_policies/elec2/development_drift_points.csv",
+      "sha256": "6b3e4bb6b0ff523afec230e0a302215d9f8f3488fb302318d9260f93163f1f1a",
+      "bytes": 10626
+    },
+    {
+      "path": "models/reports/update_policies/elec2/development_metrics.csv",
+      "sha256": "d0332b2160a1232aced15f793a073f57618b8cead84f715f8b68636bc2b9c689",
+      "bytes": 5356
+    },
+    {
+      "path": "models/reports/update_policies/elec2/development_training_diagnostics.csv",
+      "sha256": "0eb32ced1f1e50e686b8b38c075c553e18a5f445d7478f3a244c0f262d3833ee",
+      "bytes": 59955
+    },
+    {
+      "path": "models/reports/update_policies/elec2/drift_detection_points.csv",
+      "sha256": "57e9ffab295d717284ddf60f4245c4ffcb2bccf64719c716403568d3f368e415",
+      "bytes": 25281
+    }
+  ],
+  "rc1": [
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/README.md",
+      "sha256": "098c9142e5ca0c2d2694be8d0e6f929090f4ce73c346dfd8d217fc1713101e80",
+      "bytes": 5388
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/SHA256SUMS",
+      "sha256": "37efc1442aac1b81e2a703c80e6b73c32bb0101930f0178f4e123fed255f1bcf",
+      "bytes": 3334
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/beijing/365d/development_predictions.csv",
+      "sha256": "753e037570cf5be9e322c24b4ceefc7e8e482f95cd85dc365d5104331241bf6e",
+      "bytes": 16885440
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/beijing/365d/development_runs.csv",
+      "sha256": "edc144bd7d01f2374b1cb24cce9be760739e3e2a882cf5fc54d10dc42fd4d5c5",
+      "bytes": 1095
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/beijing/365d/evaluator/metrics_by_run.csv",
+      "sha256": "e8df172b808f89e4741cdf19d6e2d3cc9667ebd40682a30179d5f5fd06ee5cb3",
+      "bytes": 2934
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/beijing/365d/evaluator/metrics_summary.csv",
+      "sha256": "94941d4cfdc6997dac59c1ee3adc5b734b45caeb0a04a9b4079a06d0c7aa6ea1",
+      "bytes": 2470
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/beijing/365d/run_metadata.json",
+      "sha256": "3b810556f542a533578e7aadac96400abcd4cc847e64901e650bd303584bd11a",
+      "bytes": 18973
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/beijing/90d/development_predictions.csv",
+      "sha256": "3d77d46eef6ac8f24b02bc34335b847d16b9cfc0cc087920a47215168ae7acd8",
+      "bytes": 11237275
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/beijing/90d/development_runs.csv",
+      "sha256": "93eb8f9466749dffda2a4808517b0b41282e120af4b9c9c540b1171220f86b7b",
+      "bytes": 772
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/beijing/90d/evaluator/metrics_by_run.csv",
+      "sha256": "9e75da35af0f5b51e289bdfff2f178aeb88d3fa08e310e6ebac94c05d578e861",
+      "bytes": 2023
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/beijing/90d/evaluator/metrics_summary.csv",
+      "sha256": "7afbce29957a2fb78c0e93a4d99ca13581d615e28a8ad839cfb4f589a812d82d",
+      "bytes": 1707
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/beijing/90d/run_metadata.json",
+      "sha256": "c86fe414ce063989ac1cac689354df58480d3f2ebd7cf33b5c0da92cf2a145b0",
+      "bytes": 12680
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/beijing/baseline_0h/development_drift_points.csv",
+      "sha256": "8e70d7355267ff766cfc3ca9d45a18e7ebe621f767cab1e1e42f271d9f008a41",
+      "bytes": 1205
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/beijing/baseline_0h/development_training_diagnostics.csv",
+      "sha256": "ce0c07607ac70a2acb61348f946c7dbc85539620aa49639504d2cc9d30c5f882",
+      "bytes": 5261
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/beijing/baseline_0h/p010_comparison.csv",
+      "sha256": "5c1124376008ea55d41d5b0b1cad83f80a16d689103e52963faebf59d3ba835e",
+      "bytes": 1329
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/beijing/baseline_0h/predictions.csv",
+      "sha256": "628e750f04e4dd904911004c3a27b075c4384b39d47dce2fdd973af7127f48ea",
+      "bytes": 5195451
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/beijing/baseline_0h/runs.csv",
+      "sha256": "400739074f3fa7f3f525f5ddaef1b11cc4a6c9260c84ca2281bb33de3844aaad",
+      "bytes": 366
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/beijing/training_window_comparison.json",
+      "sha256": "8aef9b84d8054c092742e8b7e92b8a7e712eae12cc98777e28ca3cc023b5a238",
+      "bytes": 33337
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/beijing/training_window_validation_by_period.csv",
+      "sha256": "537fffdaf4049fb060b9921acb7f04cac16e1f270982642ebae5ab5557670b0a",
+      "bytes": 4232
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/elec2/causal_8000/adwin_sensitivity.csv",
+      "sha256": "5a266f6361a833c1e46691d4ded625779d16decac121bfbf8f55d0d5a681886d",
+      "bytes": 769
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/elec2/causal_8000/aggregate_evidence.json",
+      "sha256": "d66f72a28215a82be893c079143f8c6611835173efe5e9a5b314801c2fefdc6c",
+      "bytes": 5253
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/elec2/causal_8000/error_threshold_sensitivity.csv",
+      "sha256": "4f4257d4e67768042e48f61f9158adf0920dcdfaf663a953ca31eab1baae344e",
+      "bytes": 801
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/elec2/causal_8000/threshold_trace_0.1.csv",
+      "sha256": "b37643f885ce564114e8fd7d1923726b74e36e71583fd860ce2626c7914088ee",
+      "bytes": 911149
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/elec2/causal_8000/threshold_trace_0.2.csv",
+      "sha256": "99f91c5035b8c413a719db604fd5f2a540d32f49c64a8d92694110eeb0607ff8",
+      "bytes": 1019329
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/elec2/causal_8000/threshold_trace_0.3.csv",
+      "sha256": "296b283bd377535f0184d93af386dcf7306875d09de58501f5c088ff7b47e89a",
+      "bytes": 876010
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/elec2/delayed_7712/development_predictions.csv",
+      "sha256": "4172a89b911fd31bf3fc6d1b8511afdaf26b91eecef4621b763751ac64ac6e8b",
+      "bytes": 5992274
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/elec2/delayed_7712/learning_rate_aggregate.json",
+      "sha256": "daeb451cea7947af8bfec5a4de955bbbd3e83156a8e0550b2c09dc49e5e4d3e9",
+      "bytes": 1336
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/elec2/delayed_7712/run_metadata.json",
+      "sha256": "b41febd18658817ad41530ed935a57a514eec9f2933aee0b4e0d679f27426b45",
+      "bytes": 24030
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/experiment_manifest.json",
+      "sha256": "b293a06884f7741cc63061f29bcf3402e52977a1f7361c14d96c7a19dc8ab0a7",
+      "bytes": 11495
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/monitoring/README.md",
+      "sha256": "6b6e361d5ae7efb8a84fb908c5fd25306e2a1625b8856d5014342a5704e79a82",
+      "bytes": 595
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/monitoring/prediction_history_365d.csv",
+      "sha256": "5282e376b28caaf14dbfbfa12cd1038ef3a26212ca7695eac0daaee9eae37c77",
+      "bytes": 973639
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/monitoring/prediction_history_90d.csv",
+      "sha256": "a4ffbf3458c2f6df3e4e633195f264e26c2937326905eecc65d4341eb3157f7a",
+      "bytes": 644276
+    },
+    {
+      "path": "models/reports/update_policies/v1.1.0-rc.1/recovery_evidence.csv",
+      "sha256": "230b4045762be498a7c6d8c0cfd88a6ca0e1529b941fbe7fbcbee62b2002b88b",
+      "bytes": 9414
+    }
+  ],
+  "source": [
+    {
+      "path": "docs/CONTRACTS.md",
+      "sha256": "92bc37ee7e1d6b48bfc783518c5c6d6438bc5f3985abb741686b3af6e288c03f"
+    },
+    {
+      "path": "docs/report_model_update_policies.md",
+      "sha256": "d12142efb1390169fc5eeecbcceddbbc219f8c5785cae99a4569e5f48f202311"
+    },
+    {
+      "path": "evaluate.py",
+      "sha256": "0a3b1c1c2f52e2a851521b190e5b42502ba1937276951c95fae2968a0bf5307d"
+    },
+    {
+      "path": "models/model_update_policies.ipynb",
+      "sha256": "58edf8b97aed31fe3524a6c9faf16958a7e6f4d908da8b4d5e148c2a9850b57e"
+    },
+    {
+      "path": "models/train.py",
+      "sha256": "5d793e37137c92778d29efb1111abc8c68859db49981533c44d84a62e674655a"
+    },
+    {
+      "path": "models/update_policies/__init__.py",
+      "sha256": "2eb6d7e438921fc63fe5c2928e3b9faa953b78cae91f149365751d98b1915555"
+    },
+    {
+      "path": "models/update_policies/acceptance.py",
+      "sha256": "90794a71ea4990cc100c7c55e942874b1ed9dfcfaf706ae9a724ef3d2bcd0c54"
+    },
+    {
+      "path": "models/update_policies/adapters.py",
+      "sha256": "2d452cb9217211549fa2057fb3fb86625a26b78f0f1ac7523f15386f764bab7a"
+    },
+    {
+      "path": "models/update_policies/beijing.py",
+      "sha256": "cfb4419802137cb45432711bca18227c46597e664b1c2ddcb9cb0500c1e5d3c1"
+    },
+    {
+      "path": "models/update_policies/elec2.py",
+      "sha256": "31a92f452dcdf3b25bf9f9759e8c78ee80326281b9be4eb910aba88a79394da3"
+    },
+    {
+      "path": "models/update_policies/elec2_experiment.py",
+      "sha256": "9204eb60fb75278ea590745f8fd010e17555c80ecfad6246f7e9aa9ba1aaca47"
+    },
+    {
+      "path": "models/update_policies/evaluation.py",
+      "sha256": "2fc0104759b29db77fdf932c2f66e52f90fba773e23c11ae92789c664a9ec348"
+    },
+    {
+      "path": "models/update_policies/policies.py",
+      "sha256": "4f9ffc80623b5b681921f9534cee0525cc22de3ada42ce9a98edff6993feb66c"
+    },
+    {
+      "path": "models/update_policies/replay.py",
+      "sha256": "7c8e715b3f325fc27c2a5a90dbfd735e77f9ab827df9ea3eaff029fbe05d3425"
+    },
+    {
+      "path": "scripts/verify_champion.py",
+      "sha256": "9a0c292c38b6c1b6039e278c0a668f3bd52cd066540b34d0f61d3c3ddafe3800"
+    },
+    {
+      "path": "tests/test_beijing_update_policies.py",
+      "sha256": "069109b9a53e2ac477f91bcb793ff14b24a127589d76b4513fdcd588f62f9036"
+    },
+    {
+      "path": "tests/test_elec2_update_policies.py",
+      "sha256": "62f0f719daa5fb4abb7fba82d0b241a60e5110d6e3352a02dbf452ddc733b7d6"
+    },
+    {
+      "path": "tests/test_feature_contract.py",
+      "sha256": "962ed3783919b4a83d8aab5bd105502816ff07137d5f78d91d8c15628ba08625"
+    },
+    {
+      "path": "tests/test_fetch_beijing.py",
+      "sha256": "6dfc3e4e540fe856326a02dca4d2cd80fb61ebdd7ea3f7d1a0b3af4904223e4f"
+    },
+    {
+      "path": "tests/test_historical_datasets_minio.py",
+      "sha256": "ba70184f1b308b8deb1a2f6ec8b0b37dccaf8b60ff561c536e6481257785ce8f"
+    },
+    {
+      "path": "tests/test_notebook_inputs.py",
+      "sha256": "b98723f3a3b6f7815574395dd09822d2b2c69f74bdf4d6090db5a197255b4419"
+    },
+    {
+      "path": "tests/test_pipeline_config.py",
+      "sha256": "f0d089a61bad29013021d8e44ef28a805108aa592b2969a0e692a537e503aaff"
+    },
+    {
+      "path": "tests/test_pm25_training_split.py",
+      "sha256": "591c621edcd5780e8dda994fa5197b07b4322a5af9b5c23f2f2896548d56544f"
+    },
+    {
+      "path": "tests/test_project_structure.py",
+      "sha256": "94942c5a743d751161a9a10a16199b98a3744a8de89092d5b17ef7d3692ebb62"
+    },
+    {
+      "path": "tests/test_retraining_orchestrator.py",
+      "sha256": "c4363d008c966ab56023af13e226933d6567f211ae0377f133f61294c139a67a"
+    },
+    {
+      "path": "tests/test_rollback_champion.py",
+      "sha256": "36277ffb6c16f8342e1d3bc58c0a7e4e21f14af8489776b8fb549664cfa3e3a7"
+    },
+    {
+      "path": "tests/test_rollback_watchdog.py",
+      "sha256": "1e0d3cc18df441d0e2b355c09b5e4ef2882c3b798112ce42c477774a7489d5b7"
+    },
+    {
+      "path": "tests/test_serving.py",
+      "sha256": "8e5b618570485fd02c7651a9be9201f5888e0a0bf8ee747e935429d45ff91577"
+    },
+    {
+      "path": "tests/test_source_adapters.py",
+      "sha256": "e3c43f6c5cc655bfc1275c8d3b9385ae911c32310ed6343841fa55e428946f07"
+    },
+    {
+      "path": "tests/test_update_policies.py",
+      "sha256": "b902db15fddd34aa944999ac923830b878b8e35c4c13528b13ef3e450d63b99f"
+    },
+    {
+      "path": "tests/test_verify_champion.py",
+      "sha256": "bbc3507e2cc48584d5307647fa6ff12c9c24383a0837b8845328648ad4ada57e"
+    },
+    {
+      "path": "tests/test_vietnam_data.py",
+      "sha256": "dc31376c2edcef353e1b1c4b4d219af95c60dbc52b18131cc9213388c4c0b433"
+    },
+    {
+      "path": "tests/test_vietnam_pipeline.py",
+      "sha256": "7bdf2f88ea015198aaafd710f6983052575b21535593b6bd6b0aa7484fcb4837"
+    }
+  ]
+}

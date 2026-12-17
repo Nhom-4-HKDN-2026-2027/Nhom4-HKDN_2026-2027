@@ -562,10 +562,94 @@ def test_drift_event_dispatcher_end_to_end_with_watchdog(tmp_path: Path, depende
 
 
 def test_retraining_request_from_drift_event_requires_timestamp():
-    with pytest.raises(ValueError, match="requested_at or timestamp"):
+    with pytest.raises(ValueError, match="requested_at"):
         RetrainingRequest.from_drift_event({"event_id": "evt-1", "trigger_retraining": True})
 
-    with pytest.raises(ValueError, match="requested_at or timestamp"):
+    with pytest.raises(ValueError, match="requested_at"):
         RetrainingRequest.from_drift_event(
             {"event_id": "evt-2", "timestamp": "   ", "trigger_retraining": True}
         )
+
+
+def test_retraining_config_defaults_to_365_day_window():
+    cfg = RetrainingConfig()
+    assert cfg.training_window_days == 365
+    args = build_parser().parse_args([])
+    assert args.training_window_days == 365
+
+
+def test_retraining_request_from_drift_event_v1_payload():
+    payload = {
+        "schema_version": "drift_event/1.0",
+        "event_id": "beijing:ks_harmonic_neff:w0149",
+        "dataset": "Beijing",
+        "detector": "ks_harmonic_neff",
+        "window": {
+            "index": 149,
+            "start_idx": 25032,
+            "end_idx": 25752,
+            "start_time": "2016-01-08T00:00:00",
+            "end_time": "2016-02-06T23:00:00",
+        },
+        "detected_at": {"idx": 25752, "time": "2016-02-06T23:00:00"},
+        "retrain": {"trigger": True, "suppressed_by": None, "cooldown_windows": 4},
+    }
+    req = RetrainingRequest.from_drift_event(payload)
+    assert req.trigger_type is TriggerType.DRIFT
+    assert req.event_id == "beijing:ks_harmonic_neff:w0149"
+    assert req.requested_at == datetime(2016, 2, 6, 23, 0, tzinfo=timezone.utc)
+    assert req.trigger_retraining is True
+
+    suppressed_payload = {
+        **payload,
+        "event_id": "beijing:ks_harmonic_neff:w0150",
+        "retrain": {"trigger": False, "suppressed_by": "same_episode", "cooldown_windows": 4},
+    }
+    suppressed = RetrainingRequest.from_drift_event(suppressed_payload)
+    assert suppressed.trigger_retraining is False
+
+    missing_trigger = {k: v for k, v in payload.items() if k != "retrain"}
+    with pytest.raises(ValueError, match=r"retrain\.trigger"):
+        RetrainingRequest.from_drift_event(missing_trigger)
+
+
+def test_drift_event_dispatcher_reads_json_array_of_v1_events(tmp_path: Path, dependencies):  # noqa: ANN001
+    events_file = tmp_path / "drift_events_beijing.json"
+    state_file = tmp_path / "processed_drift_events.json"
+    cooldown_file = tmp_path / "retraining_cooldown.json"
+
+    events = [
+        {
+            "schema_version": "drift_event/1.0",
+            "event_id": "beijing:ks_harmonic_neff:w0149",
+            "detected_at": {"idx": 25752, "time": "2016-02-06T23:00:00"},
+            "retrain": {"trigger": True, "suppressed_by": None, "cooldown_windows": 4},
+        },
+        {
+            "schema_version": "drift_event/1.0",
+            "event_id": "beijing:ks_harmonic_neff:w0150",
+            "detected_at": {"idx": 25920, "time": "2016-02-13T23:00:00"},
+            "retrain": {"trigger": False, "suppressed_by": "same_episode", "cooldown_windows": 4},
+        },
+    ]
+    events_file.write_text(json.dumps(events), encoding="utf-8")
+
+    orchestrator = RetrainingOrchestrator(
+        config=RetrainingConfig(),
+        data_provider=dependencies["data"],
+        trainer=dependencies["trainer"],
+        registry=dependencies["registry"],
+        evaluator=dependencies["evaluator"],
+        serving=dependencies["serving"],
+        cooldown_store=FileCooldownStore(cooldown_file),
+        run_logger=dependencies["run_logger"],
+        alerter=dependencies["alerter"],
+        clock=FakeClock(),
+        cpu_clock=FakeCpuClock(),
+    )
+    dispatcher = DriftEventDispatcher(orchestrator, state_file=state_file)
+
+    outcomes = dispatcher.dispatch_file(events_file)
+    assert [o.status for o in outcomes] == [RunStatus.SUCCEEDED, RunStatus.SKIPPED]
+    assert outcomes[0].promoted is True
+    assert dependencies["trainer"].calls == 1

@@ -43,6 +43,17 @@ class RetrainEvent:
     cpu_seconds: float
     reason: str
     validation_metrics: tuple[tuple[str, float], ...] = ()
+    trigger_reason: str | None = None
+    detector: str | None = None
+    execution_started_at: datetime | None = None
+    execution_finished_at: datetime | None = None
+    training_start: datetime | None = None
+    training_end: datetime | None = None
+    validation_start: datetime | None = None
+    validation_end: datetime | None = None
+    fit_cpu_seconds: float | None = None
+    candidate_evaluation_cpu_seconds: float | None = None
+    outcome: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +72,7 @@ class ReplayResult:
     final_version: str
     initial_fingerprint: str
     final_fingerprint: str
+    initial_fit_cpu_seconds: float | None = None
 
     @property
     def retrain_count(self) -> int:
@@ -72,11 +84,19 @@ class ReplayResult:
 
     @property
     def rejected_updates(self) -> int:
-        return sum(event.training_succeeded and not event.accepted for event in self.retrain_events)
+        return sum(
+            event.outcome == "rejected"
+            if event.outcome is not None
+            else event.training_succeeded and not event.accepted
+            for event in self.retrain_events
+        )
 
     @property
     def failed_updates(self) -> int:
-        return sum(not event.training_succeeded for event in self.retrain_events)
+        return sum(
+            event.outcome == "failed" if event.outcome is not None else not event.training_succeeded
+            for event in self.retrain_events
+        )
 
     @property
     def sample_ids(self) -> tuple[str, ...]:

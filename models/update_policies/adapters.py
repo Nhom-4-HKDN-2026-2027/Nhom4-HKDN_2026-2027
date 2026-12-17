@@ -65,6 +65,7 @@ class TrainerAdapter(ABC):
     dataset: str
     feature_schema: tuple[str, ...]
     requires_validation = False
+    last_fit_cpu_seconds: float | None = None
 
     @abstractmethod
     def fit(
