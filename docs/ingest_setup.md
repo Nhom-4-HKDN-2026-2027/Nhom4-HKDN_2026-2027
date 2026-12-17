@@ -264,7 +264,7 @@ beijing = load_observations(
 |---|---|
 | `vietnam_sample` | Reads the two tracked handoff CSVs and left-joins weather to PM2.5 by station and hour. Runs offline. |
 | `vietnam` | Loads the backfill configured in `ingest/vietnam_pipeline.toml` using the city bounding boxes under `[sources.vietnam.cities]` in `ingest/sources.toml`. The existing fetch workflow checks the cache, its manifest and checksums. A fresh fetch requires network access, `OPENAQ_API_KEY` and a writable raw directory. |
-| `chiangmai` | Example additional OpenAQ city registered purely via `ingest/sources.toml` (`[sources.chiangmai]` + `[sources.chiangmai.cities]`, with `country_iso = "TH"` and its own `raw_dir = "data/raw/chiangmai"`). |
+| `chiangmai` | Example additional OpenAQ city registered purely via `ingest/sources.toml` (`adapter = "openaq"`, `[sources.chiangmai]` + `[sources.chiangmai.cities]`, with `country_iso = "TH"` and its own `raw_dir = "data/raw/chiangmai"`). |
 | `beijing` | Loads the manifest from `s3://raw/beijing_pm25/` and checks the SHA-256 of each selected Parquet object. Run the historical upload and export `MINIO_ENDPOINT` and client credentials as described in [Storage layout](STORAGE_LAYOUT.md). |
 
 Both bounds may be omitted to read the entire configured input. For replay,
@@ -279,6 +279,38 @@ An unmatched PM2.5 observation retains its row with five missing weather cells.
 The Sprint 1 helper `extract_one_week_samples` filters and deduplicates PM2.5
 when producing demo files. The backfill adapter reads the observations before
 that sampling step.
+
+### Add a city in 3 steps
+
+To ingest another OpenAQ city without writing a new adapter module:
+
+1. **Register the city in `ingest/sources.toml`** with `adapter = "openaq"`, a pipeline config path, an isolated `raw_dir`, `country_iso`, and a `[lon_min, lat_min, lon_max, lat_max]` bounding box under `[sources.<city>.cities]`:
+
+   ```toml
+   [sources.chiangmai]
+   adapter = "openaq"
+   pipeline_config = "ingest/vietnam_pipeline.toml"
+   raw_dir = "data/raw/chiangmai"
+   country_iso = "TH"
+
+   [sources.chiangmai.cities]
+   ChiangMai = [98.7, 18.6, 99.2, 19.0]
+   ```
+
+2. **Point to a pipeline TOML and set `OPENAQ_API_KEY`.** Reuse `ingest/vietnam_pipeline.toml` or create a separate TOML defining the UTC window, `alive_cutoff_utc`, sample window, and `weather_model`, then export `OPENAQ_API_KEY` in your shell before the first fetch.
+
+3. **Load and validate the observations:**
+
+   ```python
+   from pathlib import Path
+   from ingest.sources import load_observations
+
+   df = load_observations("chiangmai", Path("ingest/sources.toml"))
+   ```
+
+   This fetches/caches OpenAQ PM2.5 and Open-Meteo ERA5 weather, joins them into the eight-column base contract, and runs admission checks (`_admit`).
+
+> **Backward compatibility:** `adapter = "vietnam"` remains supported as an alias for `adapter = "openaq"`, so existing configs continue to work unchanged.
 
 ### Implement and register a reader
 

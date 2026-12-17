@@ -1,5 +1,5 @@
 [sources.vietnam]
-adapter = "vietnam"
+adapter = "openaq"
 pipeline_config = "ingest/vietnam_pipeline.toml"
 country_iso = "VN"
 
@@ -8,7 +8,7 @@ Hanoi = [105.2, 20.5, 106.1, 21.5]
 HCMC = [106.3, 10.3, 107.1, 11.2]
 
 [sources.chiangmai]
-adapter = "vietnam"
+adapter = "openaq"
 pipeline_config = "ingest/vietnam_pipeline.toml"
 raw_dir = "data/raw/chiangmai"
 country_iso = "TH"
@@ -17,7 +17,7 @@ country_iso = "TH"
 ChiangMai = [98.7, 18.6, 99.2, 19.0]
 
 [sources.vietnam_sample]
-adapter = "vietnam"
+adapter = "openaq"
 pm25_csv = "data/sample/openaq_pm25_hanoi_hcmc.csv"
 weather_csv = "data/sample/openmeteo_weather_hanoi_hcmc.csv"
 

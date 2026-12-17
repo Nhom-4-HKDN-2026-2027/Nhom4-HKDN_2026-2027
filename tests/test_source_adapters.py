@@ -135,7 +135,7 @@ def test_extremes_and_empty(plugin, caplog):
 def test_backfill_scopes_stations_before_preserving_invalid_rows(
     tmp_path, monkeypatch, problem, caplog
 ):
-    from ingest.adapters import vietnam
+    from ingest.adapters import openaq
 
     start = pd.Timestamp("2025-01-01", tz="UTC")
     times = pd.date_range(start, periods=24, freq="h")
@@ -160,13 +160,13 @@ def test_backfill_scopes_stations_before_preserving_invalid_rows(
     if problem == "no_weather":
         wx = wx.drop(index=5)
     pm = pd.concat([pm, pm.iloc[[0]].assign(station_id=2)])
-    monkeypatch.setattr(vietnam, "load_or_fetch_vn_datasets", lambda **kwargs: (None, pm, wx))
+    monkeypatch.setattr(openaq, "load_or_fetch_vn_datasets", lambda **kwargs: (None, pm, wx))
     pipeline = tmp_path / "pipeline.toml"
     pipeline.write_text(
         '[pipeline]\nwindow_start_utc="2025-01-01T00:00Z"\nwindow_end_utc="2025-01-02T00:00Z"\nalive_cutoff_utc="2025-01-01T12:00Z"\nsample_start_utc="2025-01-01T00:00Z"\nsample_end_utc="2025-01-02T00:00Z"\n'
     )
     config = tmp_path / "sources.toml"
-    config.write_text(f'[sources.vn]\nadapter="vietnam"\npipeline_config="{pipeline}"\n')
+    config.write_text(f'[sources.vn]\nadapter="openaq"\npipeline_config="{pipeline}"\n')
     bounds = dict(start_utc=start.isoformat(), end_utc=times[10].isoformat())
     if problem in {"negative", "duplicate"}:
         with pytest.raises(ValueError, match="pm25_ug_m3|Duplicate"):
@@ -257,7 +257,7 @@ def test_chiangmai_source_uses_cities_from_sources_toml(tmp_path, monkeypatch):
 
     import ingest.fetch_openaq as aq
     import ingest.verify_vietnam_data as pipeline
-    from ingest.adapters import vietnam
+    from ingest.adapters import openaq
 
     (tmp_path / "ingest").mkdir()
     (tmp_path / "ingest" / "vietnam_pipeline.toml").write_text(
@@ -267,7 +267,7 @@ def test_chiangmai_source_uses_cities_from_sources_toml(tmp_path, monkeypatch):
         'sample_start_utc="2025-01-01T00:00:00Z"\n'
         'sample_end_utc="2025-01-02T00:00:00Z"\n'
     )
-    monkeypatch.setattr(vietnam, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(openaq, "PROJECT_ROOT", tmp_path)
     monkeypatch.setenv("OPENAQ_API_KEY", "dummy")
 
     times = pd.date_range("2025-01-01T00:00:00Z", periods=24, freq="h")
@@ -369,3 +369,24 @@ def test_malformed_beijing_manifest_alerts(monkeypatch, caplog, checksums):
     with pytest.raises(ValueError, match="sha256_checksum"):
         load_observations("beijing", CONFIG)
     assert "data_quality_alert source=beijing" in caplog.text
+
+
+def test_vietnam_adapter_alias_matches_openaq(tmp_path):
+    from ingest.adapters import openaq, vietnam
+
+    assert vietnam.read_observations is openaq.read_observations
+
+    config = tmp_path / "sources.toml"
+    config.write_text(
+        "[sources.openaq_sample]\n"
+        'adapter = "openaq"\n'
+        'pm25_csv = "data/sample/openaq_pm25_hanoi_hcmc.csv"\n'
+        'weather_csv = "data/sample/openmeteo_weather_hanoi_hcmc.csv"\n\n'
+        "[sources.vietnam_alias_sample]\n"
+        'adapter = "vietnam"\n'
+        'pm25_csv = "data/sample/openaq_pm25_hanoi_hcmc.csv"\n'
+        'weather_csv = "data/sample/openmeteo_weather_hanoi_hcmc.csv"\n'
+    )
+    openaq_frame = load_observations("openaq_sample", config)
+    alias_frame = load_observations("vietnam_alias_sample", config)
+    pd.testing.assert_frame_equal(openaq_frame, alias_frame)
