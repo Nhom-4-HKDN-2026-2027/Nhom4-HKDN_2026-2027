@@ -26,7 +26,7 @@ Datasets include CovCon, Circle, Gauss (synthetic variants), Electricity, Airlin
 
 CARA can maintain competitive query accuracy with fewer update decisions; CARA-P is useful for periodic data but may trigger unnecessary updates for non-periodic data.
 
-The paper does not separately examine label delays of 1/24/72 hours; κ is problem-dependent, and classification/query results cannot be directly converted into cost thresholds for PM2.5.
+The paper does not separately examine label delays of 0/24/72 hours; κ is problem-dependent, and classification/query results cannot be directly converted into cost thresholds for PM2.5.
 
 ## 3. Research Gap and Project Direction
 
@@ -40,77 +40,110 @@ The primary PM2.5 model is **LightGBM Regressor**, with **Persistence** as the m
 
 ADWIN applied to an error stream requires labels to calculate errors and must not be described as an unsupervised detector. A detector based only on feature distributions indicates Data Drift; it does not independently confirm a decline in predictive performance.
 
-## 4. Proposed PM2.5 Experimental Design
+## 4. Finalized Experimental Design (Sprint 1 & Sprint 2)
 
-### 4.1. Proposed Experimental Matrix
+### 4.1. Final Experimental Design Matrix
 
 | Factor | Configuration | Notes |
 |---|---|---|
-| Retraining policy (4) | (1) No update; (2) every 7 days; (3) upon drift confirmation; (4) periodic + drift. | Detector, and cooldown require specification. |
-| Label Delay (3) | 0 hour, 24 hours, 72 hours. | The forecasting horizon is fixed at 1 hour ahead. Label delay represents the time between generating a forecast and receiving its actual label. Errors and error-based triggers are considered only after labels become available. |
-| Dataset (2) | Beijing Multi-Site Air Quality; ELEC2. | - Beijing: PM2.5 regression using LightGBM Regressor, with Persistence as the mandatory baseline.<br>- ELEC2: separate classification PoC using Previous-label Baseline as the reference baseline for evaluating the Model Update Policies.<br>- The two branches have separate models, evaluation metrics, and result reports. |
-| Model and baseline | **Beijing:** LightGBM Regressor with Persistence as the mandatory baseline. **ELEC2:** Previous-label Baseline for the separate classification PoC. | Previous-label Baseline predicts the next label using the previously observed label. It serves as a reference baseline for evaluating the ELEC2 classification PoC, not as an additional classification model for the Beijing PM2.5 forecasting task. Its baseline-only evaluation is reported separately. The reported baseline accuracy is **85.7814%**. |
-| Random seed (1) | 42. | Use the same seed and corresponding data streams for paired comparisons. |
-| Total runs | 4 × 3 × 2 × 1 = **24 runs**. | The 24 runs represent adaptive-policy experiments across the two separate dataset branches. Each run is evaluated using its branch-specific model and metrics. Baseline-only evaluations are reported separately and are not counted as adaptive-policy runs. Do not add three drift types to the base matrix; controlled drift scenarios are an extension requiring approval. |
+| Retraining policy (4) | (1) `No update`; (2) `Weekly` (every 7 days); (3) `Drift-triggered` (`ADWIN`, `delta=0.002`, `24h` cooldown); (4) `Periodic + drift` (Hybrid). | `ErrorThresholdPolicy` (`window_size=100`, `degradation_ratio=0.20`) is also implemented in `models/update_policies/policies.py` for threshold-based sensitivity checks aligned with `CONTRACTS.md` §6.2. |
+| Label Delay (3) | `0 hour`, `24 hours`, `72 hours`. | The forecasting horizon is fixed at 1 hour ahead (`target_time = forecast_time + 1h`). Label delay is additional to the forecast horizon (`label_available_at = target_time + delay`). Errors and error-based triggers are evaluated only after labels become available. |
+| Dataset (2) | Beijing Multi-Site Air Quality (12 stations); ELEC2. | - **Beijing:** PM2.5 1-hour-ahead regression using **LightGBM Regressor**, with **Persistence** as the mandatory simple baseline.<br>- **ELEC2:** separate classification PoC using **Previous-label Baseline** as the simple baseline for evaluating Model Update Policies.<br>- The two branches have separate models, evaluation metrics, and result reports. |
+| Model and simple baseline | **Beijing:** `LightGBM Regressor`; simple baseline = **Persistence** ($\hat{y}_{t+1} = \text{PM2.5}_t$).<br>**ELEC2:** online classifier; simple baseline = **Previous-label Baseline**. | Persistence requires no model training and serves only as the forecast-quality benchmark (not as a CPU-cost competitor). Previous-label predicts the next label using the previously observed label (baseline accuracy: **85.7814%** on the full stream; **66.5%** on the causal delayed 7,712-sample stream). |
+| Required CPU metric | `initial_train_cpu_seconds`, `retrain_cpu_seconds`, `total_cpu_seconds` (`initial + retrain`). | **Mandatory metric** measured via `time.process_time()`. Keep training/retraining CPU separate from full-loop `replay_cpu_seconds` and API wall-clock latency. |
+| Random seed (1) | `42`. | Use the same seed and identical common prediction instances (`prediction_id` intersection) for paired comparisons. |
+| Total runs | `4 × 3 × 2 × 1` = **24 runs**. | 12 runs for the Beijing PM2.5 regression branch + 12 runs for the ELEC2 classification branch. Baseline-only runs are reported separately and are not counted in the 24 adaptive-policy runs. |
+| Comparison unit & statistical tests | **Primary unit:** per **Station** (`station_id`, `n = 12` Beijing stations aggregated from Station-hour predictions).<br>**Supplementary unit:** **Station-hour** `(station_id, target_time)`.<br>**Tests:** **Friedman omnibus test**, followed by **Wilcoxon signed-rank pairwise post-hoc tests** with **Holm–Bonferroni correction**. | Executed by `evaluate.py` across the 4 policies within each `(label_delay_hours, seed)` for `MAE` and `RMSE`. Aggregating Station-hours per station avoids violating independence due to hourly autocorrelation. |
 
+### 4.1.1. Common Evaluation Window for the Three Label Delays (Aligned with `CONTRACTS.md` §2.5.1)
 
-### 4.1.1. Common Evaluation Window for the Three Label Delays
+To ensure AI policy experiments (`models/update_policies/`, `evaluate.py`) and Monitoring/Replay snapshots (`retraining/`) score the exact same forecast instances across `0h`, `24h`, and `72h` label delays:
 
-The final timestamp available in the Beijing Multi-Site Air Quality dataset is
-`2017-02-28 15:00:00+00:00` (UTC). To compare the 1-hour, 24-hour, and
-72-hour label-delay settings on the same forecast sample, exclude the final
-72 hours of forecast timestamps from **all three** settings.
+- **Development replay window:** `[2015-11-01T00:00:00Z, 2015-12-01T00:00:00Z)` (exclusive), yielding **7,556** common **Station-hour** predictions per run across all 12 Beijing stations after applying the 72-hour cutoff and supervised non-null filtering (`2015-11-01 00:00 UTC` to `2015-11-27 22:00 UTC` forecast timestamps).
+- **Final experiment cutoff:** `dataset_end = 2017-02-28 15:00:00+00:00` (UTC), with latest eligible forecast timestamp `2017-02-25 15:00:00+00:00` (UTC).
+- **72-hour tail exclusion rule (for all three delays):** A forecast is eligible **only if**:
+  - `forecast_time <= dataset_end - 72 hours` (equivalently `target_time < end_utc - 72h` in `ingest/replay_simulator.py`), **and**
+  - `label_available_time <= dataset_end`.
+- **Common sample intersection:** Intersect eligible `prediction_id` values across every `(policy, label_delay_hours)` group within each seed (`42`) so all policies and delays are compared on the exact same Station-hour population.
 
-- Dataset end / common label-availability cutoff: `2017-02-28 15:00:00+00:00`.
-- Latest eligible forecast timestamp: `2017-02-25 15:00:00+00:00`.
-- A forecast is eligible only if its `forecast_time` is at or before
-  `2017-02-25 15:00:00+00:00` **and** its `label_available_time` is at or
-  before `2017-02-28 15:00:00+00:00`.
-- Apply these same limits to every policy, seed, and label-delay setting.
-  Then intersect `prediction_id` values so each comparison uses the same
-  forecast instances.
+### 4.1.2. Parameter Alignment with `CONTRACTS.md` Section 6.2 (Unified with Implementation)
 
-The 72-hour subtraction defines the forecast-time boundary. It must not be
-subtracted a second time from the label-availability cutoff. The final
-72-hour forecast tail is excluded from the 1-hour and 24-hour settings too,
-even though their labels may already be available, to keep the comparison
-fair.
+| Parameter | `CONTRACTS.md` §6.2 | Unified Experimental Parameter (`models/update_policies/`) | Alignment / Explanation of Differences |
+|---|---|---|---|
+| Periodic retraining interval | Weekly (every **7 days**) | `interval_days = 7` | **Aligned.** |
+| Drift-triggered cooldown | **24 hours** (independent of 30m rollback cooldown) | `cooldown_hours = 24` | **Aligned.** |
+| Minimum training samples | **720** hourly records (~30 days) | `min_training_samples = 720` | **Aligned.** |
+| Drift / degradation thresholds | `ADWIN`, `DDM`, or rolling MAE > 15–20% degradation | `ADWIN(delta=0.002)`, `DDM` (ELEC2), `ErrorThresholdPolicy(window_size=100, degradation_ratio=0.20)` | **Aligned** (`20%` degradation matches `>15–20%`). |
+| Training dataset window | **90 days** of hourly data | Default `training_window_days = 90`; experimental branch `365` days (`v1.1.0-rc.1`) | **Explained difference:** With the 90-day window on Nov 2015 development data (~24.9k rows), all 49/49 retrain candidates failed Tier 1 (`gate1_baseline`) against Persistence (`MAE 10.42–10.49` vs `9.71`). Extending the window to `365` days enables LightGBM to pass Tier 1 (`MAE 9.455–9.564 < 9.707`) and reveals real policy differences; pending mentor sign-off for the final run. |
+| Validation window | Recent chronological validation window | `validation_window_days = 7` (`min_validation_samples = 24` Beijing / `48` ELEC2) | **Aligned & specified** (`~1,900` station-hours per 7-day check). |
+| Label delay | `1 hour` (operational production assumption) | `0h`, `24h`, `72h` (on top of 1h forecast horizon) | **Explained difference:** Operational serving assumes 1h delay; the experiment sweeps `0h/24h/72h` to quantify sensitivity to delayed labels. |
 
 ### 4.2. Experimental Procedure
 
-1. Chronologically preprocess the Beijing Multi-Site dataset and check the schema, target, features, and data leakage.
-2. Train the initial model and generate 1-hour-ahead predictions.
-3. Simulate label availability for each delay setting.
-4. Calculate errors only after labels become available.
-5. Apply the policy to retain or update the model.
-6. Record prediction errors, update count, and CPU time for initial training and each retraining event.
+1. Chronologically preprocess the Beijing Multi-Site dataset (`12` stations) via the official adapter and verify schema, target, features, and zero data leakage.
+2. Train the initial model and generate 1-hour-ahead Station-hour predictions.
+3. Simulate label availability for each delay setting (`0h`, `24h`, `72h`).
+4. Calculate prediction errors and trigger drift/error detectors only after labels become available.
+5. Apply the policy (`No update`, `Weekly`, `Drift-triggered`, `Periodic + drift`) and two-tier acceptance gates (`Tier 1`: beat Persistence; `Tier 2`: MAE improvement ≥2% and RMSE change ≤+1% vs champion) to retain or promote the model.
+6. Record `initial_train_cpu_seconds`, `retrain_cpu_seconds`, `total_cpu_seconds`, `retrain_count`, and run `evaluate.py` to compute common-sample metrics and **Friedman + Wilcoxon pairwise** tests.
 
-### 4.3. Metrics and Resource Estimates
+### 4.3. Required Metrics and Common Result Table Format
 
 | Category | Metric / Measurement | Interpretation Conditions |
 |---|---|---|
-| Forecast quality | MAE, RMSE (µg/m³). | Calculate only when the corresponding actual label is available. |
-| ELEC2 classification quality | Accuracy, Precision, Recall, F1-score. | Report separately from Beijing PM2.5 regression metrics. |
-| Drift detection | Detection Delay, False Alarm Rate, number of alerts. | Report accurately only when drift ground truth or controlled scenarios are available. |
-| Update cost | Retraining Count; `model_retrain_duration_seconds`. | Record initial-training CPU time and each retraining event separately. Report total CPU seconds for every run, measured using `time.process_time()` | 
-| Operations | `model_prediction_duration_seconds`; CPU/memory if collected. | Do not conflate training CPU time, wall-clock time, and API latency. |
+| Forecast quality (Beijing) | `mae`, `rmse`, `persistence_mae`, `persistence_rmse`, `mae_delta_vs_persistence`, `rmse_delta_vs_persistence` (µg/m³). | Computed on the exact intersected common Station-hour `prediction_id` set after the 72h tail cutoff. |
+| Classification quality (ELEC2) | `accuracy`, `balanced_accuracy`, `precision`, `recall`, `f1_score`, `previous_label_accuracy`. | Reported separately from Beijing PM2.5 regression metrics. |
+| Update cost (**Mandatory**) | `retrain_count`, `initial_train_cpu_seconds`, `retrain_cpu_seconds`, `total_cpu_seconds` (`initial + retrain`). | Measured via `time.process_time()`. Reported independently of Persistence (which has no training/retraining CPU). Separate from `replay_cpu_seconds`. |
+| Statistical tests | Friedman (`statistic`, `p_value`, `significant_0_05`) and Wilcoxon pairwise (`p_value_raw`, `p_value_holm`, `significant_0_05_holm`). | Primary unit = `station` (`n = 12` stations); supplementary unit = `station_hour`. |
 
-**Baseline CPU estimate:** The previous estimate was based on 75 initial training runs and is no longer applicable to the revised 24-run experimental matrix. Re-measure the initial-training CPU time under the current configuration. Report actual CPU seconds rather than relying on the previous estimate.
+**Common Result Table Format (Standard Team Output from `evaluate.py`):**
 
-### 4.4. Analysis and Proposed Criteria
+1. **`metrics_by_run.csv` & `metrics_summary.csv` (Run-level & Policy × Delay summary):**
+   ```text
+   run_id, policy, label_delay_hours, seed, n_scored, mae, rmse, persistence_mae, persistence_rmse, retrain_count, initial_train_cpu_seconds, retrain_cpu_seconds, total_cpu_seconds, mae_delta_vs_persistence, rmse_delta_vs_persistence, common_prediction_count
+   ```
+   *(With single seed `42`, `metrics_summary.csv` reports descriptive values without standard deviation across seeds.)*
+2. **`station_metrics.csv` (Per-station Station-hour aggregate, `n = 12` per run):**
+   ```text
+   run_id, policy, label_delay_hours, seed, station_id, n_station_hours, mae, rmse, persistence_mae, persistence_rmse
+   ```
+3. **`statistical_tests_friedman.csv` & `statistical_tests_wilcoxon.csv`:**
+   - Friedman: `unit, label_delay_hours, seed, metric, n_policies, n_blocks, statistic, p_value, significant_0_05, note`
+   - Wilcoxon: `unit, label_delay_hours, seed, metric, policy_a, policy_b, n_blocks, mean_a, mean_b, mean_diff_a_minus_b, statistic, p_value_raw, note, p_value_holm, significant_0_05_holm`
 
-Use the same evaluation instances for all policies and label-delay settings. Since the current experiment uses only one random seed (42), results should primarily be reported descriptively. Mean and standard deviation across independent seeds cannot be estimated from this configuration. Friedman and Wilcoxon tests require an appropriate set of independent, matched experimental units; autocorrelated time points must not be treated as independent observations. Any inferential statistical analysis should be conducted only after the unit of analysis and replication strategy have been agreed upon.
+### 4.4. Statistical Analysis, Acceptance Criteria, and Example Run
 
-**Proposed Acceptance Criteria**
+Use identical common `prediction_id` instances across all policies and label-delay settings. Because the base matrix uses a single random seed (`42`), run-level metrics are reported descriptively (no cross-seed `std`), while inferential comparisons across the 4 policies within each delay setting use **paired Station-level aggregates** (`n = 12` stations derived from Station-hour predictions) via the **Friedman test** followed by **Holm-adjusted Wilcoxon signed-rank pairwise tests** (`evaluate.py`). Station-hour (`n = 7,556`) paired tests may be inspected alongside as supplementary sensitivity output, noting temporal autocorrelation.
 
-These acceptance criteria apply exclusively to the Beijing PM2.5 regression branch. ELEC2 is evaluated separately using classification-appropriate metrics and is not subject to these regression-specific thresholds.
+**Acceptance Criteria (Beijing PM2.5 Regression Branch):**
 
-- The initial model must achieve lower MAE than the Persistence baseline.
-- The candidate model must improve MAE by at least 2% relative to the current champion.
-- The candidate's RMSE must increase by no more than 1% relative to the current champion.
-- API `/predict` latency must be ≤500 ms.
-- If the candidate fails to meet the acceptance criteria, retain the current champion.
+These criteria apply exclusively to the Beijing PM2.5 regression branch (ELEC2 uses classification-appropriate acceptance checks):
+- **Tier 1:** Candidate MAE and RMSE must both be lower than the Persistence baseline on the validation window.
+- **Tier 2:** Candidate MAE must improve by at least `2%` relative to the current champion, and RMSE must increase by no more than `1%`.
+- API `/predict` latency must be `<= 500 ms`; otherwise retain the current champion.
+
+**Example Run (`evaluate.py` on Development Beijing Data):**
+
+Command (full evaluation + Friedman/Wilcoxon tests from raw predictions/runs, or `--results-csv` directly on an existing `scored_predictions.csv` / `station_metrics.csv`):
+
+```powershell
+python evaluate.py `
+  --predictions models/reports/update_policies/beijing/development_predictions.csv `
+  --runs models/reports/update_policies/beijing/development_runs.csv `
+  --cutoff 2015-12-01T00:00:00+00:00 `
+  --output-dir evaluation_output
+
+# Or run statistical tests directly from an existing result table:
+python evaluate.py --results-csv evaluation_output/station_metrics.csv --stat-unit station --output-dir evaluation_output
+```
+
+Observed results on the **90-day baseline (`models/reports/update_policies/beijing/`, `7,556` common station-hours/run)** vs **365-day experimental improvement (`v1.1.0-rc.1/beijing/365d`, `7,556` common station-hours/run)**:
+
+- **90-day baseline (`main`):** All 49/49 retrain candidates failed Tier 1 (`gate1_baseline`), keeping `v1` unchanged; thus all 4 policies produced identical MAE (`10.4872` at `0h`, `10.4326` at `24h`, `10.4237` at `72h` vs Persistence `9.7074`), Friedman `p = 1.0` (`all_policies_identical`), while CPU differed (`1.87–1.97s` for `No update` vs `9.50–17.68s` for retrain policies).
+- **365-day experimental comparison (`v1.1.0-rc.1`, 12 runs):** All policies outperformed Persistence (`MAE 9.4552–9.6141` vs `9.7074`). At **Station level (`n = 12`)**:
+  - `0h` delay: Friedman `chi^2 = 22.6667`, `p < 0.0001` (`MAE` & `RMSE`); Holm-adjusted Wilcoxon confirmed `Weekly` and `Periodic + drift` (`9.4596` station-mean MAE, `34.38s` / `55.68s` CPU) significantly improved over `No update` (`9.5543`, `p_holm = 0.0098`, `8.46s` CPU) and `Drift-triggered` (`9.5230`, `p_holm = 0.0088`, `39.92s` CPU).
+  - `24h` delay: Friedman `p = 0.8013` (`MAE`); `72h` delay: Friedman `p = 0.0130` (`MAE`, `Drift-triggered` `9.5720` vs `No update` `9.6189`, `p_holm = 0.0967` over `n = 12` stations).
 
 ## 5. Conclusion
 
-Identify the appropriate policy by balancing prediction error, detection capability (when ground truth is available), number of updates, and CPU cost under delayed-label conditions.
+Identify the appropriate update policy by jointly balancing **forecast error (`MAE`, `RMSE` vs Persistence)**, **statistical significance across stations (Friedman + Holm-adjusted Wilcoxon)**, **retraining frequency**, and **measured process CPU cost (`total_cpu_seconds`)** under `0h`, `24h`, and `72h` delayed-label conditions.

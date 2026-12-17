@@ -264,7 +264,7 @@ beijing = load_observations(
 |---|---|
 | `vietnam_sample` | Reads the two tracked handoff CSVs and left-joins weather to PM2.5 by station and hour. Runs offline. |
 | `vietnam` | Loads the backfill configured in `ingest/vietnam_pipeline.toml` using the city bounding boxes under `[sources.vietnam.cities]` in `ingest/sources.toml`. The existing fetch workflow checks the cache, its manifest and checksums. A fresh fetch requires network access, `OPENAQ_API_KEY` and a writable raw directory. |
-| `danang` | Example additional OpenAQ city registered purely via `ingest/sources.toml` (`[sources.danang]` + `[sources.danang.cities]`, with its own `raw_dir = "data/raw/danang"`). |
+| `chiangmai` | Example additional OpenAQ city registered purely via `ingest/sources.toml` (`[sources.chiangmai]` + `[sources.chiangmai.cities]`, with `country_iso = "TH"` and its own `raw_dir = "data/raw/chiangmai"`). |
 | `beijing` | Loads the manifest from `s3://raw/beijing_pm25/` and checks the SHA-256 of each selected Parquet object. Run the historical upload and export `MINIO_ENDPOINT` and client credentials as described in [Storage layout](STORAGE_LAYOUT.md). |
 
 Both bounds may be omitted to read the entire configured input. For replay,
