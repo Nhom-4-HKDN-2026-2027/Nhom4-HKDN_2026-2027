@@ -225,7 +225,7 @@ def split_training_data(
     data,
     validation_start,
     validation_end,
-    training_window_days=90,
+    training_window_days=365,
     min_train_samples=720,
 ):
     """Chia theo target_time; không shuffle và không dùng validation để train."""
@@ -374,7 +374,7 @@ def train_model(train_data, config):
         train_data,
         validation_start=config["validation_start"],
         validation_end=config["validation_end"],
-        training_window_days=config.get("training_window_days", 90),
+        training_window_days=config.get("training_window_days", 365),
         min_train_samples=config.get("min_train_samples", 720),
     )
 
@@ -499,11 +499,12 @@ def publish_training_result(result, config, tracking_uri):
     mlflow.set_tracking_uri(tracking_uri.strip())
     mlflow.set_experiment("pm25_forecasting")
 
-    with mlflow.start_run(run_name="lightgbm-90day-retraining") as run:
+    training_days = config.get("training_window_days", 365)
+    with mlflow.start_run(run_name=f"lightgbm-{training_days}day-retraining") as run:
         mlflow.log_params(result["params"])
         mlflow.log_params(
             {
-                "training_window_days": config.get("training_window_days", 90),
+                "training_window_days": config.get("training_window_days", 365),
                 "validation_start": str(config["validation_start"]),
                 "validation_end": str(config["validation_end"]),
                 "train_samples": result["train_samples"],
@@ -588,7 +589,7 @@ def main():
     )
     parser.add_argument("--validation-start", required=True)
     parser.add_argument("--validation-end", required=True)
-    parser.add_argument("--training-window-days", type=int, default=90)
+    parser.add_argument("--training-window-days", type=int, default=365)
     parser.add_argument("--min-train-samples", type=int, default=720)
     parser.add_argument("--n-estimators", type=int, default=300)
     parser.add_argument("--seed", type=int, default=42)
