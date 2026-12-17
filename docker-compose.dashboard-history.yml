@@ -1,0 +1,7 @@
+# Optional PostgreSQL datasource settings for the two offline dashboards.
+# Keep the base Compose stack usable without monitoring credentials.
+services:
+  grafana:
+    environment:
+      REPLAY_DB_NAME: ${POSTGRES_DB:-mlflow}
+      REPLAY_DB_PASSWORD: ${REPLAY_DB_PASSWORD:?Set REPLAY_DB_PASSWORD in .env}

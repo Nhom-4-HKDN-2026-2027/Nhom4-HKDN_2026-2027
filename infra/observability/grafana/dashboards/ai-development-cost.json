@@ -1,0 +1,366 @@
+{
+  "id": null,
+  "uid": "ai-nov2015-rc2-quality-cost",
+  "title": "PM2.5 - AI Policy Quality and Fit CPU (RC2)",
+  "tags": [
+    "mlops",
+    "ai",
+    "offline",
+    "rc2"
+  ],
+  "timezone": "utc",
+  "schemaVersion": 40,
+  "version": 1,
+  "editable": true,
+  "refresh": "",
+  "time": {
+    "from": "2015-11-01T00:00:00Z",
+    "to": "2015-12-01T00:00:00Z"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "training_window",
+        "label": "Training window (days)",
+        "type": "custom",
+        "query": "90,365",
+        "current": {
+          "text": "365",
+          "value": "365"
+        },
+        "options": [],
+        "multi": false,
+        "includeAll": false,
+        "hide": 0
+      },
+      {
+        "name": "label_delay",
+        "label": "Additional label delay (hours)",
+        "type": "custom",
+        "query": "0,24,72",
+        "current": {
+          "text": "24",
+          "value": "24"
+        },
+        "options": [],
+        "multi": false,
+        "includeAll": false,
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "Coverage and provenance",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "RC2 offline Beijing development replay, November 2015 UTC. Both training windows have four policies and delays 0h/24h/72h. Each run uses 7,556 common prediction IDs. CPU is cumulative estimator-fit CPU for update attempts, including rejected fits; initial training is excluded. Do not add workflow/whole-attempt CPU. Attempts continue after the common forecast cutoff. Historical and new executions have different provenance; hardware/load parity is not established. Source commit: 5251184. Offline acceptance is not Registry promotion or verified Serving reload."
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Cumulative MAE - matched labels",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "eg6cexp5u35dsc"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 8,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "eg6cexp5u35dsc"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "time_series",
+          "rawSql": "SELECT sim_time AS \"time\",\n       mae AS value,\n       policy || ' / ' || delay_hours::text || 'h' AS metric\nFROM monitoring.policy_history\nWHERE experiment_id =\n      'nov2015_ai_rc2_' || (${training_window})::text || 'd'\n  AND delay_hours = ${label_delay}\n  AND $__timeFilter(sim_time)\nORDER BY sim_time, policy;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: ug/m3",
+          "min": 0,
+          "decimals": 3,
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Cumulative RMSE - matched labels",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "eg6cexp5u35dsc"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 4,
+        "w": 8,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "eg6cexp5u35dsc"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "time_series",
+          "rawSql": "SELECT sim_time AS \"time\",\n       rmse AS value,\n       policy || ' / ' || delay_hours::text || 'h' AS metric\nFROM monitoring.policy_history\nWHERE experiment_id =\n      'nov2015_ai_rc2_' || (${training_window})::text || 'd'\n  AND delay_hours = ${label_delay}\n  AND $__timeFilter(sim_time)\nORDER BY sim_time, policy;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: ug/m3",
+          "min": 0,
+          "decimals": 3,
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Cumulative update fit CPU",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "eg6cexp5u35dsc"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 8,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "eg6cexp5u35dsc"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "time_series",
+          "rawSql": "SELECT sim_time AS \"time\",\n       retrain_cpu_seconds AS value,\n       policy || ' / ' || delay_hours::text || 'h' AS metric\nFROM monitoring.policy_history\nWHERE experiment_id =\n      'nov2015_ai_rc2_' || (${training_window})::text || 'd'\n  AND delay_hours = ${label_delay}\n  AND $__timeFilter(sim_time)\nORDER BY sim_time, policy;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "decimals": 3,
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Cumulative training attempts",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "eg6cexp5u35dsc"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 8,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "eg6cexp5u35dsc"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "time_series",
+          "rawSql": "SELECT sim_time AS \"time\", training_attempts AS value,\n                  policy AS metric\n        \nFROM monitoring.ai_extended_history\nWHERE experiment_id =\n      'nov2015_ai_rc2_' || (${training_window})::text || 'd'\n  AND training_window_days = ${training_window}\n  AND delay_hours = ${label_delay}\n  AND $__timeFilter(sim_time)\n ORDER BY sim_time, policy;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0,
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "description": "Includes accepted, rejected and failed attempts. Not a promotion count."
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Cumulative detected drift events",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "eg6cexp5u35dsc"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 16,
+        "w": 8,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "eg6cexp5u35dsc"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "time_series",
+          "rawSql": "SELECT sim_time AS \"time\", drift_events AS value,\n                  policy AS metric\n        \nFROM monitoring.ai_extended_history\nWHERE experiment_id =\n      'nov2015_ai_rc2_' || (${training_window})::text || 'd'\n  AND training_window_days = ${training_window}\n  AND delay_hours = ${label_delay}\n  AND $__timeFilter(sim_time)\n ORDER BY sim_time, policy;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0,
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "description": "Detected events may occur during cooldown and need not trigger training."
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Cumulative offline update outcomes",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "eg6cexp5u35dsc"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 16,
+        "w": 8,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "eg6cexp5u35dsc"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "time_series",
+          "rawSql": "SELECT sim_time AS \"time\", outcomes.value,\n                  policy || ' / ' || outcomes.outcome AS metric\n        FROM monitoring.ai_extended_history\n        CROSS JOIN LATERAL (\n            VALUES ('accepted', accepted_updates),\n                   ('rejected', rejected_updates),\n                   ('failed', failed_updates)\n        ) AS outcomes(outcome, value)\n        WHERE experiment_id =\n              'nov2015_ai_rc2_' || (${training_window})::text || 'd'\n          AND training_window_days = ${training_window}\n          AND delay_hours = ${label_delay}\n          AND $__timeFilter(sim_time)\n        ORDER BY sim_time, metric;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0,
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "description": "Offline acceptance is not Registry promotion or verified Serving reload."
+    }
+  ]
+}

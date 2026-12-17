@@ -1,0 +1,17 @@
+﻿apiVersion: 1
+
+datasources:
+  - name: Replay History
+    uid: eg6cexp5u35dsc
+    type: grafana-postgresql-datasource
+    access: proxy
+    url: postgres:5432
+    user: grafana_monitor
+    jsonData:
+      database: ${REPLAY_DB_NAME}
+      sslmode: disable
+      postgresVersion: 1600
+      timescaledb: false
+    secureJsonData:
+      password: $REPLAY_DB_PASSWORD
+    editable: false
