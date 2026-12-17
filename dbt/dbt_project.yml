@@ -14,9 +14,30 @@ clean-targets:
 
 vars:
   source_mode: 'beijing_minio'
+  beijing_source_path: 's3://raw/beijing_pm25/year=*/station_id=*/data.parquet'
+  chiangmai_source_path: 's3://raw/chiangmai/chiangmai_30d.parquet'
   replay_batches_path: '../data/raw/replay/beijing_2016_q1_delay24h/hourly_batches.parquet'
   as_of_utc: ''
   default_city: ''
+  export_features: true
+
+  # Configuration-driven timezone & holiday calendar routing.
+  # Override for a single-city run via --vars '{"local_timezone": "Asia/Bangkok", "holiday_calendar": "th"}'.
+  # When empty, per-city lookup uses city_timezones / city_holiday_calendars below,
+  # falling back to default_timezone ('UTC') and is_holiday = FALSE for unconfigured cities.
+  local_timezone: ''
+  holiday_calendar: ''
+  default_timezone: 'UTC'
+  city_timezones:
+    Beijing: 'Asia/Shanghai'
+    Hanoi: 'Asia/Ho_Chi_Minh'
+    HCMC: 'Asia/Ho_Chi_Minh'
+    ChiangMai: 'Asia/Bangkok'
+  city_holiday_calendars:
+    Beijing: 'cn'
+    Hanoi: 'vn'
+    HCMC: 'vn'
+    ChiangMai: 'th'
 
 models:
   pm25_features:
@@ -38,6 +59,11 @@ seeds:
         holiday_name: VARCHAR
         is_day_off: BOOLEAN
     cn_holidays:
+      +column_types:
+        holiday_date: DATE
+        holiday_name: VARCHAR
+        is_day_off: BOOLEAN
+    th_holidays:
       +column_types:
         holiday_date: DATE
         holiday_name: VARCHAR

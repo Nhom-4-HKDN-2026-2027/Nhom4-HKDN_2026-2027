@@ -12,7 +12,7 @@ class RetrainingConfig:
     model_alias: str = "champion"
     artifact_store_uri: str = "s3://models/"
 
-    training_window_days: int = 90
+    training_window_days: int = 365
     validation_window_days: int = 7
     label_delay_hours: int = 1
     minimum_training_samples: int = 720

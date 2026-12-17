@@ -46,14 +46,19 @@ class DriftEventDispatcher:
         if not path.is_file():
             return []
 
+        raw_text = path.read_text(encoding="utf-8").strip()
+        if not raw_text:
+            return []
+
+        if raw_text.startswith("["):
+            payloads = json.loads(raw_text)
+        else:
+            payloads = [json.loads(line) for line in raw_text.splitlines() if line.strip()]
+
         processed_ids = self._load_processed_ids()
         outcomes: list[RetrainingOutcome] = []
 
-        for raw_line in path.read_text(encoding="utf-8").splitlines():
-            line = raw_line.strip()
-            if not line:
-                continue
-            payload = json.loads(line)
+        for payload in payloads:
             request = RetrainingRequest.from_drift_event(payload)
             if request.event_id and request.event_id in processed_ids:
                 continue

@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "cells": 52,
+  "code_cells": 25,
+  "kernel_python": "/home/trggonos/project/Nhom4-HKDN_2026-2027/.venv/bin/python",
+  "source_sha256": "2418dce8d873604dc97e21b9fea66e60a79dad8bd6530da2b6f7d04b25a50bb7",
+  "reproduction_flags": false,
+  "final_matrix_executed": false,
+  "warnings": [
+    "IPKernelApp local TCP transport warning; no notebook cell errors"
+  ]
+}

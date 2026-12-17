@@ -328,6 +328,7 @@ def run_replay(
     )
 
     initial_start = process_time()
+    adapter.last_fit_cpu_seconds = None
 
     if getattr(adapter, "requires_validation", False):
         initial_train, initial_validation = select_windows(
@@ -359,6 +360,7 @@ def run_replay(
         initial_training_ids = frozenset(sample.sample_id for sample in initial_history)
 
     initial_cpu = process_time() - initial_start
+    initial_fit_cpu = adapter.last_fit_cpu_seconds
 
     state = ChampionState(
         ModelSnapshot(
@@ -514,6 +516,11 @@ def run_replay(
         training_succeeded = False
         accepted = False
         validation_metrics = ()
+        attempt_outcome = "failed"
+        evaluation_start = None
+        evaluation_cpu = None
+        adapter.last_fit_cpu_seconds = None
+        execution_started_at = datetime.now(UTC)
 
         attempt_start = process_time()
 
@@ -533,6 +540,7 @@ def run_replay(
                 candidate_model = adapter.fit(training_examples)
 
             training_succeeded = True
+            evaluation_start = process_time()
 
             if candidate_model is before.estimator:
                 raise ValueError("Trainer reused active champion")
@@ -580,6 +588,7 @@ def run_replay(
             accepted = outcome.accepted
             reason = outcome.reason
             validation_metrics = outcome.metrics
+            attempt_outcome = "accepted" if accepted else "rejected"
 
             if accepted:
                 champion_training_ids = frozenset(s.sample_id for s in training)
@@ -593,7 +602,10 @@ def run_replay(
 
             reason = f"{type(exc).__name__}: {exc}"
 
+        if evaluation_start is not None:
+            evaluation_cpu = process_time() - evaluation_start
         cpu = process_time() - attempt_start
+        execution_finished_at = datetime.now(UTC)
 
         policy.on_update_result(
             UpdateResult(
@@ -619,6 +631,17 @@ def run_replay(
                 cpu_seconds=cpu,
                 reason=reason,
                 validation_metrics=validation_metrics,
+                trigger_reason=decision.reason,
+                detector=getattr(policy, "detector_name", None),
+                execution_started_at=execution_started_at,
+                execution_finished_at=execution_finished_at,
+                training_start=min(s.label_available_at for s in training),
+                training_end=max(s.label_available_at for s in training),
+                validation_start=min(s.label_available_at for s in validation),
+                validation_end=max(s.label_available_at for s in validation),
+                fit_cpu_seconds=adapter.last_fit_cpu_seconds,
+                candidate_evaluation_cpu_seconds=evaluation_cpu,
+                outcome=attempt_outcome,
             )
         )
 
@@ -756,4 +779,5 @@ def run_replay(
         final_version=state.champion.version,
         initial_fingerprint=initial_fingerprint,
         final_fingerprint=final_fingerprint,
+        initial_fit_cpu_seconds=initial_fit_cpu,
     )

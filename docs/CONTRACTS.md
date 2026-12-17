@@ -443,7 +443,25 @@ To ensure that AI policy experiments (`models/update_policies/`, `evaluate.py`),
 - **Drift detection team:** AI
 - **Event receiving team:** MLOps
 
-*(In the current source code, the `drift/` directory contains only `.gitkeep`. Drift detection experiments are in the Jupyter notebook `notebooks/Elec2_Label_Based_Drift_Detection.ipynb`, using River ADWIN/DDM on the Elec2 dataset. The event payload schema has not yet been standardized for message-queue transmission.)*
+*(AI label-free drift detection in `notebooks/label_free_detection_prototype/label_free_drift_detection.ipynb` standardizes the **`drift_event/1.0`** JSON payload; `RetrainingRequest.from_drift_event()` in `retraining/types.py` also remains backwards-compatible with Watchdog flat fields `timestamp` and `trigger_retraining`.)*
+
+**Standardized `drift_event/1.0` payload (AI, PR #74):**
+
+| Field / Path             | Data type | Description                                                                                 |
+| :----------------------- | :-------- | :------------------------------------------------------------------------------------------ |
+| `schema_version`         | STRING    | `"drift_event/1.0"`                                                                         |
+| `event_id`               | STRING    | Deterministic window ID: `<dataset>:<detector>:w<window_index>`                             |
+| `dataset`, `detector`    | STRING    | Dataset name (e.g., `Beijing`) and detector identifier (e.g., `ks_harmonic_neff`)           |
+| `detected_at.time`       | TIMESTAMP | ISO-8601 end-of-window timestamp (`window.end_time`); mapped to `RetrainingRequest.requested_at` (naive timestamps normalized to UTC) |
+| `window`                 | OBJECT    | `index`, `start_idx`, `end_idx`, `start_time`, `end_time`                                   |
+| `reference`, `signal`    | OBJECT    | Reference window config and detector score/threshold metadata                               |
+| `drifted_features`       | ARRAY     | Feature names exceeding per-feature `alpha`                                                 |
+| `severity`               | STRING    | `"low"`, `"medium"`, or `"high"`                                                            |
+| `episode`                | OBJECT    | Consecutive drift alert episode (`id`, `is_start`)                                          |
+| `retrain.trigger`        | BOOLEAN   | Whether MLOps should initiate retraining (`true`/`false`); mapped to `trigger_retraining`   |
+| `retrain.suppressed_by`  | STRING?   | `null`, `"same_episode"`, or `"cooldown"` (`cooldown_windows` recorded alongside)           |
+
+**Legacy / Watchdog flat fields (also accepted by `RetrainingRequest.from_drift_event()`):**
 
 | Field                  | Data type | Description                                                                           |
 | :--------------------- | :-------- | :------------------------------------------------------------------------------------ |
@@ -466,7 +484,7 @@ To ensure that AI policy experiments (`models/update_policies/`, `evaluate.py`),
 | **Drift-triggered retraining**  | Enabled — triggered when `trigger_retraining` is `true` (subject to cooldown)                             |
 | **Label delay**                 | 1 hour (actual PM2.5 becomes available 1 hour after forecast timestamp)                                        |
 | **Minimum training samples**    | 720 hourly records (~30 days) for PM2.5                                                                        |
-| **Retraining dataset window**   | Last 90 days of hourly data (chronological split; no shuffling)                                                |
+| **Retraining dataset window**   | Last 365 days of hourly data (updated from 90 days per Sprint 2 review; chronological split; no shuffling) |
 | **Retraining frequency**        | Weekly scheduled; drift-triggered capped at once per 24h retraining cooldown                                                                      |
 | **Cooldown independence**       | The **24-hour retraining cooldown** applies only to drift-triggered retraining and is **independent of the 30-minute rollback cooldown** (§6.3). |
 | **Retraining failure handling** | Preserve current `@champion` model, log stacktrace, and send alert notification to Slack/Email.                                                 |

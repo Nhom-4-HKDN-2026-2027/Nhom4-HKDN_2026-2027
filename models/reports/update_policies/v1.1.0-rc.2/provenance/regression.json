@@ -1,0 +1,24 @@
+{
+  "targeted": {
+    "command": ".venv/bin/pytest -q tests/test_update_policies.py tests/test_beijing_update_policies.py",
+    "passed": 189,
+    "warnings": 1,
+    "seconds": 7.85
+  },
+  "full": {
+    "command": ".venv/bin/python -m pytest -q",
+    "passed": 443,
+    "warnings": 2,
+    "seconds": 19.56
+  },
+  "warnings": [
+    "Existing MLflow PM25ServingModel.predict type-hint warning",
+    "Existing Starlette/httpx TestClient deprecation"
+  ],
+  "instrumentation_tests_added": 4,
+  "full_suite_revision": "b74dc0d + provenance/instrumentation.patch",
+  "integrated_main": "NOT RUN",
+  "ruff_lint": "PASS",
+  "ruff_format": "PASS (96 files)",
+  "pip_check": "PASS"
+}

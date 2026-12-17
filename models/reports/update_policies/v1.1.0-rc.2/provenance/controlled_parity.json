@@ -1,0 +1,34 @@
+[
+  {
+    "policy": "NoUpdatePolicy",
+    "predictions": 142,
+    "attempts": 0,
+    "drift_events": 0,
+    "deterministic_parity": "exact",
+    "max_prediction_difference": 0.0
+  },
+  {
+    "policy": "PeriodicPolicy",
+    "predictions": 142,
+    "attempts": 2,
+    "drift_events": 0,
+    "deterministic_parity": "exact",
+    "max_prediction_difference": 0.0
+  },
+  {
+    "policy": "DriftTriggeredPolicy",
+    "predictions": 142,
+    "attempts": 3,
+    "drift_events": 71,
+    "deterministic_parity": "exact",
+    "max_prediction_difference": 0.0
+  },
+  {
+    "policy": "HybridPolicy",
+    "predictions": 142,
+    "attempts": 3,
+    "drift_events": 71,
+    "deterministic_parity": "exact",
+    "max_prediction_difference": 0.0
+  }
+]

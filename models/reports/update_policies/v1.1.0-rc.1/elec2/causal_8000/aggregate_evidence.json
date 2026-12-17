@@ -1,0 +1,196 @@
+{
+  "experiment_id": "HKDN-T02-P010-ELEC2-CAUSAL",
+  "prompt_id": "HKDN-T02-MUP-P010",
+  "version": "v1.1.0-dev",
+  "git_revision": "06e43e2e8c811dc8316879db850576b62644be38",
+  "dirty_diff_sha256": "a94bc5ccfc64705014414953551d902bd3bb1279583634ec34b8a2907f3ac310",
+  "dataset_sha256": "b65fe68d54c39d4a50d95b3d611b22dbf70cb0fc7a89748bdbd7bf7a10974e80",
+  "evaluation_population_sha256": "4673d741b3cecb7f2cfaf8fcd45c6ff99397c656eeb4f92f381230b060c3d959",
+  "config": {
+    "reference_model_training_rows": [
+      0,
+      10000
+    ],
+    "replay_initial_training_rows": [
+      0,
+      12000
+    ],
+    "reference_rows": [
+      10000,
+      12000
+    ],
+    "evaluation_rows": [
+      12000,
+      20000
+    ],
+    "label_delay_hours": 0,
+    "learning_rate": 0.01,
+    "threshold_window": 250,
+    "threshold_ratios": [
+      0.1,
+      0.2,
+      0.3
+    ],
+    "adwin_deltas": [
+      0.01,
+      0.002,
+      0.0005
+    ],
+    "reference_error": 0.2355,
+    "seed": 42
+  },
+  "configuration_sha256": "0203adf65c2dc4390c3aa2631b9a6d13bd80e2b54893cef65aacb11c3ebe086a",
+  "cpu_scope": "total replay process CPU",
+  "reference_latest_label": "2000-09-06T23:30:00+00:00",
+  "first_forecast": "2000-09-07T00:00:00+00:00",
+  "results": [
+    {
+      "policy": "no_update",
+      "parameter": null,
+      "samples": 8000,
+      "accuracy": 0.77175,
+      "balanced_accuracy": 0.745854989645459,
+      "precision": 0.8866075594960336,
+      "recall": 0.5455067470571346,
+      "f1": 0.67543547813722,
+      "baseline_accuracy": 0.861625,
+      "baseline_f1": 0.8410624551328069,
+      "attempts": 0,
+      "accepted": 0,
+      "rejected": 0,
+      "failed": 0,
+      "drift_events": 0,
+      "reasons": {},
+      "replay_cpu_seconds": 0.784304927
+    },
+    {
+      "policy": "threshold",
+      "parameter": 0.1,
+      "samples": 8000,
+      "accuracy": 0.798125,
+      "balanced_accuracy": 0.7792339476648367,
+      "precision": 0.8674272226593234,
+      "recall": 0.6330749354005168,
+      "f1": 0.7319502074688796,
+      "baseline_accuracy": 0.861625,
+      "baseline_f1": 0.8410624551328069,
+      "attempts": 17,
+      "accepted": 1,
+      "rejected": 16,
+      "failed": 0,
+      "drift_events": 0,
+      "reasons": {
+        "gate1_previous_label": 16,
+        "metric_gates_passed": 1
+      },
+      "replay_cpu_seconds": 3.7860413410000007
+    },
+    {
+      "policy": "threshold",
+      "parameter": 0.2,
+      "samples": 8000,
+      "accuracy": 0.7895,
+      "balanced_accuracy": 0.7676198971683901,
+      "precision": 0.8796960742929506,
+      "recall": 0.5983347688774046,
+      "f1": 0.7122351332877649,
+      "baseline_accuracy": 0.861625,
+      "baseline_f1": 0.8410624551328069,
+      "attempts": 13,
+      "accepted": 1,
+      "rejected": 12,
+      "failed": 0,
+      "drift_events": 0,
+      "reasons": {
+        "gate1_previous_label": 12,
+        "metric_gates_passed": 1
+      },
+      "replay_cpu_seconds": 2.670634526999999
+    },
+    {
+      "policy": "threshold",
+      "parameter": 0.3,
+      "samples": 8000,
+      "accuracy": 0.77175,
+      "balanced_accuracy": 0.745854989645459,
+      "precision": 0.8866075594960336,
+      "recall": 0.5455067470571346,
+      "f1": 0.67543547813722,
+      "baseline_accuracy": 0.861625,
+      "baseline_f1": 0.8410624551328069,
+      "attempts": 21,
+      "accepted": 0,
+      "rejected": 21,
+      "failed": 0,
+      "drift_events": 0,
+      "reasons": {
+        "gate1_previous_label": 21
+      },
+      "replay_cpu_seconds": 3.6757144009999987
+    },
+    {
+      "policy": "adwin",
+      "parameter": 0.01,
+      "samples": 8000,
+      "accuracy": 0.790125,
+      "balanced_accuracy": 0.7674504095320889,
+      "precision": 0.8887931034482759,
+      "recall": 0.5920183749641114,
+      "f1": 0.7106668964328795,
+      "baseline_accuracy": 0.861625,
+      "baseline_f1": 0.8410624551328069,
+      "attempts": 18,
+      "accepted": 2,
+      "rejected": 16,
+      "failed": 0,
+      "drift_events": 18,
+      "reasons": {
+        "gate1_previous_label": 16,
+        "metric_gates_passed": 2
+      },
+      "replay_cpu_seconds": 3.3308181530000027
+    },
+    {
+      "policy": "adwin",
+      "parameter": 0.002,
+      "samples": 8000,
+      "accuracy": 0.77175,
+      "balanced_accuracy": 0.745854989645459,
+      "precision": 0.8866075594960336,
+      "recall": 0.5455067470571346,
+      "f1": 0.67543547813722,
+      "baseline_accuracy": 0.861625,
+      "baseline_f1": 0.8410624551328069,
+      "attempts": 11,
+      "accepted": 0,
+      "rejected": 11,
+      "failed": 0,
+      "drift_events": 11,
+      "reasons": {
+        "gate1_previous_label": 11
+      },
+      "replay_cpu_seconds": 2.0530730119999987
+    },
+    {
+      "policy": "adwin",
+      "parameter": 0.0005,
+      "samples": 8000,
+      "accuracy": 0.77175,
+      "balanced_accuracy": 0.745854989645459,
+      "precision": 0.8866075594960336,
+      "recall": 0.5455067470571346,
+      "f1": 0.67543547813722,
+      "baseline_accuracy": 0.861625,
+      "baseline_f1": 0.8410624551328069,
+      "attempts": 10,
+      "accepted": 0,
+      "rejected": 10,
+      "failed": 0,
+      "drift_events": 10,
+      "reasons": {
+        "gate1_previous_label": 10
+      },
+      "replay_cpu_seconds": 2.4275986120000006
+    }
+  ]
+}
