@@ -2,7 +2,7 @@ version: 2
 
 seeds:
   - name: cn_holidays
-    description: "China / Beijing public holidays and adjusted makeup workdays (2013-2017)"
+    description: "China / Beijing statutory public holidays and adjusted makeup workdays (2013-2017). Source: General Office of the State Council of China annual holiday notices."
     columns:
       - name: holiday_date
         data_tests:
@@ -18,7 +18,23 @@ seeds:
           - not_null
 
   - name: vn_holidays
-    description: "Vietnam public holidays and traditional/commemorative dates (2024-2026)"
+    description: "Vietnam statutory public holidays and traditional/commemorative dates (2024-2026). Source: Vietnam Labor Code & annual MOLISA holiday schedules."
+    columns:
+      - name: holiday_date
+        data_tests:
+          - not_null
+          - unique
+
+      - name: holiday_name
+        data_tests:
+          - not_null
+
+      - name: is_day_off
+        data_tests:
+          - not_null
+
+  - name: th_holidays
+    description: "{{ doc('th_holidays_doc') }}"
     columns:
       - name: holiday_date
         data_tests:
