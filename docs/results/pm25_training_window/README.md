@@ -1,7 +1,7 @@
 # PM2.5: cửa sổ train 90 và 365 ngày
 
 Người thực hiện: Trương Hoàng Thiện.
-Cập nhật: 14/12/2026.
+Cập nhật: 18/12/2026.
 
 ## Thiết lập
 
@@ -70,10 +70,9 @@ Test dữ liệu giả lập xác nhận code hiện tại giữ cùng validatio
 - [ ] Xác nhận GitHub CI sau khi mở PR.
 - [ ] Xác nhận Nhi và Nghĩa đã nhận cấu hình 365 ngày.
 - [x] Contract trên main đã cập nhật cửa sổ 365 ngày qua PR #75.
-- [ ] Gọi /predict với feature Việt Nam thật từ bảng include_vietnam của Hương — đang chờ xác nhận nguồn.
-  MinIO local chưa có prefix pm25_hourly_features/; bảng huong_integration có các partition của 12 trạm Beijing, còn sprint2_input.parquet đã đọc cũng chỉ có 12 trạm Beijing.
-  Chưa có bằng chứng hoàn thành dự đoán với trạm Việt Nam thật.
-- [ ] Lưu input và phản hồi API; hoàn thiện PR và ticket.
+- [x] Gọi /predict với dòng Việt Nam từ pipeline dbt của Hương, chế độ vietnam_sample.
+- [x] Lưu input, phản hồi API và đối chiếu model MLflow.
+- [ ] Hoàn thiện PR và cập nhật ticket.
 
 Đổi tên trạm của một dòng Beijing không thay thế kiểm thử Việt Nam thật.
 HTTP 200 không chứng minh độ chính xác tại Việt Nam khi chưa đánh giá với nhãn thật.
@@ -91,4 +90,31 @@ HTTP 200 không chứng minh độ chính xác tại Việt Nam khi chưa đánh
 - Main đã có công cụ trao đổi dữ liệu Cloudflare R2; MinIO local vẫn riêng.
 - Feature Chiang Mai là dữ liệu Thái Lan, chưa thay thế bằng chứng
   /predict với trạm Việt Nam thật.
-- Mục kiểm thử Việt Nam thật vẫn chưa hoàn thành.
+- Tại ngày 17/12, mục Việt Nam chưa hoàn thành; xem kết quả bổ sung ngày 18/12 bên dưới.
+
+
+## Kiểm thử API với dữ liệu Việt Nam ngày 18/12/2026
+
+- Nguồn: hai CSV bàn giao OpenAQ/Open-Meteo trong data/sample;
+  docs/ingest_setup.md ghi nhận từ đợt backfill ngày 16/11/2026.
+  Chưa đối chiếu độc lập manifest gốc.
+- Chạy pipeline dbt của Hương với source_mode=vietnam_sample,
+  múi giờ Asia/Ho_Chi_Minh và lịch lễ vn.
+  Đây là chế độ Việt Nam riêng, không phải lượt build include_vietnam=true.
+- dbt build: PASS=32, WARN=0, ERROR=0, gồm 25 data tests.
+- Xuất local: 815 dòng, 5 trạm, 5 file Parquet, đủ 13 feature;
+  666 dòng có đầy đủ feature hữu hạn.
+- Dòng kiểm thử: HCMC, station_id=3276359,
+  event_time=2025-11-16T00:00:00Z; PM2.5 hiện tại 121 µg/m³.
+- API local trả HTTP 200, status=success,
+  target_time=2025-11-16T01:00:00Z.
+- Dự đoán: 116.8749805527515 µg/m³.
+- Model URI: models:/m-d24ce1ee984847eeb27b96523e09df77.
+- API và model tải trực tiếp từ MLflow cho kết quả khớp,
+  rtol=1e-7, atol=1e-7, trong cùng môi trường container.
+- Bằng chứng: [vietnam_predict_verification.json](vietnam_predict_verification.json).
+- Request giữ station_id dạng string; hour, weekday, month dạng integer.
+- Dùng container demo cũ; chưa xác minh serving build từ main hiện tại.
+  Còn cảnh báo lệch phiên bản pandas/cloudpickle so với model.
+- Kết quả xác nhận tích hợp; không chứng minh chất lượng dự báo Việt Nam,
+  không thay champion và không kiểm chứng tương thích giữa các môi trường.
