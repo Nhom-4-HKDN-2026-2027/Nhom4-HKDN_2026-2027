@@ -129,5 +129,3 @@ chúng chưa đủ để tái tạo toàn bộ thí nghiệm trên máy khác.
 Để chạy lại cần cùng snapshot feature và môi trường/phụ thuộc đã ghi,
 hoặc cần bàn giao model artifact cùng quyền truy cập kho tương ứng.
 PR này chưa bàn giao model lên MLflow chung.
-
-Ghi chú trình bày thay: [DEMO_HANDOFF.md](DEMO_HANDOFF.md).
