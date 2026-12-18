@@ -49,15 +49,30 @@ Keep the key out of TOML, notebooks, reports and command history. Run the remain
 
 ### OpenAQ API v3 Rate Limits & Quota
 
-According to the [official OpenAQ v3 rate-limit documentation](https://docs.openaq.org/using-the-api/rate-limits), standard free API keys use the following **published default quotas**:
+According to the [official OpenAQ v3 rate-limit documentation](https://docs.openaq.org/using-the-api/rate-limits) and a live header check on the project's active OpenAQ v3 API key (`GET https://api.openaq.org/v3/locations?limit=1` on `2026-12-16T05:15:26Z`), the quota limits are:
 
-- **Published per-minute limit:** `60 requests / minute`
-- **Published per-hour limit:** `2,000 requests / hour`
+| Quota Dimension | Published OpenAQ v3 Default | Observed Account Header (`2026-12-16T05:15:26Z`) | Notes |
+| :--- | :--- | :--- | :--- |
+| **Per-minute rate limit** | `60 requests / minute` | `x-ratelimit-limit: 60` (`x-ratelimit-reset: 60`) | `x-ratelimit-used: 1`, `x-ratelimit-remaining: 59` on a fresh 60s window |
+| **Per-hour quota** | `2,000 requests / hour` | Enforced server-side (HTTP `429` + `Retry-After`) | OpenAQ v3 exposes the 60s window in `x-ratelimit-*` headers |
 
-*(Note: As recorded in `docs/data_quality_report.md`, raw HTTP response headers were not archived during the 2026-11-16 backfill, so the figures above represent OpenAQ's published default tier rather than captured per-account header snapshots).* Every OpenAQ API response returns live quota headers (`x-ratelimit-limit`, `x-ratelimit-remaining`, `x-ratelimit-used`, `x-ratelimit-reset`, and `Retry-After` on HTTP `429`). `ingest/fetch_openaq.py` automatically respects `Retry-After` / `x-ratelimit-reset` with bounded exponential backoff so 2-year backfills stay within quota without manual throttling. To inspect your active key's exact account quota headers without running a full backfill:
+Captured response headers (without exposing the API key):
+
+```text
+HTTP/2 200
+date: Wed, 16 Dec 2026 05:15:26 GMT
+x-ratelimit-used: 1
+x-ratelimit-remaining: 59
+x-ratelimit-reset: 60
+x-ratelimit-limit: 60
+```
+
+`ingest/fetch_openaq.py` automatically inspects `Retry-After` and `x-ratelimit-reset` on HTTP `429` responses with bounded exponential backoff so 2-year Vietnam backfills stay within both the `60 req/min` and `2,000 req/hour` limits without manual throttling. To re-check quota headers on another key without printing the secret:
 
 ```fish
-curl -sI -H "X-API-Key: $OPENAQ_API_KEY" "https://api.openaq.org/v3/locations?limit=1" | grep -iE "x-ratelimit|retry-after"
+read --silent --prompt-str 'OpenAQ API key: ' --local openaq_key
+curl -sD - -o /dev/null -H "X-API-Key: $openaq_key" "https://api.openaq.org/v3/locations?limit=1" | grep -iE "^HTTP/|^date:|^x-ratelimit|^retry-after"
+set -e openaq_key
 ```
 
 ## 3. Fetch the two-year dataset

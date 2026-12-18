@@ -25,10 +25,12 @@ import argparse
 import json
 import logging
 import time
-from collections.abc import Callable, Iterator
+import tomllib
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 
@@ -49,6 +51,7 @@ DEFAULT_DELAY_HOURS = 24
 DEFAULT_FORECAST_HORIZON_HOURS = 1
 DEFAULT_MAX_COMPARISON_DELAY_HOURS = 72
 DEFAULT_SOURCES_CONFIG = PROJECT_ROOT / "ingest" / "sources.toml"
+DEFAULT_WINDOW_CONFIG = PROJECT_ROOT / "ingest" / "replay_windows_2016.toml"
 DEFAULT_STAGING_BUCKET = "staging"
 
 LABEL_COLUMNS = [
@@ -93,6 +96,29 @@ class ReplaySummary:
     hourly_batches_file: str
     delayed_labels_file: str
     created_at_utc: str
+
+
+@dataclass(frozen=True)
+class ReplayWindowSpec:
+    """Preconfigured evaluation window loaded from ``replay_windows_2016.toml``."""
+
+    name: str
+    description: str
+    source: str
+    start_utc: str
+    end_utc: str
+    common_eval_target_cutoff_utc: str
+    horizon_hours: int
+    max_comparison_delay_hours: int
+    delays_hours: tuple[int, ...]
+    output_dir_template: str
+    minio_prefix_template: str
+
+    def output_dir_for_delay(self, delay_hours: int) -> Path:
+        return Path(self.output_dir_template.format(window=self.name, delay=delay_hours))
+
+    def minio_prefix_for_delay(self, delay_hours: int) -> str:
+        return self.minio_prefix_template.format(window=self.name, delay=delay_hours)
 
 
 def _parse_utc_timestamp(
@@ -141,6 +167,131 @@ def compute_common_target_cutoff(
         raise ValueError("max_delay_hours must be >= 0")
     end = _parse_utc_timestamp(end_utc)
     return end - pd.Timedelta(hours=max_delay_hours)
+
+
+def load_replay_window_configs(
+    config_path: Path = DEFAULT_WINDOW_CONFIG,
+) -> dict[str, ReplayWindowSpec]:
+    """Load and validate preconfigured evaluation windows from a TOML file."""
+    resolved = Path(config_path)
+    with resolved.open("rb") as handle:
+        payload = tomllib.load(handle)
+
+    defaults = payload.get("defaults") or {}
+    if not isinstance(defaults, Mapping):
+        raise ValueError("[defaults] in replay window config must be a TOML table")
+    raw_windows = payload.get("windows")
+    if not isinstance(raw_windows, Mapping) or not raw_windows:
+        raise ValueError("Replay window config must define a non-empty [windows] table")
+
+    specs: dict[str, ReplayWindowSpec] = {}
+    for raw_name, raw_cfg in raw_windows.items():
+        if not isinstance(raw_cfg, Mapping):
+            raise ValueError(f"[windows.{raw_name}] must be a TOML table")
+        name = str(raw_name).strip().lower()
+        if not name or name == "all":
+            raise ValueError(f"Invalid replay window name: {raw_name!r}")
+        if name in specs:
+            raise ValueError(f"Duplicate replay window name (case-insensitive): {raw_name!r}")
+
+        merged: dict[str, Any] = {**defaults, **raw_cfg}
+        if "start_utc" not in merged or "end_utc" not in merged:
+            raise ValueError(f"[windows.{name}] must specify start_utc and end_utc")
+
+        source = str(merged.get("source", "beijing")).strip()
+        if not source:
+            raise ValueError(f"[windows.{name}] source must be a non-empty string")
+        description = str(merged.get("description", "")).strip()
+        start_ts = _parse_utc_timestamp(str(merged["start_utc"]))
+        end_ts = _parse_utc_timestamp(str(merged["end_utc"]))
+        start_utc = start_ts.strftime("%Y-%m-%dT%H:%M:%SZ")
+        end_utc = end_ts.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+        horizon_hours = int(merged.get("horizon_hours", DEFAULT_FORECAST_HORIZON_HOURS))
+        max_cmp = int(merged.get("max_comparison_delay_hours", DEFAULT_MAX_COMPARISON_DELAY_HOURS))
+        raw_delays = merged.get("delays_hours", [0, 24, 72])
+        if (
+            not isinstance(raw_delays, Sequence)
+            or isinstance(raw_delays, (str, bytes))
+            or not raw_delays
+        ):
+            raise ValueError(f"[windows.{name}] delays_hours must be a non-empty list of integers")
+        delays_hours = tuple(int(d) for d in raw_delays)
+        for delay in delays_hours:
+            _validate_replay_params(start_utc, end_utc, delay, horizon_hours, 0.0)
+
+        expected_cutoff_ts = compute_common_target_cutoff(end_utc, max_cmp)
+        if "common_eval_target_cutoff_utc" in merged:
+            configured_cutoff_ts = _parse_utc_timestamp(
+                str(merged["common_eval_target_cutoff_utc"])
+            )
+            if configured_cutoff_ts != expected_cutoff_ts:
+                raise ValueError(
+                    f"[windows.{name}] common_eval_target_cutoff_utc "
+                    f"({configured_cutoff_ts.strftime('%Y-%m-%dT%H:%M:%SZ')}) does not match "
+                    f"end_utc - {max_cmp}h ({expected_cutoff_ts.strftime('%Y-%m-%dT%H:%M:%SZ')})"
+                )
+        cutoff_utc = expected_cutoff_ts.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+        output_tpl = str(
+            merged.get("output_dir_template", "data/raw/replay/beijing_2016_{window}_delay{delay}h")
+        )
+        minio_tpl = str(
+            merged.get("minio_prefix_template", "replay/beijing_2016_{window}_delay{delay}h")
+        )
+        try:
+            output_tpl.format(window=name, delay=delays_hours[0])
+            minio_tpl.format(window=name, delay=delays_hours[0])
+        except KeyError as exc:
+            raise ValueError(
+                f"[windows.{name}] template contains unsupported placeholder {exc} "
+                "(only {window} and {delay} are supported)"
+            ) from exc
+
+        specs[name] = ReplayWindowSpec(
+            name=name,
+            description=description,
+            source=source,
+            start_utc=start_utc,
+            end_utc=end_utc,
+            common_eval_target_cutoff_utc=cutoff_utc,
+            horizon_hours=horizon_hours,
+            max_comparison_delay_hours=max_cmp,
+            delays_hours=delays_hours,
+            output_dir_template=output_tpl,
+            minio_prefix_template=minio_tpl,
+        )
+    return specs
+
+
+def expand_replay_window_runs(
+    config_path: Path = DEFAULT_WINDOW_CONFIG,
+    *,
+    window: str = "all",
+    delays: Sequence[int] | None = None,
+) -> list[tuple[ReplayWindowSpec, int]]:
+    """Expand ``window`` ('q1'..'q4' or 'all') and ``delays`` into ``(spec, delay_hours)`` pairs."""
+    specs = load_replay_window_configs(config_path)
+    key = window.strip().lower()
+    if key == "all":
+        selected = list(specs.values())
+    elif key in specs:
+        selected = [specs[key]]
+    else:
+        available = ", ".join([*specs.keys(), "all"])
+        raise ValueError(f"Unknown replay window {window!r}; choose from: {available}")
+
+    explicit_delays: tuple[int, ...] | None = None
+    if delays is not None:
+        explicit_delays = tuple(int(d) for d in delays)
+        if not explicit_delays or any(d < 0 for d in explicit_delays):
+            raise ValueError("delays must be a non-empty sequence of non-negative integers")
+
+    runs: list[tuple[ReplayWindowSpec, int]] = []
+    for spec in selected:
+        for delay in explicit_delays if explicit_delays is not None else spec.delays_hours:
+            runs.append((spec, delay))
+    return runs
 
 
 def _atomic_write_parquet(frame: pd.DataFrame, target_path: Path) -> None:
@@ -588,7 +739,17 @@ def join_predictions_with_available_labels(
     ).reset_index(drop=True)
 
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser(*, suppress_defaults: bool = False) -> argparse.ArgumentParser:
+    def _opt(default_val: Any) -> dict[str, Any]:
+        return {"default": argparse.SUPPRESS} if suppress_defaults else {"default": default_val}
+
+    def _flag() -> dict[str, Any]:
+        return (
+            {"action": "store_true", "default": argparse.SUPPRESS}
+            if suppress_defaults
+            else {"action": "store_true"}
+        )
+
     parser = argparse.ArgumentParser(
         description=(
             "Replay hourly 8-column air-quality/weather observations via load_observations() "
@@ -597,7 +758,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--source",
-        default="beijing",
+        **_opt("beijing"),
         help=(
             "Configured source name in --sources-config ('beijing', 'vietnam_sample', 'vietnam'; "
             "aliases 'minio' -> 'beijing', 'vietnam-csv' for custom CSVs, or 'local-parquet')."
@@ -606,137 +767,163 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--sources-config",
         type=Path,
-        default=DEFAULT_SOURCES_CONFIG,
+        **_opt(DEFAULT_SOURCES_CONFIG),
         help="Path to sources.toml configuration file (default: ingest/sources.toml).",
+    )
+    parser.add_argument(
+        "--window-config",
+        type=Path,
+        **_opt(DEFAULT_WINDOW_CONFIG),
+        help=(
+            "Path to preconfigured evaluation windows TOML "
+            "(default: ingest/replay_windows_2016.toml)."
+        ),
+    )
+    parser.add_argument(
+        "--window",
+        **_opt(None),
+        help=(
+            "Preconfigured window key from --window-config (e.g. q1, q2, q3, q4, or all). "
+            "Runs all configured delays (0h, 24h, 72h) unless --delay-hours is set."
+        ),
+    )
+    parser.add_argument(
+        "--all-delays",
+        **_flag(),
+        help="Explicitly run all configured delays (0h, 24h, 72h) for the selected --window.",
+    )
+    parser.add_argument(
+        "--list-windows",
+        **_flag(),
+        help="List preconfigured evaluation windows from --window-config and exit.",
     )
     parser.add_argument(
         "--local-path",
         type=Path,
+        **_opt(None),
         help="Local Parquet directory/file or 8-column CSV (for --source local-parquet).",
     )
     parser.add_argument(
         "--pm25-csv",
         type=Path,
+        **_opt(None),
         help="Custom Vietnam PM2.5 CSV path (optional override for --source vietnam-csv).",
     )
     parser.add_argument(
         "--weather-csv",
         type=Path,
+        **_opt(None),
         help="Custom Vietnam weather CSV path (optional override for --source vietnam-csv).",
     )
     parser.add_argument(
         "--start",
-        default=DEFAULT_START_UTC,
+        **_opt(DEFAULT_START_UTC),
         help=f"Replay start timestamp in ISO 8601 UTC (default: {DEFAULT_START_UTC}).",
     )
     parser.add_argument(
         "--end",
-        default=DEFAULT_END_UTC,
+        **_opt(DEFAULT_END_UTC),
         help=f"Replay end timestamp in ISO 8601 UTC, exclusive (default: {DEFAULT_END_UTC}).",
     )
     parser.add_argument(
         "--delay-hours",
         type=int,
-        default=DEFAULT_DELAY_HOURS,
+        **_opt(DEFAULT_DELAY_HOURS),
         help="Label delay in hours, e.g. 0, 24, or 72 (default: 24).",
     )
     parser.add_argument(
         "--horizon-hours",
         type=int,
-        default=DEFAULT_FORECAST_HORIZON_HOURS,
+        **_opt(DEFAULT_FORECAST_HORIZON_HOURS),
         help="Forecast horizon in hours (default: 1).",
     )
     parser.add_argument(
         "--speed",
         type=float,
-        default=0.0,
+        **_opt(0.0),
         help="Simulated hours per real second; 0 runs as fast as possible (default: 0).",
     )
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path("data/raw/replay/beijing_2016_q1"),
+        **_opt(Path("data/raw/replay/beijing_2016_q1")),
         help="Directory for output Parquet files and replay_manifest.json.",
     )
     parser.add_argument(
         "--write-per-hour",
-        action="store_true",
+        **_flag(),
         help="Also write one Parquet file per simulated hour under hourly_batches/ & delayed_labels/.",
     )
     parser.add_argument(
         "--upload-minio",
-        action="store_true",
+        **_flag(),
         help="Upload output Parquet files and replay_manifest.json to MinIO staging bucket.",
     )
     parser.add_argument(
         "--staging-bucket",
-        default=DEFAULT_STAGING_BUCKET,
+        **_opt(DEFAULT_STAGING_BUCKET),
         help="MinIO staging bucket for --upload-minio (default: staging).",
     )
     parser.add_argument(
         "--minio-prefix",
-        default="replay/beijing_2016_q1",
+        **_opt("replay/beijing_2016_q1"),
         help="Object prefix inside the MinIO staging bucket.",
     )
     return parser
 
 
-def main(argv: list[str] | None = None) -> ReplaySummary:
-    parser = build_parser()
-    args = parser.parse_args(argv)
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
-
-    if args.source == "local-parquet":
-        if args.local_path is None:
+def _load_observations_for_cli(
+    parser: argparse.ArgumentParser,
+    *,
+    source: str,
+    sources_config: Path,
+    local_path: Path | None,
+    pm25_csv: Path | None,
+    weather_csv: Path | None,
+    start_utc: str,
+    end_utc: str,
+    horizon_hours: int,
+) -> tuple[pd.DataFrame, str]:
+    if source == "local-parquet":
+        if local_path is None:
             parser.error("--local-path is required when --source local-parquet")
         observations = load_from_local_parquet(
-            args.local_path,
-            args.start,
-            args.end,
-            forecast_horizon_hours=args.horizon_hours,
+            local_path,
+            start_utc,
+            end_utc,
+            forecast_horizon_hours=horizon_hours,
         )
-        source_type = f"local:{args.local_path}"
-    elif args.source == "vietnam-csv" and (args.pm25_csv or args.weather_csv):
-        pm25_csv = args.pm25_csv or (PROJECT_ROOT / "data/sample/openaq_pm25_hanoi_hcmc.csv")
-        weather_csv = args.weather_csv or (
+        return observations, f"local:{local_path}"
+
+    if source == "vietnam-csv" and (pm25_csv or weather_csv):
+        resolved_pm25 = pm25_csv or (PROJECT_ROOT / "data/sample/openaq_pm25_hanoi_hcmc.csv")
+        resolved_weather = weather_csv or (
             PROJECT_ROOT / "data/sample/openmeteo_weather_hanoi_hcmc.csv"
         )
         observations = load_vietnam_csvs(
-            pm25_csv,
-            weather_csv,
-            args.start,
-            args.end,
-            forecast_horizon_hours=args.horizon_hours,
+            resolved_pm25,
+            resolved_weather,
+            start_utc,
+            end_utc,
+            forecast_horizon_hours=horizon_hours,
         )
-        source_type = "vietnam_csv"
-    else:
-        source_name = {
-            "minio": "beijing",
-            "vietnam-csv": "vietnam_sample",
-        }.get(args.source, args.source)
-        observations = load_source_for_replay(
-            source_name,
-            args.start,
-            args.end,
-            sources_config=args.sources_config,
-            forecast_horizon_hours=args.horizon_hours,
-        )
-        source_type = f"source:{source_name}"
+        return observations, "vietnam_csv"
 
-    summary = run_replay(
-        observations,
-        args.output_dir,
-        start_utc=args.start,
-        end_utc=args.end,
-        source_type=source_type,
-        delay_hours=args.delay_hours,
-        forecast_horizon_hours=args.horizon_hours,
-        speed=args.speed,
-        write_per_hour_files=args.write_per_hour,
-        upload_minio=args.upload_minio,
-        staging_bucket=args.staging_bucket,
-        minio_prefix=args.minio_prefix,
+    source_name = {
+        "minio": "beijing",
+        "vietnam-csv": "vietnam_sample",
+    }.get(source, source)
+    observations = load_source_for_replay(
+        source_name,
+        start_utc,
+        end_utc,
+        sources_config=sources_config,
+        forecast_horizon_hours=horizon_hours,
     )
+    return observations, f"source:{source_name}"
+
+
+def _log_replay_summary(summary: ReplaySummary) -> None:
     logger.info(
         "Replay complete (%s): %d hours, %d batch rows, %d released labels "
         "(%d valid, %d missing NaN; %d pending due to %dh delay; "
@@ -752,6 +939,140 @@ def main(argv: list[str] | None = None) -> ReplaySummary:
         summary.common_eval_target_cutoff_utc,
         summary.output_dir,
     )
+
+
+def main(argv: list[str] | None = None) -> ReplaySummary | list[ReplaySummary]:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    explicit = set(vars(build_parser(suppress_defaults=True).parse_args(argv)))
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+
+    if args.list_windows:
+        try:
+            specs = load_replay_window_configs(args.window_config)
+        except (OSError, ValueError, tomllib.TOMLDecodeError) as exc:
+            parser.error(str(exc))
+        for spec in specs.values():
+            delays_str = ", ".join(f"{d}h" for d in spec.delays_hours)
+            print(
+                f"{spec.name}: [{spec.start_utc}, {spec.end_utc}) | "
+                f"cutoff < {spec.common_eval_target_cutoff_utc} | "
+                f"delays=({delays_str}) | out={spec.output_dir_template}"
+            )
+        return []
+
+    if args.window is not None:
+        if "start" in explicit or "end" in explicit:
+            parser.error("--start and --end cannot be combined with --window")
+        if "all_delays" in explicit and "delay_hours" in explicit:
+            parser.error("--all-delays cannot be combined with --delay-hours")
+
+        delays = [args.delay_hours] if "delay_hours" in explicit else None
+        try:
+            runs = expand_replay_window_runs(
+                args.window_config,
+                window=args.window,
+                delays=delays,
+            )
+        except (OSError, ValueError, tomllib.TOMLDecodeError) as exc:
+            parser.error(str(exc))
+
+        multi_window = len({spec.name for spec, _ in runs}) > 1
+        if len(runs) > 1 and "output_dir" in explicit:
+            tpl = str(args.output_dir)
+            if "{delay}" not in tpl or (multi_window and "{window}" not in tpl):
+                parser.error(
+                    "--output-dir must include {delay} (and {window} for --window all) "
+                    "when running multiple replay configs"
+                )
+        if len(runs) > 1 and args.upload_minio and "minio_prefix" in explicit:
+            prefix_tpl = str(args.minio_prefix)
+            if "{delay}" not in prefix_tpl or (multi_window and "{window}" not in prefix_tpl):
+                parser.error(
+                    "--minio-prefix must include {delay} (and {window} for --window all) "
+                    "when uploading multiple replay configs"
+                )
+
+        cached_obs: dict[tuple[str, str, str, int], tuple[pd.DataFrame, str]] = {}
+        summaries: list[ReplaySummary] = []
+        for spec, delay_hours in runs:
+            effective_source = args.source if "source" in explicit else spec.source
+            effective_horizon = (
+                args.horizon_hours if "horizon_hours" in explicit else spec.horizon_hours
+            )
+            cache_key = (effective_source, spec.start_utc, spec.end_utc, effective_horizon)
+            if cache_key not in cached_obs:
+                cached_obs[cache_key] = _load_observations_for_cli(
+                    parser,
+                    source=effective_source,
+                    sources_config=args.sources_config,
+                    local_path=args.local_path,
+                    pm25_csv=args.pm25_csv,
+                    weather_csv=args.weather_csv,
+                    start_utc=spec.start_utc,
+                    end_utc=spec.end_utc,
+                    horizon_hours=effective_horizon,
+                )
+            observations, source_type = cached_obs[cache_key]
+
+            if "output_dir" in explicit:
+                out_dir = Path(str(args.output_dir).format(window=spec.name, delay=delay_hours))
+            else:
+                out_dir = spec.output_dir_for_delay(delay_hours)
+
+            if "minio_prefix" in explicit:
+                minio_prefix = str(args.minio_prefix).format(window=spec.name, delay=delay_hours)
+            else:
+                minio_prefix = spec.minio_prefix_for_delay(delay_hours)
+
+            summary = run_replay(
+                observations,
+                out_dir,
+                start_utc=spec.start_utc,
+                end_utc=spec.end_utc,
+                source_type=source_type,
+                delay_hours=delay_hours,
+                forecast_horizon_hours=effective_horizon,
+                speed=args.speed,
+                write_per_hour_files=args.write_per_hour,
+                upload_minio=args.upload_minio,
+                staging_bucket=args.staging_bucket,
+                minio_prefix=minio_prefix,
+            )
+            _log_replay_summary(summary)
+            summaries.append(summary)
+
+        return summaries[0] if len(summaries) == 1 else summaries
+
+    if "all_delays" in explicit:
+        parser.error("--all-delays requires --window")
+
+    observations, source_type = _load_observations_for_cli(
+        parser,
+        source=args.source,
+        sources_config=args.sources_config,
+        local_path=args.local_path,
+        pm25_csv=args.pm25_csv,
+        weather_csv=args.weather_csv,
+        start_utc=args.start,
+        end_utc=args.end,
+        horizon_hours=args.horizon_hours,
+    )
+    summary = run_replay(
+        observations,
+        args.output_dir,
+        start_utc=args.start,
+        end_utc=args.end,
+        source_type=source_type,
+        delay_hours=args.delay_hours,
+        forecast_horizon_hours=args.horizon_hours,
+        speed=args.speed,
+        write_per_hour_files=args.write_per_hour,
+        upload_minio=args.upload_minio,
+        staging_bucket=args.staging_bucket,
+        minio_prefix=args.minio_prefix,
+    )
+    _log_replay_summary(summary)
     return summary
 
 

@@ -17,13 +17,18 @@ import pytest
 
 from ingest.feature_contract import FEATURE_COLUMNS
 from ingest.replay_simulator import (
+    DEFAULT_WINDOW_CONFIG,
     LABEL_COLUMNS,
+    ReplaySummary,
     compute_common_target_cutoff,
+    expand_replay_window_runs,
     iter_hourly_replay,
     join_predictions_with_available_labels,
     load_beijing_from_minio,
     load_from_local_parquet,
+    load_replay_window_configs,
     load_source_for_replay,
+    main,
     read_available_batches,
     read_available_labels,
     run_replay,
@@ -430,3 +435,112 @@ def test_invalid_replay_parameters_rejected(kwargs):
     }
     with pytest.raises(ValueError):
         list(iter_hourly_replay(obs, **params))
+
+
+def test_2016_window_configs_match_agreed_quarters_and_72h_cutoffs():
+    specs = load_replay_window_configs(DEFAULT_WINDOW_CONFIG)
+    assert list(specs.keys()) == ["q1", "q2", "q3", "q4"]
+
+    expected = {
+        "q1": ("2016-01-01T00:00:00Z", "2016-04-01T00:00:00Z", "2016-03-29T00:00:00Z", 2184),
+        "q2": ("2016-04-01T00:00:00Z", "2016-07-01T00:00:00Z", "2016-06-28T00:00:00Z", 2184),
+        "q3": ("2016-07-01T00:00:00Z", "2016-10-01T00:00:00Z", "2016-09-28T00:00:00Z", 2208),
+        "q4": ("2016-10-01T00:00:00Z", "2017-01-01T00:00:00Z", "2016-12-29T00:00:00Z", 2208),
+    }
+    total_hours = 0
+    prev_end: pd.Timestamp | None = None
+    for name, (start_utc, end_utc, cutoff_utc, hours) in expected.items():
+        spec = specs[name]
+        assert spec.source == "beijing"
+        assert spec.start_utc == start_utc
+        assert spec.end_utc == end_utc
+        assert spec.common_eval_target_cutoff_utc == cutoff_utc
+        assert spec.delays_hours == (0, 24, 72)
+        assert spec.output_dir_for_delay(24) == Path(
+            f"data/raw/replay/beijing_2016_{name}_delay24h"
+        )
+        assert spec.minio_prefix_for_delay(72) == f"replay/beijing_2016_{name}_delay72h"
+
+        start_ts = pd.Timestamp(spec.start_utc)
+        end_ts = pd.Timestamp(spec.end_utc)
+        if prev_end is not None:
+            assert start_ts == prev_end
+        prev_end = end_ts
+        window_hours = int((end_ts - start_ts) / pd.Timedelta(hours=1))
+        assert window_hours == hours
+        total_hours += window_hours
+
+    # Leap-year 2016 has 366 contiguous days = 8,784 hours.
+    assert total_hours == 366 * 24 == 8784
+
+    all_runs = expand_replay_window_runs(DEFAULT_WINDOW_CONFIG, window="all")
+    assert len(all_runs) == 12
+    assert [(spec.name, delay) for spec, delay in all_runs] == [
+        (w, d) for w in ("q1", "q2", "q3", "q4") for d in (0, 24, 72)
+    ]
+
+
+def test_window_config_validation_rejects_mismatched_cutoff_and_unknown_window(tmp_path):
+    bad_toml = tmp_path / "bad_windows.toml"
+    bad_toml.write_text(
+        "[windows.q1]\n"
+        'start_utc = "2016-01-01T00:00:00Z"\n'
+        'end_utc = "2016-04-01T00:00:00Z"\n'
+        'common_eval_target_cutoff_utc = "2016-03-30T00:00:00Z"\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="common_eval_target_cutoff_utc"):
+        load_replay_window_configs(bad_toml)
+
+    with pytest.raises(ValueError, match="Unknown replay window"):
+        expand_replay_window_runs(DEFAULT_WINDOW_CONFIG, window="q5")
+
+
+def test_cli_window_mode_runs_all_delays_with_cached_load_and_list_windows(tmp_path, capsys):
+    listed = main(["--list-windows"])
+    assert listed == []
+    out = capsys.readouterr().out
+    for key in ("q1:", "q2:", "q3:", "q4:"):
+        assert key in out
+
+    custom_cfg = tmp_path / "mini_windows.toml"
+    out_tpl = str(tmp_path / "replay_{window}_delay{delay}h")
+    custom_cfg.write_text(
+        "[defaults]\n"
+        'source = "beijing"\n'
+        "delays_hours = [0, 24, 72]\n"
+        f'output_dir_template = "{out_tpl}"\n\n'
+        "[windows.q1]\n"
+        'start_utc = "2016-01-01T00:00:00Z"\n'
+        'end_utc = "2016-01-05T00:00:00Z"\n'
+        'common_eval_target_cutoff_utc = "2016-01-02T00:00:00Z"\n',
+        encoding="utf-8",
+    )
+
+    obs = _make_hourly_frame(start="2016-01-01T00:00:00Z", hours=100)
+    with patch("ingest.replay_simulator.load_source_for_replay", return_value=obs) as mock_load:
+        summaries = main(["--window-config", str(custom_cfg), "--window", "q1", "--all-delays"])
+    # Observations for Q1 should only be fetched once across all 3 delay runs.
+    assert mock_load.call_count == 1
+    assert isinstance(summaries, list) and len(summaries) == 3
+    assert [s.delay_hours for s in summaries] == [0, 24, 72]
+    for d in (0, 24, 72):
+        manifest_path = tmp_path / f"replay_q1_delay{d}h" / "replay_manifest.json"
+        assert manifest_path.is_file()
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        assert manifest["delay_hours"] == d
+        assert manifest["common_eval_target_cutoff_utc"] == "2016-01-02T00:00:00Z"
+
+    with patch("ingest.replay_simulator.load_source_for_replay", return_value=obs):
+        single = main(["--window-config", str(custom_cfg), "--window", "q1", "--delay-hours", "24"])
+    assert isinstance(single, ReplaySummary)
+    assert single.delay_hours == 24
+
+    for invalid_argv in (
+        ["--window", "q1", "--start", "2016-01-01T00:00:00Z"],
+        ["--all-delays"],
+        ["--window", "q1", "--all-delays", "--delay-hours", "24"],
+        ["--window", "q1", "--output-dir", str(tmp_path / "fixed_dir")],
+    ):
+        with pytest.raises(SystemExit):
+            main(invalid_argv)
