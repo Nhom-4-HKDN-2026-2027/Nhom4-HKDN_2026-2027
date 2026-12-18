@@ -57,22 +57,6 @@ Thiện xác nhận mentor đã chốt mặc định PM2.5 là 365 ngày.
 Giới hạn: CSV lịch sử không chứa từng dòng dự đoán để đối chiếu lại khóa validation.
 Test dữ liệu giả lập xác nhận code hiện tại giữ cùng validation cho hai cửa sổ.
 
-## Bàn giao
-
-- Nhi đã cập nhật default retraining thành 365 ngày trong PR #75.
-- Nghĩa kiểm tra training_window_days truyền vào trainer trong policy Beijing.
-- Nơi truyền rõ 90 vẫn chạy 90 dù trainer đổi default.
-- Contract trên main đã ghi cửa sổ 365 ngày. Vẫn cần kiểm tra các cấu hình truyền rõ cửa sổ trong từng thí nghiệm.
-
-## Việc còn lại
-
-- [x] Chạy Ruff, format check và toàn bộ pytest trên máy local.
-- [ ] Xác nhận GitHub CI sau khi mở PR.
-- [ ] Xác nhận Nhi và Nghĩa đã nhận cấu hình 365 ngày.
-- [x] Contract trên main đã cập nhật cửa sổ 365 ngày qua PR #75.
-- [x] Gọi /predict với dòng Việt Nam từ pipeline dbt của Hương, chế độ vietnam_sample.
-- [x] Lưu input, phản hồi API và đối chiếu model MLflow.
-- [ ] Hoàn thiện PR và cập nhật ticket.
 
 Đổi tên trạm của một dòng Beijing không thay thế kiểm thử Việt Nam thật.
 HTTP 200 không chứng minh độ chính xác tại Việt Nam khi chưa đánh giá với nhãn thật.
