@@ -1,7 +1,10 @@
 {
+  "checked_at_utc": "2026-12-18T17:30:15.546180+00:00",
   "source_mode": "beijing_minio",
   "include_vietnam": true,
   "source_build_directory": "data/raw/thien-include-vietnam.kB44YO",
+  "model_uri": "models:/m-d24ce1ee984847eeb27b96523e09df77",
+  "comparison_environment": "same serving container",
   "request": {
     "features": [
       {
@@ -22,8 +25,9 @@
     ],
     "timestamp": "2025-11-16T00:00:00+00:00"
   },
+  "http_status": 200,
   "api_response": {
-    "request_id": "0dea80b8-a925-4d67-bcb2-14e9371f6ac0",
+    "request_id": "911e2d2c-924b-4a19-8e03-bf0c2751566a",
     "status": "success",
     "model_name": "pm25_forecasting",
     "model_version": "1",
@@ -33,7 +37,10 @@
       116.8749805527515
     ]
   },
-  "same_request_as_previous_verification": true,
-  "matches_previous_direct_prediction": true,
-  "previous_verification": "vietnam_predict_verification.json"
+  "direct_predictions": [
+    116.8749805527515
+  ],
+  "rtol": 1e-07,
+  "atol": 1e-07,
+  "matches": true
 }
