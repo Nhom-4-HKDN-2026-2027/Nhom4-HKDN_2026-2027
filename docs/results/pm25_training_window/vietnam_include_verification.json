@@ -1,0 +1,39 @@
+{
+  "source_mode": "beijing_minio",
+  "include_vietnam": true,
+  "source_build_directory": "data/raw/thien-include-vietnam.kB44YO",
+  "request": {
+    "features": [
+      {
+        "station_id": "3276359",
+        "pm25_ug_m3": 121.0,
+        "pm25_lag_1h": 105.0,
+        "pm25_lag_3h": 106.0,
+        "pm25_lag_24h": 51.6,
+        "hour": 7,
+        "weekday": 6,
+        "month": 11,
+        "temperature_c": 25.2,
+        "relative_humidity_pct": 91.0,
+        "wind_speed_m_s": 1.52,
+        "wind_direction_deg": 343.0,
+        "precipitation_mm": 0.4
+      }
+    ],
+    "timestamp": "2025-11-16T00:00:00+00:00"
+  },
+  "api_response": {
+    "request_id": "0dea80b8-a925-4d67-bcb2-14e9371f6ac0",
+    "status": "success",
+    "model_name": "pm25_forecasting",
+    "model_version": "1",
+    "model_alias": "local_test",
+    "target_time": "2025-11-16T01:00:00Z",
+    "predictions": [
+      116.8749805527515
+    ]
+  },
+  "same_request_as_previous_verification": true,
+  "matches_previous_direct_prediction": true,
+  "previous_verification": "vietnam_predict_verification.json"
+}

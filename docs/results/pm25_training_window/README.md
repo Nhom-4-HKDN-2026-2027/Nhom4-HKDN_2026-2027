@@ -118,3 +118,22 @@ HTTP 200 không chứng minh độ chính xác tại Việt Nam khi chưa đánh
   Còn cảnh báo lệch phiên bản pandas/cloudpickle so với model.
 - Kết quả xác nhận tích hợp; không chứng minh chất lượng dự báo Việt Nam,
   không thay champion và không kiểm chứng tương thích giữa các môi trường.
+
+
+## Bổ sung kiểm thử include_vietnam=true ngày 18/12/2026
+
+- Chạy pipeline dbt với source_mode=beijing_minio và include_vietnam=true.
+- Beijing đọc từ MinIO; Việt Nam đọc từ hai CSV bàn giao trong data/sample.
+- Múi giờ và lịch lễ dùng cấu hình theo từng thành phố.
+- dbt build: PASS=33, WARN=0, ERROR=0.
+- Bảng kết hợp: Beijing 420.768 dòng/12 trạm;
+  HCMC 164 dòng/1 trạm; Hanoi 651 dòng/4 trạm.
+- Chọn dòng HCMC, station_id=3276359, trực tiếp từ Parquet bảng kết hợp.
+- API local trả HTTP 200, status=success, dự đoán 116.8749805527515 µg/m³,
+  target_time=2025-11-16T01:00:00Z, đúng +1 giờ.
+- Request giống hệt lần kiểm thử vietnam_sample; dự đoán khớp kết quả
+  tải trực tiếp model đã lưu trong vietnam_predict_verification.json.
+  Đây không phải một lần tải trực tiếp model mới.
+- Bằng chứng: [vietnam_include_verification.json](vietnam_include_verification.json).
+- Hoàn tất kiểm thử cấu hình include_vietnam=true theo ticket.
+  Các giới hạn về chất lượng dự báo và môi trường demo nêu trên vẫn áp dụng.
