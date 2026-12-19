@@ -45,6 +45,14 @@ set -gx OPENAQ_API_KEY $openaq_key
 set -e openaq_key
 ```
 
+**Windows (PowerShell):**
+
+```powershell
+$sec = Read-Host "OpenAQ API key" -AsSecureString
+$env:OPENAQ_API_KEY = [System.Net.NetworkCredential]::new("", $sec).Password
+Remove-Variable sec
+```
+
 Keep the key out of TOML, notebooks, reports and command history. Run the remaining steps in the same terminal.
 
 ### OpenAQ API v3 Rate Limits & Quota
@@ -69,10 +77,31 @@ x-ratelimit-limit: 60
 
 `ingest/fetch_openaq.py` automatically inspects `Retry-After` and `x-ratelimit-reset` on HTTP `429` responses with bounded exponential backoff so 2-year Vietnam backfills stay within both the `60 req/min` and `2,000 req/hour` limits without manual throttling. To re-check quota headers on another key without printing the secret:
 
+**Linux / macOS (`fish`):**
+
 ```fish
 read --silent --prompt-str 'OpenAQ API key: ' --local openaq_key
 curl -sD - -o /dev/null -H "X-API-Key: $openaq_key" "https://api.openaq.org/v3/locations?limit=1" | grep -iE "^HTTP/|^date:|^x-ratelimit|^retry-after"
 set -e openaq_key
+```
+
+**Linux / macOS / Git Bash on Windows (`Bash / Zsh`):**
+
+```bash
+read -r -s -p "OpenAQ API key: " openaq_key && echo
+curl -sD - -o /dev/null -H "X-API-Key: $openaq_key" "https://api.openaq.org/v3/locations?limit=1" | grep -iE "^HTTP/|^date:|^x-ratelimit|^retry-after"
+unset openaq_key
+```
+
+**Windows (`PowerShell`):**
+
+```powershell
+$sec = Read-Host "OpenAQ API key" -AsSecureString
+$key = [System.Net.NetworkCredential]::new("", $sec).Password
+$resp = Invoke-WebRequest -Uri "https://api.openaq.org/v3/locations?limit=1" -Headers @{ "X-API-Key" = $key } -UseBasicParsing
+Remove-Variable sec, key
+"HTTP $($resp.StatusCode)"
+$resp.Headers.GetEnumerator() | Where-Object { $_.Key -match '^(date|x-ratelimit|retry-after)' } | ForEach-Object { "$($_.Key): $($_.Value)" }
 ```
 
 ## 3. Fetch the two-year dataset

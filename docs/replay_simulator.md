@@ -65,17 +65,48 @@ the actual label becomes available:
 ## 2. Prerequisites
 
 1. Python 3.11 virtual environment with development dependencies (includes `dbt-duckdb`):
-   ```fish
+
+   **Linux / macOS (`fish` / `Bash` / `Zsh`):**
+   ```bash
    python3.11 -m venv .venv
    .venv/bin/python -m pip install -r requirements-dev.txt
    ```
+
+   **Windows (`PowerShell`):**
+   ```powershell
+   python -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+   ```
+   *(If using **Git Bash on Windows**, replace `.venv/bin/python` and `.venv/bin/dbt` in Bash
+   examples below with `.venv/Scripts/python` and `.venv/Scripts/dbt`).*
+
 2. Start MinIO and ensure `s3://raw/beijing_pm25/` is populated:
+
+   **Linux / macOS (`fish`):**
    ```fish
    docker compose up -d minio minio-init
    set -gx MINIO_ENDPOINT http://localhost:9000
    set -gx MINIO_ROOT_USER minioadmin
    set -gx MINIO_ROOT_PASSWORD minioadmin123
    .venv/bin/python -m ingest.historical_datasets --upload-minio
+   ```
+
+   **Linux / macOS (`Bash` / `Zsh`):**
+   ```bash
+   docker compose up -d minio minio-init
+   export MINIO_ENDPOINT=http://localhost:9000
+   export MINIO_ROOT_USER=minioadmin
+   export MINIO_ROOT_PASSWORD=minioadmin123
+   .venv/bin/python -m ingest.historical_datasets --upload-minio
+   ```
+
+   **Windows (`PowerShell`):**
+   ```powershell
+   docker compose up -d minio minio-init
+   $env:MINIO_ENDPOINT = "http://localhost:9000"
+   $env:MINIO_ROOT_USER = "minioadmin"
+   $env:MINIO_ROOT_PASSWORD = "minioadmin123"
+   .\.venv\Scripts\python.exe -m ingest.historical_datasets --upload-minio
    ```
 
 ---
@@ -101,8 +132,12 @@ checks before replay begins).
 
 Inspect all preconfigured windows:
 
-```fish
+```bash
+# Linux / macOS
 .venv/bin/python -m ingest.replay_simulator --list-windows
+
+# Windows (PowerShell)
+.\.venv\Scripts\python.exe -m ingest.replay_simulator --list-windows
 ```
 
 Run one quarter across all three delays (`0h`, `24h`, `72h`) or all `4 × 3 = 12` configs from
@@ -134,6 +169,20 @@ export MINIO_ROOT_PASSWORD=minioadmin123
 
 # Or run all 4 quarters x 3 delays (12 output directories)
 .venv/bin/python -m ingest.replay_simulator --window all --all-delays
+```
+
+**Windows (PowerShell):**
+
+```powershell
+$env:MINIO_ENDPOINT = "http://localhost:9000"
+$env:MINIO_ROOT_USER = "minioadmin"
+$env:MINIO_ROOT_PASSWORD = "minioadmin123"
+
+# Run Q1 for 0h, 24h, and 72h -> data/raw/replay/beijing_2016_q1_delay{0,24,72}h
+.\.venv\Scripts\python.exe -m ingest.replay_simulator --window q1 --all-delays
+
+# Or run all 4 quarters x 3 delays (12 output directories)
+.\.venv\Scripts\python.exe -m ingest.replay_simulator --window all --all-delays
 ```
 
 *(Pass `--delay-hours 24` with `--window q2` to run a single delay tier, or keep using explicit
@@ -177,13 +226,33 @@ for delay in 0 24 72; do
 done
 ```
 
+**Windows (PowerShell):**
+
+```powershell
+$env:MINIO_ENDPOINT = "http://localhost:9000"
+$env:MINIO_ROOT_USER = "minioadmin"
+$env:MINIO_ROOT_PASSWORD = "minioadmin123"
+
+foreach ($delay in 0, 24, 72) {
+    .\.venv\Scripts\python.exe -m ingest.replay_simulator `
+        --source beijing `
+        --start 2016-01-01T00:00:00Z `
+        --end 2016-04-01T00:00:00Z `
+        --delay-hours $delay `
+        --speed 0 `
+        --output-dir "data/raw/replay/beijing_2016_q1_delay${delay}h"
+}
+```
+
 ### 3.3. Live Hour-by-Hour Pacing (`--speed > 0` with `--write-per-hour`)
 
 When simulating live arrival (`--speed > 0`), pass `--write-per-hour` so each simulated hour
 is atomically written to `hourly_batches/hour=YYYYMMDDTHH00Z.parquet` and
 `delayed_labels/hour=YYYYMMDDTHH00Z.parquet` as the clock advances:
 
-```fish
+**Linux / macOS (`fish` / `Bash` / `Zsh`):**
+
+```bash
 .venv/bin/python -m ingest.replay_simulator \
     --source beijing \
     --start 2016-01-01T00:00:00Z \
@@ -194,7 +263,22 @@ is atomically written to `hourly_batches/hour=YYYYMMDDTHH00Z.parquet` and
     --output-dir data/raw/replay/beijing_live_demo
 ```
 
+**Windows (`PowerShell`):**
+
+```powershell
+.\.venv\Scripts\python.exe -m ingest.replay_simulator `
+    --source beijing `
+    --start 2016-01-01T00:00:00Z `
+    --end 2016-01-02T00:00:00Z `
+    --delay-hours 24 `
+    --speed 4 `
+    --write-per-hour `
+    --output-dir data/raw/replay/beijing_live_demo
+```
+
 ### 3.4. Replay Vietnam Data (Same 8-Column Contract via `load_observations`)
+
+**fish:**
 
 ```fish
 for delay in 0 24 72
@@ -205,6 +289,32 @@ for delay in 0 24 72
         --delay-hours $delay \
         --output-dir data/raw/replay/vietnam_sample_delay{$delay}h
 end
+```
+
+**Bash / Zsh:**
+
+```bash
+for delay in 0 24 72; do
+  .venv/bin/python -m ingest.replay_simulator \
+    --source vietnam_sample \
+    --start 2025-11-15T00:00:00Z \
+    --end 2025-11-22T00:00:00Z \
+    --delay-hours "$delay" \
+    --output-dir "data/raw/replay/vietnam_sample_delay${delay}h"
+done
+```
+
+**Windows (PowerShell):**
+
+```powershell
+foreach ($delay in 0, 24, 72) {
+    .\.venv\Scripts\python.exe -m ingest.replay_simulator `
+        --source vietnam_sample `
+        --start 2025-11-15T00:00:00Z `
+        --end 2025-11-22T00:00:00Z `
+        --delay-hours $delay `
+        --output-dir "data/raw/replay/vietnam_sample_delay${delay}h"
+}
 ```
 
 Verified `replay_manifest.json` counts on `vietnam_sample` (`168` simulated hours, `815` batch
@@ -225,7 +335,9 @@ rows across 5 stations `2161292`, `3276359`, `4946812`, `4946813`, `6123215`; co
 `s3://features/pm25_hourly_features`), while supporting `source_mode: 'replay_parquet'`
 (via `stg_replay_hourly_batches.sql`), `'beijing_sample'`, and `'vietnam_sample'`.
 
-```fish
+**Linux / macOS (`fish` / `Bash` / `Zsh`):**
+
+```bash
 cd dbt
 ../.venv/bin/dbt seed --profiles-dir .
 
@@ -237,6 +349,22 @@ cd dbt
 ../.venv/bin/dbt run --profiles-dir . --vars '{"source_mode": "replay_parquet", "replay_batches_path": "../data/raw/replay/vietnam_sample_delay24h/hourly_batches.parquet", "features_output_path": "../data/raw/replay/vietnam_sample_delay24h/features_parquet"}'
 ../.venv/bin/dbt test --profiles-dir . --vars '{"source_mode": "replay_parquet", "replay_batches_path": "../data/raw/replay/vietnam_sample_delay24h/hourly_batches.parquet", "features_output_path": "../data/raw/replay/vietnam_sample_delay24h/features_parquet"}'
 cd ..
+```
+
+**Windows (`PowerShell`):**
+
+```powershell
+Push-Location dbt
+..\.venv\Scripts\dbt.exe seed --profiles-dir .
+
+# Build & test pm25_hourly_features on 3-month 2016 Beijing replay output
+..\.venv\Scripts\dbt.exe run --profiles-dir . --vars "{source_mode: replay_parquet, replay_batches_path: ../data/raw/replay/beijing_2016_q1_delay24h/hourly_batches.parquet, as_of_utc: '2016-03-31T23:00:00Z', features_output_path: ../data/raw/replay/beijing_2016_q1_delay24h/features_parquet}"
+..\.venv\Scripts\dbt.exe test --profiles-dir . --vars "{source_mode: replay_parquet, replay_batches_path: ../data/raw/replay/beijing_2016_q1_delay24h/hourly_batches.parquet, as_of_utc: '2016-03-31T23:00:00Z', features_output_path: ../data/raw/replay/beijing_2016_q1_delay24h/features_parquet}"
+
+# Build & test pm25_hourly_features on Vietnam replay output
+..\.venv\Scripts\dbt.exe run --profiles-dir . --vars "{source_mode: replay_parquet, replay_batches_path: ../data/raw/replay/vietnam_sample_delay24h/hourly_batches.parquet, features_output_path: ../data/raw/replay/vietnam_sample_delay24h/features_parquet}"
+..\.venv\Scripts\dbt.exe test --profiles-dir . --vars "{source_mode: replay_parquet, replay_batches_path: ../data/raw/replay/vietnam_sample_delay24h/hourly_batches.parquet, features_output_path: ../data/raw/replay/vietnam_sample_delay24h/features_parquet}"
+Pop-Location
 ```
 
 ---
@@ -290,6 +418,14 @@ Once Q1 2016 replay outputs (`data/raw/replay/beijing_2016_q1_delay{0,24,72}h`) 
 stack (`docker compose up -d minio minio-init postgres mlflow`) is running, execute the
 slow-path rollback watchdog demo directly against the replay directories:
 
-```fish
+**Linux / macOS (`fish` / `Bash` / `Zsh`):**
+
+```bash
 .venv/bin/python scripts/demo_watchdog_replay.py --prefix beijing_2016_q1_delay
+```
+
+**Windows (`PowerShell`):**
+
+```powershell
+.\.venv\Scripts\python.exe scripts\demo_watchdog_replay.py --prefix beijing_2016_q1_delay
 ```
