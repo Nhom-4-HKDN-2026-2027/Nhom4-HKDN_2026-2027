@@ -130,7 +130,7 @@ def predict(request: PredictionRequest):
         station_id = "unknown"
         if request.timestamp:
             target_time = compute_target_time(request.timestamp)
-        elif (
+        if (
             isinstance(request.features, list)
             and len(request.features) > 0
             and isinstance(request.features[0], dict)
@@ -138,7 +138,7 @@ def predict(request: PredictionRequest):
             first_time = request.features[0].get("event_time") or request.features[0].get(
                 "timestamp"
             )
-            if first_time:
+            if not request.timestamp and first_time:
                 target_time = compute_target_time(first_time)
             station_id = str(request.features[0].get("station_id") or "unknown")
 
