@@ -22,483 +22,312 @@
   "links": [],
   "panels": [
     {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus-provisioned"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "axisBorderShow": false,
-            "axisCenteredZero": false,
-            "axisColorMode": "text",
-            "axisLabel": "",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "barWidthFactor": 0.6,
-            "drawStyle": "line",
-            "fillOpacity": 0,
-            "gradientMode": "none",
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            },
-            "insertNulls": false,
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
-            "pointSize": 5,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "showPoints": "auto",
-            "spanNulls": false,
-            "stacking": {
-              "group": "A",
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          },
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green"
-              },
-              {
-                "color": "red",
-                "value": 80
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
+      "id": 7,
+      "type": "text",
+      "title": "",
+      "transparent": true,
       "gridPos": {
-        "h": 12,
-        "w": 7,
         "x": 0,
-        "y": 0
+        "y": 0,
+        "w": 24,
+        "h": 2
       },
-      "id": 2,
       "options": {
-        "legend": {
-          "calcs": [],
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "hideZeros": false,
-          "mode": "single",
-          "sort": "none"
-        }
-      },
-      "pluginVersion": "11.6.0",
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus-provisioned"
-          },
-          "editorMode": "code",
-          "expr": "sqrt(\r\n  sum(model_prediction_squared_error_sum{environment=\"replay\",policy=\"no_update\",station_id=~\".+\"})\r\n  /\r\n  sum(model_prediction_squared_error_count{environment=\"replay\",policy=\"no_update\",station_id=~\".+\"})\r\n)",
-          "instant": false,
-          "legendFormat": "__auto",
-          "range": true,
-          "refId": "A"
-        }
-      ],
-      "title": "Replay RMSE — matched labels",
-      "type": "timeseries"
+        "mode": "markdown",
+        "content": "## PM2.5  ·  Latest API replay  /  No update"
+      }
     },
     {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus-provisioned"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "axisBorderShow": false,
-            "axisCenteredZero": false,
-            "axisColorMode": "text",
-            "axisLabel": "",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "barWidthFactor": 0.6,
-            "drawStyle": "line",
-            "fillOpacity": 0,
-            "gradientMode": "none",
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            },
-            "insertNulls": false,
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
-            "pointSize": 5,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "showPoints": "auto",
-            "spanNulls": false,
-            "stacking": {
-              "group": "A",
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          },
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green"
-              },
-              {
-                "color": "red",
-                "value": 80
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 12,
-        "w": 7,
-        "x": 7,
-        "y": 0
-      },
       "id": 1,
-      "options": {
-        "legend": {
-          "calcs": [],
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "hideZeros": false,
-          "mode": "single",
-          "sort": "none"
-        }
-      },
-      "pluginVersion": "11.6.0",
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus-provisioned"
-          },
-          "editorMode": "code",
-          "expr": "sum(model_prediction_error_sum{environment=\"replay\",policy=\"no_update\",station_id=~\".+\"})\r\n/\r\nsum(model_prediction_error_count{environment=\"replay\",policy=\"no_update\",station_id=~\".+\"})",
-          "instant": false,
-          "legendFormat": "__auto",
-          "range": true,
-          "refId": "A"
-        }
-      ],
-      "title": "Replay MAE — matched labels",
-      "type": "timeseries"
-    },
-    {
+      "title": "Predictions",
+      "type": "stat",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus-provisioned"
       },
+      "gridPos": {
+        "x": 0,
+        "y": 2,
+        "w": 8,
+        "h": 6
+      },
+      "targets": [
+        {
+          "expr": "sum(model_predictions_created_total{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"} and on(replay_start) topk(1, model_replay_start_seconds{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"}))",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
       "fieldConfig": {
         "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "Waiting for consistent samples",
           "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "axisBorderShow": false,
-            "axisCenteredZero": false,
-            "axisColorMode": "text",
-            "axisLabel": "",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "barWidthFactor": 0.6,
-            "drawStyle": "line",
-            "fillOpacity": 0,
-            "gradientMode": "none",
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            },
-            "insertNulls": false,
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
-            "pointSize": 5,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "showPoints": "auto",
-            "spanNulls": false,
-            "stacking": {
-              "group": "A",
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          },
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green"
-              },
-              {
-                "color": "red",
-                "value": 80
-              }
-            ]
+            "mode": "fixed",
+            "fixedColor": "light-blue"
           }
         },
         "overrides": []
       },
-      "gridPos": {
-        "h": 12,
-        "w": 7,
-        "x": 0,
-        "y": 12
-      },
-      "id": 3,
       "options": {
-        "legend": {
-          "calcs": [],
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "hideZeros": false,
-          "mode": "single",
-          "sort": "none"
+        "graphMode": "none",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
         }
-      },
-      "pluginVersion": "11.6.0",
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus-provisioned"
-          },
-          "editorMode": "code",
-          "expr": "sum(model_prediction_label_delay_seconds_sum{environment=\"replay\",policy=\"no_update\",station_id=~\".+\"})\r\n/\r\nsum(model_prediction_label_delay_seconds_count{environment=\"replay\",policy=\"no_update\",station_id=~\".+\"})",
-          "instant": false,
-          "legendFormat": "__auto",
-          "range": true,
-          "refId": "A"
-        }
-      ],
-      "title": "Simulated label delay",
-      "type": "timeseries"
+      }
     },
     {
+      "id": 2,
+      "title": "Labels received",
+      "type": "stat",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus-provisioned"
       },
-      "description": "CPU from a separate training run or historical MLflow snapshot. Not replay CPU. Do not add it to workflow CPU.",
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "axisBorderShow": false,
-            "axisCenteredZero": false,
-            "axisColorMode": "text",
-            "axisLabel": "",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "barWidthFactor": 0.6,
-            "drawStyle": "line",
-            "fillOpacity": 0,
-            "gradientMode": "none",
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            },
-            "insertNulls": false,
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
-            "pointSize": 5,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "showPoints": "auto",
-            "spanNulls": false,
-            "stacking": {
-              "group": "A",
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          },
-          "decimals": 3,
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green"
-              },
-              {
-                "color": "red",
-                "value": 80
-              }
-            ]
-          },
-          "unit": "s"
-        },
-        "overrides": []
-      },
       "gridPos": {
-        "h": 12,
-        "w": 7,
-        "x": 7,
-        "y": 12
+        "x": 8,
+        "y": 2,
+        "w": 8,
+        "h": 6
       },
-      "id": 4,
-      "options": {
-        "legend": {
-          "calcs": [],
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "hideZeros": false,
-          "mode": "single",
-          "sort": "none"
-        }
-      },
-      "pluginVersion": "11.6.0",
       "targets": [
         {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus-provisioned"
-          },
-          "editorMode": "code",
-          "expr": "model_retrain_duration_seconds_sum{model_name=~\"${cpu_model:regex}\",environment=~\"${cpu_environment:regex}\",policy=~\"${cpu_policy:regex}\"}",
-          "instant": false,
-          "legendFormat": "{{model_name}} / {{environment}} / {{policy}} / {{exported_job}}",
-          "range": true,
+          "expr": "sum(model_prediction_labels_received_total{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"} and on(replay_start) topk(1, model_replay_start_seconds{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"}))",
+          "instant": true,
+          "range": false,
           "refId": "A"
         }
       ],
-      "title": "Training CPU - separate run / snapshot",
-      "type": "timeseries"
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "Waiting for consistent samples",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "none",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Labels pending",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-provisioned"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 2,
+        "w": 8,
+        "h": 6
+      },
+      "targets": [
+        {
+          "expr": "sum(model_prediction_labels_pending{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"} and on(replay_start) topk(1, model_replay_start_seconds{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"}))",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "Waiting for consistent samples",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-orange"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "none",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "MAE",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-provisioned"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 8,
+        "h": 6
+      },
+      "targets": [
+        {
+          "expr": "sum(model_prediction_error_sum{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"} and on(replay_start) topk(1, model_replay_start_seconds{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"})) / sum(model_prediction_error_count{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"} and on(replay_start) topk(1, model_replay_start_seconds{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"})) and (sum(model_prediction_error_count{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"} and on(replay_start) topk(1, model_replay_start_seconds{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"})) == sum(model_prediction_labels_received_total{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"} and on(replay_start) topk(1, model_replay_start_seconds{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"})) > 0)",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix:µg/m³",
+          "decimals": 3,
+          "noValue": "Waiting for consistent samples",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "none",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      }
+    },
+    {
+      "id": 5,
+      "title": "RMSE",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-provisioned"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 8,
+        "w": 8,
+        "h": 6
+      },
+      "targets": [
+        {
+          "expr": "sqrt(sum(model_prediction_squared_error_sum{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"} and on(replay_start) topk(1, model_replay_start_seconds{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"})) / sum(model_prediction_squared_error_count{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"} and on(replay_start) topk(1, model_replay_start_seconds{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"}))) and (sum(model_prediction_squared_error_count{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"} and on(replay_start) topk(1, model_replay_start_seconds{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"})) == sum(model_prediction_labels_received_total{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"} and on(replay_start) topk(1, model_replay_start_seconds{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"})) > 0)",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix:µg/m³",
+          "decimals": 3,
+          "noValue": "Waiting for consistent samples",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "none",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      }
+    },
+    {
+      "id": 6,
+      "title": "Label delay",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-provisioned"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 8,
+        "w": 8,
+        "h": 6
+      },
+      "targets": [
+        {
+          "expr": "sum(model_prediction_label_delay_seconds_sum{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"} and on(replay_start) topk(1, model_replay_start_seconds{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"})) / sum(model_prediction_label_delay_seconds_count{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"} and on(replay_start) topk(1, model_replay_start_seconds{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"})) and (sum(model_prediction_label_delay_seconds_count{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"} and on(replay_start) topk(1, model_replay_start_seconds{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"})) == sum(model_prediction_labels_received_total{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"} and on(replay_start) topk(1, model_replay_start_seconds{environment=\"replay\",policy=\"no_update\",replay_start!=\"\"})) > 0)",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 0,
+          "noValue": "Waiting for consistent samples",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-purple"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "none",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      }
     }
   ],
   "preload": false,
   "schemaVersion": 41,
   "tags": [],
   "templating": {
-    "list": [
-      {
-        "allValue": ".*",
-        "current": {
-          "text": "All",
-          "value": "$__all"
-        },
-        "datasource": {
-          "type": "prometheus",
-          "uid": "prometheus-provisioned"
-        },
-        "definition": "label_values(model_retrain_duration_seconds_sum, model_name)",
-        "includeAll": true,
-        "label": "CPU model",
-        "multi": true,
-        "name": "cpu_model",
-        "options": [],
-        "query": {
-          "query": "label_values(model_retrain_duration_seconds_sum, model_name)",
-          "refId": "StandardVariableQuery"
-        },
-        "refresh": 2,
-        "sort": 1,
-        "type": "query"
-      },
-      {
-        "allValue": ".*",
-        "current": {
-          "text": "All",
-          "value": "$__all"
-        },
-        "datasource": {
-          "type": "prometheus",
-          "uid": "prometheus-provisioned"
-        },
-        "definition": "label_values(model_retrain_duration_seconds_sum{model_name=~\"${cpu_model:regex}\"}, environment)",
-        "includeAll": true,
-        "label": "CPU environment",
-        "multi": true,
-        "name": "cpu_environment",
-        "options": [],
-        "query": {
-          "query": "label_values(model_retrain_duration_seconds_sum{model_name=~\"${cpu_model:regex}\"}, environment)",
-          "refId": "StandardVariableQuery"
-        },
-        "refresh": 2,
-        "sort": 1,
-        "type": "query"
-      },
-      {
-        "allValue": ".*",
-        "current": {
-          "text": "All",
-          "value": "$__all"
-        },
-        "datasource": {
-          "type": "prometheus",
-          "uid": "prometheus-provisioned"
-        },
-        "definition": "label_values(model_retrain_duration_seconds_sum{model_name=~\"${cpu_model:regex}\",environment=~\"${cpu_environment:regex}\"}, policy)",
-        "includeAll": true,
-        "label": "CPU policy",
-        "multi": true,
-        "name": "cpu_policy",
-        "options": [],
-        "query": {
-          "query": "label_values(model_retrain_duration_seconds_sum{model_name=~\"${cpu_model:regex}\",environment=~\"${cpu_environment:regex}\"}, policy)",
-          "refId": "StandardVariableQuery"
-        },
-        "refresh": 2,
-        "sort": 1,
-        "type": "query"
-      }
-    ]
+    "list": []
   },
   "time": {
-    "from": "now-3h",
+    "from": "now-15m",
     "to": "now"
   },
   "timepicker": {},
   "timezone": "browser",
   "title": "PM2.5 — Real API Replay Monitoring",
-  "uid": "bg6a21nh6n4e8a",
-  "version": 4
+  "uid": "sprint2-replay",
+  "version": 4,
+  "refresh": "5s"
 }

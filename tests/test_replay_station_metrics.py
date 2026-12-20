@@ -107,3 +107,14 @@ def test_invalid_station_is_rejected_before_api_call(monkeypatch, station):
         replay.main()
 
     request.assert_not_called()
+
+
+@pytest.mark.parametrize("column", ["event_time", "target_time"])
+def test_naive_timestamp_rejected_before_api(monkeypatch, column):
+    frame = sample_frame()
+    frame[column] = frame[column].dt.tz_localize(None)
+    monkeypatch.setattr(replay.pd, "read_parquet", lambda path: frame)
+    monkeypatch.setattr(sys, "argv", ["replay"])
+    monkeypatch.setattr(replay, "request_json", Mock(side_effect=AssertionError))
+    with pytest.raises(ValueError, match="timezone"):
+        replay.main()

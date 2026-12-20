@@ -232,3 +232,63 @@ def test_training_metric_failure_preserves_artifact():
         config="config",
         request="request",
     )
+
+
+def test_workflow_history_counts_distinct_events_and_attempts(telemetry):
+    from scripts.export_workflow_metrics import export_history
+
+    meter, reader = telemetry
+    event = {"event_type": "drift_detected", "event_id": "a"}
+    run = make_record().as_dict()
+    export_history(meter, "pm25", "weekly", [run, run], [event, event, {"event_type": "other"}])
+    assert total(reader, "drift_detected") == 1
+    assert total(reader, "model_retraining_runs") == 1
+    assert total(reader, "model_retrain_cpu") == 0.25
+    assert total(reader, "model_retrain") == 0
+
+
+def test_follow_jsonl_handles_partial_writes_retries_and_rotation(telemetry, tmp_path, caplog):
+    from scripts.export_workflow_metrics import JsonlTail, WorkflowMonitor
+
+    meter, reader = telemetry
+    monitor = WorkflowMonitor(meter, "pm25", "weekly", "live")
+    path = tmp_path / "events.jsonl"
+    tail = JsonlTail(path, monitor.event)
+    tail.poll()
+    event = json.dumps({"event_type": "drift_detected", "event_id": "a"})
+    path.write_bytes(event.encode())
+    tail.poll()
+    assert total(reader, "drift_detected") == 0
+    with path.open("a", encoding="utf8") as stream:
+        stream.write("\n" + event + "\ninvalid\n")
+    tail.poll()
+    tail.poll()
+    assert "Skipping invalid row" in caplog.text
+    assert total(reader, "drift_detected") == 1
+    path.rename(tmp_path / "old.jsonl")
+    path.write_text('{"schema_version":"drift_event/1.0","event_id":"b"}\n')
+    tail.poll()
+    assert total(reader, "drift_detected") == 2
+    with pytest.raises(ValueError, match="Unexpected model"):
+        monitor.event({"event_type": "drift_detected", "model_name": "wrong", "event_id": "c"})
+    monitor.event({"event_type": "drift_check_ok", "event_id": "d"})
+    assert total(reader, "drift_detected") == 2
+
+
+def test_follow_run_totals(telemetry, tmp_path):
+    from scripts.export_workflow_metrics import JsonlTail, WorkflowMonitor
+
+    meter, reader = telemetry
+    monitor = WorkflowMonitor(meter, "pm25", "weekly", "live")
+    path = tmp_path / "runs.jsonl"
+    tail = JsonlTail(path, monitor.run)
+    first = json.dumps(make_record().as_dict())
+    second = json.dumps(make_record(run_id="two", status="succeeded", promoted=True).as_dict())
+    path.write_text(first + "\n")
+    tail.poll()
+    with path.open("a") as stream:
+        stream.write(first + "\n" + second + "\n")
+    tail.poll()
+    assert total(reader, "model_retraining_runs") == 2
+    assert total(reader, "model_retrain_cpu") == 0.5
+    assert total(reader, "model_retrain") == 1

@@ -51,21 +51,21 @@ if ENABLE_OTEL:
         meter = metrics.get_meter("pm25-serving")
 
         predictions_counter = meter.create_counter(
-            "model_predictions",
+            "model_predictions_total",
             description="Total number of predictions made",
         )
         latency_histogram = meter.create_histogram(
-            "model_prediction_duration",
+            "model_prediction_duration_seconds",
             unit="s",
             description="Processing latency for one /predict request in seconds",
             explicit_bucket_boundaries_advisory=LATENCY_HISTOGRAM_BUCKETS_SECONDS,
         )
         prediction_errors_counter = meter.create_counter(
-            "model_prediction_errors",
+            "model_prediction_errors_total",
             description="Total number of failed /predict requests (HTTP 5xx)",
         )
         prediction_invalid_counter = meter.create_counter(
-            "model_prediction_invalid",
+            "model_prediction_invalid_total",
             description="Total number of predictions failing output sanity bounds (NaN/Inf/<0/>1000)",
         )
     except Exception as ex:

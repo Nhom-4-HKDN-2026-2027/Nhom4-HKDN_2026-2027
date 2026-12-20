@@ -57,8 +57,11 @@ def main():
     if data["station_id"].eq("").any():
         raise ValueError("station_id cannot be empty")
 
-    data["event_time"] = pd.to_datetime(data["event_time"], utc=True)
-    data["target_time"] = pd.to_datetime(data["target_time"], utc=True)
+    for column in ("event_time", "target_time"):
+        timestamps = data[column].map(pd.Timestamp)
+        if any(pd.isna(t) or t.tzinfo is None for t in timestamps):
+            raise ValueError(f"{column} requires a timezone on every timestamp")
+        data[column] = pd.to_datetime(timestamps, utc=True)
     if data[["event_time", "target_time"]].isna().any().any():
         raise ValueError("Missing timestamps")
     if not (data["target_time"] - data["event_time"]).eq(pd.Timedelta(hours=1)).all():
@@ -81,7 +84,10 @@ def main():
     if health.get("model_version") in (None, "", "unknown"):
         raise RuntimeError("API must report a concrete model version")
 
+    started = time.time_ns()
+    print(f"replay_start={started}", flush=True)
     attributes = {
+        "replay_start": str(started),
         "model_name": health["model_name"],
         "model_version": str(health["model_version"]),
         "environment": "replay",
@@ -114,6 +120,7 @@ def main():
         unit="s",
         description="Simulated label arrival minus target_time, in seconds",
     )
+    meter.create_gauge("model_replay_start_seconds").set(started / 1e9, attributes)
     created_metric = meter.create_counter("model_predictions_created")
     matched_metric = meter.create_counter("model_prediction_labels_received")
     pending_metric = meter.create_up_down_counter("model_prediction_labels_pending")
@@ -213,7 +220,8 @@ def main():
         print("Label delay uses simulated historical time, not wall-clock time.")
     finally:
         try:
-            provider.force_flush(timeout_millis=15000)
+            if not provider.force_flush(timeout_millis=15000):
+                raise RuntimeError("OTLP flush timed out")
         finally:
             provider.shutdown(timeout_millis=15000)
 
