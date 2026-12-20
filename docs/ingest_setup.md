@@ -297,7 +297,7 @@ To ingest another OpenAQ city without writing a new adapter module:
    ChiangMai = [98.7, 18.6, 99.2, 19.0]
    ```
 
-2. **Point to a pipeline TOML and set `OPENAQ_API_KEY`.** Reuse `ingest/vietnam_pipeline.toml` or create a separate TOML defining the UTC window, `alive_cutoff_utc`, sample window, and `weather_model`, then export `OPENAQ_API_KEY` in your shell before the first fetch.
+2. **Point to a pipeline TOML and set `OPENAQ_API_KEY`.** Reuse `ingest/vietnam_pipeline.toml` or create a separate TOML defining the UTC window, `alive_cutoff_utc`, sample window, and `weather_model`, then export `OPENAQ_API_KEY` in your shell before the first fetch. To fetch a different date range (for example, 30 days instead of the default 2-year window), edit `window_start_utc`, `window_end_utc`, `alive_cutoff_utc`, `sample_start_utc`, and `sample_end_utc` in your pipeline TOML and point `raw_dir` to a new directory.
 
 3. **Load and validate the observations:**
 
