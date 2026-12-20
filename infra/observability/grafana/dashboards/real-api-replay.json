@@ -49,7 +49,7 @@
         "x": 0,
         "y": 2,
         "w": 8,
-        "h": 6
+        "h": 5
       },
       "targets": [
         {
@@ -61,7 +61,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "none",
           "decimals": 0,
           "noValue": "Waiting for consistent samples",
           "color": {
@@ -95,7 +95,7 @@
         "x": 8,
         "y": 2,
         "w": 8,
-        "h": 6
+        "h": 5
       },
       "targets": [
         {
@@ -107,7 +107,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "none",
           "decimals": 0,
           "noValue": "Waiting for consistent samples",
           "color": {
@@ -141,7 +141,7 @@
         "x": 16,
         "y": 2,
         "w": 8,
-        "h": 6
+        "h": 5
       },
       "targets": [
         {
@@ -153,7 +153,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "none",
           "decimals": 0,
           "noValue": "Waiting for consistent samples",
           "color": {
@@ -185,9 +185,9 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 8,
+        "y": 7,
         "w": 8,
-        "h": 6
+        "h": 5
       },
       "targets": [
         {
@@ -231,9 +231,9 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 8,
+        "y": 7,
         "w": 8,
-        "h": 6
+        "h": 5
       },
       "targets": [
         {
@@ -277,9 +277,9 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 8,
+        "y": 7,
         "w": 8,
-        "h": 6
+        "h": 5
       },
       "targets": [
         {
@@ -312,13 +312,239 @@
           "fields": ""
         }
       }
+    },
+    {
+      "id": 8,
+      "type": "text",
+      "title": "",
+      "transparent": true,
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 2
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "## Workflow totals  ·  $workflow_model  /  $workflow_policy  /  $workflow_source"
+      }
+    },
+    {
+      "id": 9,
+      "title": "Rollbacks",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-provisioned"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 8,
+        "h": 5
+      },
+      "targets": [
+        {
+          "expr": "model_rollback_total{environment=\"$workflow_source\",model_name=\"$workflow_model\",policy=\"$workflow_policy\"}",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "noValue": "No audit data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-orange"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "none",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      },
+      "description": "Registry alias changes recorded in rollback_audit.jsonl. Enable --rollback-audit on the exporter. This total follows the workflow filters and is independent of the latest API replay."
+    },
+    {
+      "id": 10,
+      "title": "Drift events",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-provisioned"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 14,
+        "w": 8,
+        "h": 5
+      },
+      "targets": [
+        {
+          "expr": "drift_detected_total{environment=\"$workflow_source\",model_name=\"$workflow_model\",policy=\"$workflow_policy\"}",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "noValue": "No workflow data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-purple"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "none",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      },
+      "description": "Distinct drift event IDs in the selected workflow log. This total follows the workflow filters and is independent of the latest API replay."
+    },
+    {
+      "id": 11,
+      "title": "Retraining CPU · cumulative",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-provisioned"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 14,
+        "w": 8,
+        "h": 5
+      },
+      "targets": [
+        {
+          "expr": "model_retrain_cpu_seconds_total{environment=\"$workflow_source\",model_name=\"$workflow_model\",policy=\"$workflow_policy\"}",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix:s",
+          "decimals": 3,
+          "noValue": "No workflow data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "none",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      },
+      "description": "Process CPU seconds across non-skipped retraining workflows, including rejected attempts. Training CPU is already included. This total follows the workflow filters and is independent of the latest API replay."
     }
   ],
   "preload": false,
   "schemaVersion": 41,
   "tags": [],
   "templating": {
-    "list": []
+    "list": [
+      {
+        "name": "workflow_source",
+        "label": "Workflow source",
+        "type": "custom",
+        "query": "live,history",
+        "current": {
+          "text": "live",
+          "value": "live",
+          "selected": true
+        },
+        "options": [
+          {
+            "text": "live",
+            "value": "live",
+            "selected": true
+          },
+          {
+            "text": "history",
+            "value": "history",
+            "selected": false
+          }
+        ],
+        "multi": false,
+        "includeAll": false,
+        "hide": 0
+      },
+      {
+        "name": "workflow_model",
+        "label": "Workflow model",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus-provisioned"
+        },
+        "definition": "label_values(model_retrain_cpu_seconds_total{environment=\"$workflow_source\"}, model_name)",
+        "query": {
+          "query": "label_values(model_retrain_cpu_seconds_total{environment=\"$workflow_source\"}, model_name)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 1,
+        "sort": 1,
+        "hide": 0,
+        "multi": false,
+        "includeAll": false,
+        "options": [],
+        "current": {}
+      },
+      {
+        "name": "workflow_policy",
+        "label": "Workflow policy",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus-provisioned"
+        },
+        "definition": "label_values(model_retrain_cpu_seconds_total{environment=\"$workflow_source\",model_name=\"$workflow_model\"}, policy)",
+        "query": {
+          "query": "label_values(model_retrain_cpu_seconds_total{environment=\"$workflow_source\",model_name=\"$workflow_model\"}, policy)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 1,
+        "sort": 1,
+        "hide": 0,
+        "multi": false,
+        "includeAll": false,
+        "options": [],
+        "current": {}
+      }
+    ]
   },
   "time": {
     "from": "now-15m",
@@ -328,6 +554,6 @@
   "timezone": "browser",
   "title": "PM2.5 — Real API Replay Monitoring",
   "uid": "sprint2-replay",
-  "version": 4,
+  "version": 5,
   "refresh": "5s"
 }
