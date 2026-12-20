@@ -425,6 +425,8 @@ def calculate(
 
     metrics["rmse_delta_vs_persistence"] = metrics["rmse"] - metrics["persistence_rmse"]
 
+    metrics["mae_gain_vs_persistence"] = metrics["persistence_mae"] - metrics["mae"]
+
     # MAE gain vs. "No update" baseline and compute efficiency (including rejected retrains
     # already summed into retrain_cpu_seconds -> total_cpu_seconds).
     baseline_mae = (
@@ -671,13 +673,12 @@ def _paired_bootstrap_ci(first, second, *, n_resamples=10000, seed=42, alpha=0.0
         return 0.0, 0.0
 
     rng = np.random.default_rng(seed)
-    # Chunk sampling so large station_hour arrays stay memory-bounded
-    effective_resamples = min(n_resamples, 2000) if n > 500 else n_resamples
-    chunk_size = max(1, min(effective_resamples, 200000 // max(n, 1)))
-    means = np.empty(effective_resamples, dtype=float)
+    # Chunk sampling so large station_hour arrays stay memory-bounded while honoring n_resamples
+    chunk_size = max(1, min(n_resamples, 200000 // max(n, 1)))
+    means = np.empty(n_resamples, dtype=float)
     offset = 0
-    while offset < effective_resamples:
-        batch = min(chunk_size, effective_resamples - offset)
+    while offset < n_resamples:
+        batch = min(chunk_size, n_resamples - offset)
         indices = rng.integers(0, n, size=(batch, n))
         means[offset : offset + batch] = diff[indices].mean(axis=1)
         offset += batch
@@ -1138,6 +1139,7 @@ def main(argv=None):
             "persistence_rmse",
             "mae_delta_vs_persistence",
             "rmse_delta_vs_persistence",
+            "mae_gain_vs_persistence",
             "mae_gain_vs_no_update",
             "retrain_count",
             "initial_train_cpu_seconds",
@@ -1232,6 +1234,7 @@ def main(argv=None):
             "mae",
             "rmse",
             "persistence_mae",
+            "mae_gain_vs_persistence",
             "mae_gain_vs_no_update",
             "retrain_count",
             "total_cpu_seconds",
