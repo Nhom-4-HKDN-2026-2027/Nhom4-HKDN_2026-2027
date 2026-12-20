@@ -91,6 +91,33 @@ def parse_args(argv=None):
         help="Statistical comparison unit.",
     )
 
+    parser.add_argument(
+        "--window",
+        default=None,
+        help="Optional evaluation window label (e.g. 2016_q1, 2016_q2, 2016_q3, 2016_q4).",
+    )
+
+    parser.add_argument(
+        "--bootstrap-resamples",
+        type=int,
+        default=10000,
+        help="Number of paired bootstrap resamples for 95%% confidence intervals (default: 10000).",
+    )
+
+    parser.add_argument(
+        "--bootstrap-seed",
+        type=int,
+        default=42,
+        help="Random seed for paired bootstrap confidence intervals (default: 42).",
+    )
+
+    parser.add_argument(
+        "--tiny-mae-threshold",
+        type=float,
+        default=0.25,
+        help="Absolute MAE difference below which a significant result is flagged as tiny (default: 0.25).",
+    )
+
     args = parser.parse_args(argv)
 
     if args.results_csv:
@@ -398,6 +425,31 @@ def calculate(
 
     metrics["rmse_delta_vs_persistence"] = metrics["rmse"] - metrics["persistence_rmse"]
 
+    # MAE gain vs. "No update" baseline and compute efficiency (including rejected retrains
+    # already summed into retrain_cpu_seconds -> total_cpu_seconds).
+    baseline_mae = (
+        metrics.loc[metrics["policy"] == "No update", ["label_delay_hours", "seed", "mae"]]
+        .rename(columns={"mae": "_no_update_mae"})
+        .drop_duplicates(subset=["label_delay_hours", "seed"])
+    )
+    metrics = metrics.merge(
+        baseline_mae,
+        on=["label_delay_hours", "seed"],
+        how="left",
+    )
+    metrics["mae_gain_vs_no_update"] = metrics["_no_update_mae"] - metrics["mae"]
+    metrics["mae_gain_per_cpu_second"] = np.where(
+        metrics["total_cpu_seconds"] > 0,
+        metrics["mae_gain_vs_no_update"] / metrics["total_cpu_seconds"],
+        np.nan,
+    )
+    metrics["mae_gain_per_retrain_cpu_second"] = np.where(
+        metrics["retrain_cpu_seconds"] > 0,
+        metrics["mae_gain_vs_no_update"] / metrics["retrain_cpu_seconds"],
+        np.nan,
+    )
+    metrics = metrics.drop(columns=["_no_update_mae"])
+
     common_counts = pd.DataFrame(
         [
             {
@@ -609,12 +661,51 @@ def _safe_wilcoxon(first, second):
         )
 
 
+def _paired_bootstrap_ci(first, second, *, n_resamples=10000, seed=42, alpha=0.05):
+    """Return 95% paired bootstrap percentile CI for mean(first - second)."""
+    diff = np.asarray(first, dtype=float) - np.asarray(second, dtype=float)
+    n = len(diff)
+    if n < 2 or n_resamples <= 0:
+        return float("nan"), float("nan")
+    if np.allclose(diff, 0.0, atol=1e-12, rtol=0.0):
+        return 0.0, 0.0
+
+    rng = np.random.default_rng(seed)
+    # Chunk sampling so large station_hour arrays stay memory-bounded
+    effective_resamples = min(n_resamples, 2000) if n > 500 else n_resamples
+    chunk_size = max(1, min(effective_resamples, 200000 // max(n, 1)))
+    means = np.empty(effective_resamples, dtype=float)
+    offset = 0
+    while offset < effective_resamples:
+        batch = min(chunk_size, effective_resamples - offset)
+        indices = rng.integers(0, n, size=(batch, n))
+        means[offset : offset + batch] = diff[indices].mean(axis=1)
+        offset += batch
+
+    low, high = np.percentile(means, [100.0 * alpha / 2.0, 100.0 * (1.0 - alpha / 2.0)])
+    return float(low), float(high)
+
+
+def _classify_effect(mean_diff, p_holm, *, metric, tiny_mae_threshold=0.25):
+    """Make statistically significant but practically tiny MAE differences explicit."""
+    if not np.isfinite(p_holm) or p_holm >= 0.05:
+        return "not_significant"
+    if metric in ("mae", "abs_error") and np.isfinite(mean_diff):
+        if abs(mean_diff) < tiny_mae_threshold:
+            return f"significant_but_tiny (<{tiny_mae_threshold:.2f} MAE)"
+        return "significant_meaningful"
+    return "significant"
+
+
 def _evaluate_unit_tests(
     frame,
     *,
     unit,
     block_col,
     metric_cols,
+    n_resamples=10000,
+    bootstrap_seed=42,
+    tiny_mae_threshold=0.25,
 ):
     friedman_rows = []
     wilcoxon_rows = []
@@ -664,9 +755,11 @@ def _evaluate_unit_tests(
             pair_records = []
             raw_p_values = []
 
-            for policy_a, policy_b in combinations(
-                policies_present,
-                2,
+            for pair_idx, (policy_a, policy_b) in enumerate(
+                combinations(
+                    policies_present,
+                    2,
+                )
             ):
                 arr_a = pivot[policy_a].to_numpy(dtype=float)
                 arr_b = pivot[policy_b].to_numpy(dtype=float)
@@ -674,6 +767,21 @@ def _evaluate_unit_tests(
                 w_stat, w_p, w_note = _safe_wilcoxon(
                     arr_a,
                     arr_b,
+                )
+
+                mean_a = float(np.mean(arr_a)) if n_blocks else float("nan")
+                mean_b = float(np.mean(arr_b)) if n_blocks else float("nan")
+                mean_diff = float(np.mean(arr_a - arr_b)) if n_blocks else float("nan")
+                pct_diff = (
+                    float((mean_diff / mean_b) * 100.0)
+                    if n_blocks and np.isfinite(mean_b) and abs(mean_b) > 1e-12
+                    else float("nan")
+                )
+                ci_low, ci_high = _paired_bootstrap_ci(
+                    arr_a,
+                    arr_b,
+                    n_resamples=n_resamples,
+                    seed=bootstrap_seed + int(delay) * 100 + pair_idx,
                 )
 
                 raw_p_values.append(w_p)
@@ -687,11 +795,13 @@ def _evaluate_unit_tests(
                         "policy_a": policy_a,
                         "policy_b": policy_b,
                         "n_blocks": n_blocks,
-                        "mean_a": (float(np.mean(arr_a)) if n_blocks else float("nan")),
-                        "mean_b": (float(np.mean(arr_b)) if n_blocks else float("nan")),
-                        "mean_diff_a_minus_b": (
-                            float(np.mean(arr_a - arr_b)) if n_blocks else float("nan")
-                        ),
+                        "mean_a": mean_a,
+                        "mean_b": mean_b,
+                        "mean_diff_a_minus_b": mean_diff,
+                        "pct_diff_a_minus_b": pct_diff,
+                        "ci_95_low": ci_low,
+                        "ci_95_high": ci_high,
+                        "friedman_p_value": f_p,
                         "statistic": w_stat,
                         "p_value_raw": w_p,
                         "note": w_note,
@@ -709,9 +819,77 @@ def _evaluate_unit_tests(
 
                 record["significant_0_05_holm"] = bool(np.isfinite(p_adj) and p_adj < 0.05)
 
+                record["effect_assessment"] = _classify_effect(
+                    record["mean_diff_a_minus_b"],
+                    p_adj,
+                    metric=metric,
+                    tiny_mae_threshold=tiny_mae_threshold,
+                )
+
                 wilcoxon_rows.append(record)
 
     return friedman_rows, wilcoxon_rows
+
+
+def build_policy_vs_no_update_table(wilcoxon_df):
+    """Extract station-level MAE comparisons of each policy against 'No update'."""
+    if wilcoxon_df.empty:
+        return pd.DataFrame()
+
+    subset = wilcoxon_df.loc[
+        (wilcoxon_df["unit"] == "station")
+        & (wilcoxon_df["metric"] == "mae")
+        & ((wilcoxon_df["policy_a"] == "No update") | (wilcoxon_df["policy_b"] == "No update"))
+    ].copy()
+
+    if subset.empty:
+        return pd.DataFrame()
+
+    rows = []
+    for _, row in subset.iterrows():
+        if row["policy_b"] == "No update":
+            policy = row["policy_a"]
+            mae_policy = row["mean_a"]
+            mae_no_update = row["mean_b"]
+            diff = row["mean_diff_a_minus_b"]
+            ci_low = row["ci_95_low"]
+            ci_high = row["ci_95_high"]
+        else:
+            policy = row["policy_b"]
+            mae_policy = row["mean_b"]
+            mae_no_update = row["mean_a"]
+            diff = -row["mean_diff_a_minus_b"]
+            ci_low = -row["ci_95_high"]
+            ci_high = -row["ci_95_low"]
+
+        rows.append(
+            {
+                "label_delay_hours": int(row["label_delay_hours"]),
+                "seed": int(row["seed"]),
+                "policy": policy,
+                "n_stations": int(row["n_blocks"]),
+                "mae_policy": mae_policy,
+                "mae_no_update": mae_no_update,
+                "mae_diff_policy_minus_no_update": diff,
+                "mae_gain_vs_no_update": -diff,
+                "ci_95_low": ci_low,
+                "ci_95_high": ci_high,
+                "friedman_p_value": row["friedman_p_value"],
+                "wilcoxon_p_raw": row["p_value_raw"],
+                "wilcoxon_p_holm": row["p_value_holm"],
+                "significant_0_05_holm": row["significant_0_05_holm"],
+                "effect_assessment": row["effect_assessment"],
+            }
+        )
+
+    order = {policy: idx for idx, policy in enumerate(POLICIES)}
+    result = pd.DataFrame(rows)
+    result["_ord"] = result["policy"].map(lambda p: order.get(p, 999))
+    return (
+        result.sort_values(["label_delay_hours", "seed", "_ord"])
+        .drop(columns=["_ord"])
+        .reset_index(drop=True)
+    )
 
 
 def run_statistical_tests(
@@ -719,6 +897,9 @@ def run_statistical_tests(
     station_metrics,
     *,
     stat_unit="both",
+    n_resamples=10000,
+    bootstrap_seed=42,
+    tiny_mae_threshold=0.25,
 ):
     friedman_all = []
     wilcoxon_all = []
@@ -729,6 +910,9 @@ def run_statistical_tests(
             unit="station",
             block_col="station_id",
             metric_cols=("mae", "rmse"),
+            n_resamples=n_resamples,
+            bootstrap_seed=bootstrap_seed,
+            tiny_mae_threshold=tiny_mae_threshold,
         )
 
         friedman_all.extend(f_rows)
@@ -748,6 +932,9 @@ def run_statistical_tests(
             unit="station_hour",
             block_col="prediction_id",
             metric_cols=("abs_error", "squared_error"),
+            n_resamples=n_resamples,
+            bootstrap_seed=bootstrap_seed,
+            tiny_mae_threshold=tiny_mae_threshold,
         )
 
         friedman_all.extend(f_rows)
@@ -759,11 +946,23 @@ def run_statistical_tests(
     )
 
 
+def _tag_window(frame, window):
+    if window and frame is not None and not frame.empty and "window" not in frame.columns:
+        tagged = frame.copy()
+        tagged.insert(0, "window", window)
+        return tagged
+    return frame
+
+
 def run_stats_from_results_csv(
     results_path,
     output_dir,
     *,
     stat_unit,
+    window=None,
+    n_resamples=10000,
+    bootstrap_seed=42,
+    tiny_mae_threshold=0.25,
 ):
     frame = pd.read_csv(results_path)
 
@@ -791,7 +990,7 @@ def run_stats_from_results_csv(
 
         station_df = build_station_metrics(frame)
 
-        station_df.to_csv(
+        _tag_window(station_df, window).to_csv(
             output_dir / "station_metrics.csv",
             index=False,
         )
@@ -800,6 +999,9 @@ def run_stats_from_results_csv(
             frame,
             station_df,
             stat_unit=stat_unit,
+            n_resamples=n_resamples,
+            bootstrap_seed=bootstrap_seed,
+            tiny_mae_threshold=tiny_mae_threshold,
         )
 
     elif {
@@ -817,6 +1019,9 @@ def run_stats_from_results_csv(
             None,
             frame,
             stat_unit="station",
+            n_resamples=n_resamples,
+            bootstrap_seed=bootstrap_seed,
+            tiny_mae_threshold=tiny_mae_threshold,
         )
 
     else:
@@ -824,6 +1029,12 @@ def run_stats_from_results_csv(
             "Unsupported results CSV schema. "
             "Expected scored_predictions.csv or station_metrics.csv."
         )
+
+    vs_no_update_df = build_policy_vs_no_update_table(wilcoxon_df)
+
+    friedman_df = _tag_window(friedman_df, window)
+    wilcoxon_df = _tag_window(wilcoxon_df, window)
+    vs_no_update_df = _tag_window(vs_no_update_df, window)
 
     friedman_df.to_csv(
         output_dir / "statistical_tests_friedman.csv",
@@ -835,7 +1046,12 @@ def run_stats_from_results_csv(
         index=False,
     )
 
-    return friedman_df, wilcoxon_df
+    vs_no_update_df.to_csv(
+        output_dir / "policy_vs_no_update_ci.csv",
+        index=False,
+    )
+
+    return friedman_df, wilcoxon_df, vs_no_update_df
 
 
 def main(argv=None):
@@ -845,10 +1061,14 @@ def main(argv=None):
         output_dir = Path(args.output_dir)
 
         if args.results_csv:
-            friedman_df, wilcoxon_df = run_stats_from_results_csv(
+            friedman_df, wilcoxon_df, vs_no_update_df = run_stats_from_results_csv(
                 Path(args.results_csv),
                 output_dir,
                 stat_unit=args.stat_unit,
+                window=args.window,
+                n_resamples=args.bootstrap_resamples,
+                bootstrap_seed=args.bootstrap_seed,
+                tiny_mae_threshold=args.tiny_mae_threshold,
             )
 
             print("=== Friedman omnibus test ===")
@@ -859,7 +1079,16 @@ def main(argv=None):
                 )
             )
 
-            print("\n=== Wilcoxon pairwise tests (Holm-adjusted) ===")
+            if not vs_no_update_df.empty:
+                print("\n=== MAE difference vs. 'No update' with 95% station bootstrap CI ===")
+                print(
+                    vs_no_update_df.to_string(
+                        index=False,
+                        float_format=lambda value: f"{value:.4f}",
+                    )
+                )
+
+            print("\n=== Wilcoxon pairwise tests (Holm-adjusted + 95% bootstrap CI) ===")
             print(
                 wilcoxon_df.to_string(
                     index=False,
@@ -895,7 +1124,11 @@ def main(argv=None):
             scored,
             station_df,
             stat_unit=args.stat_unit,
+            n_resamples=args.bootstrap_resamples,
+            bootstrap_seed=args.bootstrap_seed,
+            tiny_mae_threshold=args.tiny_mae_threshold,
         )
+        vs_no_update_df = build_policy_vs_no_update_table(wilcoxon_df)
 
         value_columns = [
             "n_scored",
@@ -905,10 +1138,13 @@ def main(argv=None):
             "persistence_rmse",
             "mae_delta_vs_persistence",
             "rmse_delta_vs_persistence",
+            "mae_gain_vs_no_update",
             "retrain_count",
             "initial_train_cpu_seconds",
             "retrain_cpu_seconds",
             "total_cpu_seconds",
+            "mae_gain_per_cpu_second",
+            "mae_gain_per_retrain_cpu_second",
         ]
 
         summary = metrics.groupby(
@@ -916,42 +1152,58 @@ def main(argv=None):
             as_index=False,
         )[value_columns].mean()
 
+        metrics_out = _tag_window(metrics, args.window)
+        summary_out = _tag_window(summary, args.window)
+        scored_out = _tag_window(scored, args.window)
+        station_out = _tag_window(station_df, args.window)
+        friedman_out = _tag_window(friedman_df, args.window)
+        wilcoxon_out = _tag_window(wilcoxon_df, args.window)
+        vs_no_update_out = _tag_window(vs_no_update_df, args.window)
+
         output_dir.mkdir(
             parents=True,
             exist_ok=True,
         )
 
-        metrics.to_csv(
+        metrics_out.to_csv(
             output_dir / "metrics_by_run.csv",
             index=False,
         )
 
-        summary.to_csv(
+        summary_out.to_csv(
             output_dir / "metrics_summary.csv",
             index=False,
         )
 
-        scored.to_csv(
+        scored_out.to_csv(
             output_dir / "scored_predictions.csv",
             index=False,
         )
 
-        station_df.to_csv(
+        station_out.to_csv(
             output_dir / "station_metrics.csv",
             index=False,
         )
 
-        friedman_df.to_csv(
+        friedman_out.to_csv(
             output_dir / "statistical_tests_friedman.csv",
             index=False,
         )
 
-        wilcoxon_df.to_csv(
+        wilcoxon_out.to_csv(
             output_dir / "statistical_tests_wilcoxon.csv",
             index=False,
         )
 
+        vs_no_update_out.to_csv(
+            output_dir / "policy_vs_no_update_ci.csv",
+            index=False,
+        )
+
         print(f"Beijing PM2.5 runs evaluated: {len(metrics)}")
+
+        if args.window:
+            print(f"Evaluation window: {args.window}")
 
         print(f"Experiment matrix: {len(metrics)} evaluated runs")
 
@@ -970,7 +1222,7 @@ def main(argv=None):
 
         print(f"Scored prediction rows: {len(scored)}")
 
-        print("\n=== Per-run metrics ===")
+        print("\n=== Per-run metrics (including MAE gain per CPU second) ===")
 
         per_run_columns = [
             "policy",
@@ -980,11 +1232,11 @@ def main(argv=None):
             "mae",
             "rmse",
             "persistence_mae",
-            "persistence_rmse",
+            "mae_gain_vs_no_update",
             "retrain_count",
-            "initial_train_cpu_seconds",
-            "retrain_cpu_seconds",
             "total_cpu_seconds",
+            "mae_gain_per_cpu_second",
+            "mae_gain_per_retrain_cpu_second",
         ]
 
         print(
@@ -1006,16 +1258,25 @@ def main(argv=None):
         print("\n=== Friedman omnibus test ===")
 
         print(
-            friedman_df.to_string(
+            friedman_out.to_string(
                 index=False,
                 float_format=lambda value: f"{value:.4f}",
             )
         )
 
-        print("\n=== Wilcoxon pairwise tests (Holm-adjusted) ===")
+        if not vs_no_update_out.empty:
+            print("\n=== MAE difference vs. 'No update' with 95% station bootstrap CI ===")
+            print(
+                vs_no_update_out.to_string(
+                    index=False,
+                    float_format=lambda value: f"{value:.4f}",
+                )
+            )
+
+        print("\n=== Wilcoxon pairwise tests (Holm-adjusted + 95% bootstrap CI) ===")
 
         print(
-            wilcoxon_df.to_string(
+            wilcoxon_out.to_string(
                 index=False,
                 float_format=lambda value: f"{value:.4f}",
             )
