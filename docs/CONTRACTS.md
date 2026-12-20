@@ -453,6 +453,8 @@ The Grafana dashboard UID is `sprint2-replay`. Capture it before the Collector
 expires inactive series. Historical policy comparisons use the separate
 policy history dashboard and a shared time window.
 
+> **Note — Fast Path Monitoring (Proposed / Pending validation):** A Fast Path evaluation/monitoring mode (using short-window high-frequency error and latency signals to detect severe post-deployment regressions faster) is currently **proposed only**. Specific metrics and thresholds have **not yet been finalized** pending experimental testing.
+
 #### 5.2. Metric Labels
 
 | Label             | Data type | Description                                                                  |
