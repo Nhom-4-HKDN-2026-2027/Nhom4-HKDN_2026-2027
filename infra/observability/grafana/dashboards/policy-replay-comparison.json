@@ -258,11 +258,11 @@
     "list": []
   },
   "time": {
-    "from": "2015-12-31T17:00:00.000Z",
-    "to": "2016-01-31T17:00:00.000Z"
+    "from": "2016-01-01T00:00:00.000Z",
+    "to": "2016-02-01T00:00:00.000Z"
   },
   "timepicker": {},
-  "timezone": "browser",
+  "timezone": "utc",
   "title": "PM2.5 — Policy Replay Comparison",
   "uid": "fg6cgiq16yj9cf",
   "version": 5

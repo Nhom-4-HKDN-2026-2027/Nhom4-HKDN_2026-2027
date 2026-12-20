@@ -12,8 +12,12 @@ existing Compose stack (default `mlflow`). The policy importer creates the
 `grafana_monitor` login, sets this password and grants SELECT on policy history.
 Run it before the extended importer, which grants SELECT on extended history.
 
+Activate the project Python environment first. Run both blocks in the same
+PowerShell session.
+
 ```powershell
-docker compose up -d postgres
+$pythonExe = (Get-Command python -CommandType Application | Select-Object -First 1).Source
+docker compose up -d --wait postgres
 $rc2Root = 'models/reports/update_policies/v1.1.0-rc.2'
 
 foreach ($window in @(90, 365)) {
@@ -55,10 +59,28 @@ CPU is cumulative estimator-fit CPU for update attempts, including rejected
 fits and excluding initial training. Do not add it to whole-attempt CPU. Offline
 acceptance is not evidence of Registry promotion or a live Serving reload.
 
+## January policy comparison
+
+Supply the January 2016 replay export separately. Adjust the path to your
+local copy. The RC2 files above cover November 2015 only.
+
+```powershell
+$history = 'logs/policy-comparison/policy_history.csv'
+if (-not (Test-Path -LiteralPath $history)) { throw "Missing replay export $history" }
+& $pythonExe -m scripts.import_policy_history --input $history --experiment-id jan2016_policy_check
+if ($LASTEXITCODE -ne 0) { throw "January policy import failed" }
+```
+
+Policy Replay Comparison defaults to UTC from 2016-01-01 00:00 to
+2016-02-01 00:00. Open the dashboard without time overrides in the URL.
+Expect 744 hourly timestamps and six input series (4,464 rows). Weekly is
+shown separately for delays of 0, 24 and 72 hours. No update shows the maximum
+non-null value across delays at each hour. Check MAE and CPU independently.
+
 ## Review and onboarding
 
 The branch intentionally excludes `retraining/policy_gate.py`,
 `scripts/train_shared_initial.py`, `retraining/cli.py` changes and dbt post_hook
-changes. `docs/TEAM.md` stays unchanged: Phu's PR-merged box remains unchecked.
-Request normal review and passing CI; check the onboarding item only after an
-actual merge. The merged dashboard PR and screenshot are the Sprint 3 deliverable.
+changes. This dashboard PR leaves `docs/TEAM.md` unchanged.
+Request review and verify CI before merging. Attach the screenshot showing
+MAE and cumulative fit CPU per policy to the dashboard PR.
