@@ -292,3 +292,71 @@ def test_follow_run_totals(telemetry, tmp_path):
     assert total(reader, "model_retraining_runs") == 2
     assert total(reader, "model_retrain_cpu") == 0.5
     assert total(reader, "model_retrain") == 1
+
+
+def rollback_row(**changes):
+    return {
+        "timestamp": "2016-02-01T14:00:00Z",
+        "event": "MODEL_ROLLBACK",
+        "dry_run": False,
+        "model_name": "pm25",
+        "alias": "champion",
+        "from_version": "2",
+        "to_version": "1",
+        **changes,
+    }
+
+
+def test_rollback_snapshot_filters_and_deduplicates(telemetry):
+    from scripts.export_workflow_metrics import export_history
+
+    meter, reader = telemetry
+    rows = [
+        rollback_row(),
+        rollback_row(timestamp="2016-02-01T21:00:00+07:00", from_version=2),
+        rollback_row(timestamp="2016-02-01T15:00:00Z", event="WATCHDOG_ROLLBACK"),
+        rollback_row(timestamp="2016-02-01T15:00:01Z", event="WATCHDOG_ROLLBACK_ERROR"),
+        rollback_row(timestamp="2016-02-01T15:00:02Z", dry_run=True),
+        rollback_row(timestamp="2016-02-01T15:00:03Z", dry_run=None),
+        rollback_row(timestamp="2016-02-01T15:00:04Z", model_name="other"),
+        rollback_row(timestamp="2016-02-02T14:00:00Z"),
+        rollback_row(timestamp="2016-02-04T14:00:00Z"),
+    ]
+    export_history(meter, "pm25", "watchdog", [], [], rows)
+    (point,) = points(reader, "model_rollback")
+    assert point.value == 3
+    assert point.attributes == {
+        "model_name": "pm25",
+        "environment": "history",
+        "policy": "watchdog",
+    }
+    assert total(reader, "drift_detected") == 0
+    assert total(reader, "model_retrain") == 0
+
+
+def test_follow_rollback_rotation_and_invalid_rows(telemetry, tmp_path, caplog):
+    from scripts.export_workflow_metrics import JsonlTail, RollbackMonitor
+
+    meter, reader = telemetry
+    monitor = RollbackMonitor(meter, {"model_name": "pm25", "environment": "live"})
+    path = tmp_path / "rollback_audit.jsonl"
+    tail = JsonlTail(path, monitor.record)
+    tail.poll()
+    assert total(reader, "model_rollback") == 0
+    rows = [rollback_row(to_version="2"), rollback_row(timestamp="bad"), rollback_row()]
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    tail.poll()
+    assert total(reader, "model_rollback") == 1
+    assert "Skipping invalid row" in caplog.text
+    path.rename(tmp_path / "archive.jsonl")
+    path.write_text(json.dumps(rollback_row()) + "\n")
+    tail.poll()
+    assert total(reader, "model_rollback") == 1
+
+
+def test_rollback_metric_absent_when_audit_not_configured(telemetry):
+    from scripts.export_workflow_metrics import export_history
+
+    meter, reader = telemetry
+    export_history(meter, "pm25", "watchdog", [], [])
+    assert not points(reader, "model_rollback")

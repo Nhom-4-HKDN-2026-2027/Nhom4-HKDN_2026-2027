@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import time
+from datetime import datetime
 from pathlib import Path
 
 from opentelemetry.exporter.otlp.proto.grpc.metric_exporter import OTLPMetricExporter
@@ -47,8 +48,42 @@ class WorkflowMonitor:
         self.metrics.record(RetrainingRunRecord(**record))
 
 
-def export_history(meter, model_name, policy, runs, events):
+class RollbackMonitor:
+    """Count registry transitions from rollback_audit.jsonl, never the Watchdog mirror."""
+
+    def __init__(self, meter, attributes):
+        self.attributes = attributes
+        self.counter = meter.create_counter(
+            "model_rollback", description="Distinct committed registry alias rollbacks"
+        )
+        self.counter.add(0, attributes)
+        self.seen = set()
+
+    def record(self, row):
+        if row.get("event") != "MODEL_ROLLBACK" or row.get("dry_run") is not False:
+            return
+        if row.get("model_name") != self.attributes["model_name"]:
+            return
+        timestamp = datetime.fromisoformat(row.get("timestamp", ""))
+        alias = row.get("alias")
+        if timestamp.tzinfo is None or not isinstance(alias, str) or not alias.strip():
+            raise ValueError("Rollback requires a timestamp with timezone and an alias")
+        versions = tuple(str(row.get(key, "")).strip() for key in ("from_version", "to_version"))
+        if not all(v.isdecimal() for v in versions) or versions[0] == versions[1]:
+            raise ValueError("Rollback requires two distinct registry versions")
+        # The audit schema has no event ID. The same transition can recur at another time.
+        key = (timestamp, alias, *versions)
+        if key not in self.seen:
+            self.counter.add(1, self.attributes)
+            self.seen.add(key)
+
+
+def export_history(meter, model_name, policy, runs, events, rollbacks=None):
     monitor = WorkflowMonitor(meter, model_name, policy, "history")
+    if rollbacks is not None:
+        audit = RollbackMonitor(meter, monitor.metrics.attributes)
+        for row in rollbacks:
+            audit.record(row)
     for event in events:
         monitor.event(event)
     for record in runs:
@@ -104,10 +139,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=Path, required=True)
     parser.add_argument("--events", type=Path, required=True)
+    parser.add_argument("--rollback-audit", type=Path, help="Registry rollback_audit.jsonl")
     parser.add_argument("--model-name", required=True)
     parser.add_argument("--policy", required=True)
     parser.add_argument("--otlp-endpoint", default="http://localhost:4317")
-    parser.add_argument("--follow", action="store_true", help="Tail both logs until interrupted")
+    parser.add_argument(
+        "--follow", action="store_true", help="Tail configured logs until interrupted"
+    )
     args = parser.parse_args()
     reader = PeriodicExportingMetricReader(
         OTLPMetricExporter(endpoint=args.otlp_endpoint, insecure=True), export_interval_millis=2000
@@ -121,12 +159,16 @@ def main():
             monitor = WorkflowMonitor(
                 provider.get_meter("workflow-live"), args.model_name, args.policy, "live"
             )
-            events = JsonlTail(args.events, monitor.event)
-            runs = JsonlTail(args.runs, monitor.run)
+            tails = [JsonlTail(args.events, monitor.event), JsonlTail(args.runs, monitor.run)]
+            if args.rollback_audit:
+                audit = RollbackMonitor(
+                    provider.get_meter("workflow-live"), monitor.metrics.attributes
+                )
+                tails.append(JsonlTail(args.rollback_audit, audit.record))
             try:
                 while True:
-                    events.poll()
-                    runs.poll()
+                    for tail in tails:
+                        tail.poll()
                     time.sleep(1)
             except KeyboardInterrupt:
                 return
@@ -136,6 +178,7 @@ def main():
             args.policy,
             rows(args.runs),
             rows(args.events),
+            rows(args.rollback_audit) if args.rollback_audit else None,
         )
         if not provider.force_flush(timeout_millis=15000):
             raise RuntimeError("OTLP flush timed out")

@@ -393,7 +393,8 @@ To ensure that AI policy experiments (`models/update_policies/`, `evaluate.py`),
 These names refer to the Prometheus endpoint after Collector translation.
 The serving API emits request metrics. The replay client calls that API and
 joins predictions with historical labels when their simulated arrival time
-is reached. The workflow exporter reads a separate pair of JSONL logs.
+is reached. The workflow exporter reads JSONL logs for retraining runs and drift events,
+plus an optional registry rollback audit.
 
 | Prometheus series | Meaning and unit | Source |
 | --- | --- | --- |
@@ -407,6 +408,7 @@ is reached. The workflow exporter reads a separate pair of JSONL logs.
 | `model_prediction_error` | Absolute error histogram in µg/m³ | Replay |
 | `model_prediction_squared_error` | Squared error histogram in (µg/m³)² | Replay |
 | `model_prediction_label_delay_seconds` | Histogram of simulated arrival minus target time in seconds | Replay |
+| `model_rollback_total` | Distinct committed MLflow alias rollbacks for the selected model | Workflow exporter with rollback audit |
 | `drift_detected_total` | Distinct drift event IDs in the supplied event log | Workflow exporter |
 | `model_retraining_runs_total` | Non-skipped attempts by status and trigger, including rejections | Workflow exporter |
 | `model_retrain_total` | Successful promotions only | Workflow exporter |
@@ -434,10 +436,19 @@ python -m scripts.export_workflow_metrics --runs runs.jsonl --events drift_event
 For continuous monitoring start a separate process alongside Watchdog and retraining.
 
 ```sh
-python -m scripts.export_workflow_metrics --follow --runs logs/retraining_runs.jsonl --events logs/drift_events.jsonl --model-name pm25_forecasting --policy drift
+python -m scripts.export_workflow_metrics --follow --runs logs/retraining_runs.jsonl --events logs/drift_events.jsonl --rollback-audit logs/rollback_audit.jsonl --model-name pm25_forecasting --policy drift
 ```
 
-Use one model and policy per pair of files and one exporter per label set.
+The optional `--rollback-audit` flag enables `model_rollback_total` in both modes.
+Read the registry audit, not the matching WATCHDOG_ROLLBACK notification.
+Count only MODEL_ROLLBACK records with dry_run=false and a changed version.
+A registry rollback counts even when serving reload was skipped. The key is
+the model, timestamp, alias and source/target versions. Repeated copies count
+once. The metric is absent without this flag. A zero in follow mode may mean
+the file has not appeared yet. For temporary demo directories, persist each
+rollback_audit.jsonl in a shared append-only file before cleanup.
+
+Use one model and policy per set of files and one exporter per label set.
 The default mode exports a snapshot (`environment="history"`). With `--follow`,
 the exporter reads existing rows, polls for newline-terminated records every
 second and exports every two seconds (`environment="live"`). It waits for
