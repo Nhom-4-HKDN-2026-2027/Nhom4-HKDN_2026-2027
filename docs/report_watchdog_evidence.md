@@ -1,5 +1,5 @@
 # Sprint 3 Evidence — Fast Path Benchmark & Rollback Watchdog trên Beijing Replay Q1 2016
-
+- **Người tạo:** Minh Nguyệt
 - **Ngày thực nghiệm:** 2026-12-20
 - **Môi trường chạy:** Windows 11 (`win32`, Python `3.11.9` `.venv`) + Docker Compose (`minio`, `minio-init`, `postgres`, `mlflow`, `prometheus`)
 - **Commit đối chiếu:**
@@ -10,9 +10,15 @@
 
 ## 1. Fast Path Benchmark trên `main` (So sánh Sprint 2 vs Sprint 3)
 
-Chạy lại `scripts/benchmark_fast_path.py` trên nhánh `main` (`fe88e94`) với cùng bộ kịch bản tải sạch (Pha A) và bơm lỗi (Pha B) để đối chiếu với kết quả Sprint 2 (09/12/2026).
+Chạy lại `scripts/benchmark_fast_path.py` trên nhánh `main` (`fe88e94`) với cùng bộ sạch (Pha A) và bơm lỗi (Pha B) để đối chiếu với kết quả Sprint 2 (09/12/2026).
 
 ### 1.1. Pha A — Tải sạch (Client-side & Prometheus)
+
+> **Chú thích nhanh (Pha A — Tải sạch):**
+> - `single_1row` / `minibatch_12stations`: 120 lượt gọi đơn (1 trạm) và theo lô (12 trạm).
+> - `concurrent_8w_batch12`: 8 luồng song song (240 lô) kiểm tra chịu tải cao.
+> - `post_reload_immediate`: Nạp model nóng (`/reload`) rồi gọi ngay 40 lượt.
+> - **P95 `< 500 ms`**: 95% lượt gọi phải nhanh hơn 500 ms; **False Positive**: `0%` (không báo nhầm khi hệ thống bình thường).
 
 | Kịch bản / Chỉ số | Sprint 2 (09/12) | Sprint 3 trên `main` (20/12) | Ngưỡng Fast Path | Kết luận |
 | :--- | :---: | :---: | :---: | :---: |
@@ -25,6 +31,11 @@ Chạy lại `scripts/benchmark_fast_path.py` trên nhánh `main` (`fe88e94`) v�
 | **False Positive (tải sạch)** | `false` (`0%`) | **`false` (`0%`)** | `0%` | ĐẠT |
 
 ### 1.2. Pha B — Fault Injection (5 kịch bản)
+
+> **Chú thích nhanh (Pha B — Bơm lỗi):**
+> - **Smoke Test** (`< 5s`): chặn lỗi ngay lúc nạp model; **Live Polling**: chỉ rollback khi vi phạm **3 chu kỳ liên tiếp**; **TTD**: thời gian phát hiện lỗi.
+> - **Kịch bản 1 & 3** (trễ thoáng qua 1 chu kỳ / lỗi 5xx `~0.5% < 1%`): **không rollback** (chống báo nhầm).
+> - **Kịch bản 2, 4 & 5** (trễ kéo dài `≥ 3` chu kỳ / lỗi 5xx `4% > 1%` / PM2.5 `> 1000` ở mức `4% > 0.1%`): **rollback**.
 
 | # | Kịch bản | Kỳ vọng Rollback | Smoke Test chặn | Live Polling kích hoạt | TTD Live (Prod equiv.) | Số đo Prometheus | Kết quả |
 | :-: | :--- | :---: | :---: | :---: | :---: | :--- | :---: |
@@ -41,6 +52,11 @@ Chạy lại `scripts/benchmark_fast_path.py` trên nhánh `main` (`fe88e94`) v�
 ## 2. Watchdog Slow Path trên Beijing Replay Q1 2016 (`0h / 24h / 72h`)
 
 Thực nghiệm chạy trên bộ dữ liệu Beijing Replay Q1 2016 (`beijing_2016_q1_delay{0,24,72}h`) sinh từ nhánh **PR #81 (`279b5c1`)** cùng MLflow Registry thật (`pm25_forecasting_replay_demo`).
+
+> **Chú thích nhanh (Watchdog Slow Path):**
+> - **Slow Path**: Đo sai số dự báo (MAE / Bias) khi nhãn PM2.5 thật về.
+> - **Control vs Model tệ**: Model tốt (`0` báo nhầm) đối chứng model bơm lệch `+25 µg/m³` để kiểm tra tự rollback `v2 → v1`.
+> - **Delay (`0h / 24h / 72h`)**: Thời gian chờ nhãn thật về; **Bake Window (`72h`)**: Giai đoạn theo dõi model mới, lỗi liên tiếp `≥ 3h` → tự quay về `v1` và khóa `v2` (`rollback_rejected=true`).
 
 ### 2.1. Tổng hợp 3 chỉ số chính cho Sprint 3
 
@@ -65,62 +81,11 @@ Model tệ (+25 µg/m³)     |   72h | ROLLBACK   |                86h |        
 ==============================================================================================================
 ```
 
-### 2.3. Diễn giải cơ chế kích hoạt
-- **Control (Model tốt, `0h`):** Trong suốt 72 giờ giám sát không có lần báo nhầm nào (`NO_ACTION`, `v2 -> v2`).
-- **Model tệ (`+25 µg/m³`):** Khi nhãn thực tế mở khóa đủ cửa sổ đánh giá và vi phạm liên tiếp `>= 3h` (`Rolling 24h MAE = 25.86 > 22.55 µg/m³` và `|Rolling 24h Bias| = 25.86 > 8.00 µg/m³` tại `Bake elapsed = 13.0h`, cộng `1h` forecast horizon), Watchdog tự động rollback `@champion` từ `v2` về `v1`, gắn `rollback_rejected=true` lên `v2` và ghi `rollback_audit.jsonl`:
-  - Delay `0h` → rollback tại giờ thứ **`14h`**
-  - Delay `24h` → rollback tại giờ thứ **`38h`** (`14h + 24h`)
-  - Delay `72h` → rollback tại giờ thứ **`86h`** (`14h + 72h`)
+### 2.3. Tóm tắt cơ chế kích hoạt
+- **Control (Model tốt, `0h`):** Chạy 72h liên tục, **0 báo nhầm** (`NO_ACTION`, giữ nguyên `v2`).
+- **Model tệ (`+25 µg/m³`):** Khi nhãn thật về, Watchdog cần **14h** (`1h` dự báo + `13h` xác nhận lỗi vượt ngưỡng `≥ 3h` liên tiếp: MAE `25.86 > 22.55`, `|Bias| 25.86 > 8.00`) để tự quay về `v1`, khóa `v2` và ghi `rollback_audit.jsonl`:
+  - Delay `0h` → rollback tại **`14h`**
+  - Delay `24h` → rollback tại **`38h`** (`14h + 24h`)
+  - Delay `72h` → rollback tại **`86h`** (`14h + 72h`)
 
 ---
-
-## 3. Hướng dẫn tái lập (Reproducibility) & Xử lý lỗi thường gặp
-
-### 3.1. Chạy lại Fast Path Benchmark trên `main`
-
-```powershell
-# Windows (PowerShell)
-docker compose up -d minio minio-init postgres mlflow prometheus
-.\.venv\Scripts\python.exe scripts\benchmark_fast_path.py --output-json logs\fastpath_benchmark_sprint3_main.json
-```
-
-### 3.2. Chạy Watchdog Slow Path trên Beijing Replay Q1 2016 (sau khi PR #81 được merge)
-
-```powershell
-# Windows (PowerShell)
-docker compose up -d minio minio-init postgres mlflow
-$env:MINIO_ENDPOINT = "http://localhost:9000"
-$env:MINIO_ROOT_USER = "minioadmin"
-$env:MINIO_ROOT_PASSWORD = "minioadmin123"
-.\.venv\Scripts\python.exe -m ingest.historical_datasets --upload-minio
-.\.venv\Scripts\python.exe -m ingest.replay_simulator --window q1 --all-delays
-
-# Bật UTF-8 để tránh UnicodeEncodeError khi pipe log trên Windows PowerShell
-$env:PYTHONUTF8 = "1"
-$env:PYTHONIOENCODING = "utf-8"
-.\.venv\Scripts\python.exe -X utf8 scripts\demo_watchdog_replay.py --prefix beijing_2016_q1_delay
-```
-
-```bash
-# Linux / macOS (Bash / Zsh)
-docker compose up -d minio minio-init postgres mlflow
-export MINIO_ENDPOINT=http://localhost:9000
-export MINIO_ROOT_USER=minioadmin
-export MINIO_ROOT_PASSWORD=minioadmin123
-.venv/bin/python -m ingest.historical_datasets --upload-minio
-.venv/bin/python -m ingest.replay_simulator --window q1 --all-delays
-.venv/bin/python scripts/demo_watchdog_replay.py --prefix beijing_2016_q1_delay
-```
-
-### 3.3. Lỗi thường gặp khi chạy trên Windows
-1. **`ConnectionRefusedError` (`localhost:9000` / `localhost:5000`):** Kiểm tra `docker compose ps` đảm bảo `minio` và `mlflow` đã ở trạng thái `Up (healthy)`.
-2. **`NoCredentialsError` khi chạy `replay_simulator`:** Khai báo lại 3 biến `MINIO_ENDPOINT`, `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` trong cùng cửa sổ terminal.
-3. **`UnicodeEncodeError: 'charmap' codec can't encode character '\u2713'` khi pipe log trên Windows PowerShell:** Thêm `-X utf8` hoặc đặt `$env:PYTHONUTF8 = "1"` trước khi chạy `demo_watchdog_replay.py`.
-
----
-
-## 4. Ghi chú phụ thuộc & rà soát PR liên quan
-
-- **PR #81 (`feat/vietnam-replay-2016-configs`, commit `279b5c1`):** Đã kiểm thử thực tế lệnh mục 6 `docs/replay_simulator.md` trên Q1 2016. Nếu PR #81 thay đổi mốc quý trước khi merge vào `main`, báo cáo này sẽ được chạy lại và cập nhật số liệu cho khớp `main` trước hạn `25/12`.
-- **PR #83 (`fix/verify-champion-same-week`):** Đã kiểm tra tương thích với Watchdog (`pytest` 61/61 pass trên Windows).
-- **PR #84 (`feat/retraining-policy-metrics`):** Đã kiểm tra tương thích schema `MODEL_ROLLBACK` giữa `rollback_audit.jsonl` và `RollbackMonitor` (`pytest` 53/53 pass trên Windows).
