@@ -244,21 +244,23 @@ def main() -> int:
 
     results: list[dict[str, Any]] = []
 
-    # Kịch bản A: Model tốt (Control, delay 0h) -> Không được rollback nhầm
-    results.append(
-        run_replay_scenario(
-            client,
-            args.model_name,
-            args.replay_root / f"{args.prefix}0h",
-            deploy_ts,
-            delay_hours=0,
-            scenario_name="Control (Model tốt)",
-            bias=0.0,
-            max_hours=72,
-            trigger_reload=args.trigger_reload,
-            dry_run=args.dry_run,
+    # Kịch bản A: Model tốt (Control, delay 0h / 24h / 72h) -> Không được rollback nhầm
+    # Dùng max_hours = delay + 72 để bao phủ trọn vẹn Bake Window 72h sau khi nhãn bắt đầu mở khóa.
+    for delay in (0, 24, 72):
+        results.append(
+            run_replay_scenario(
+                client,
+                args.model_name,
+                args.replay_root / f"{args.prefix}{delay}h",
+                deploy_ts,
+                delay_hours=delay,
+                scenario_name="Control (Model tốt)",
+                bias=0.0,
+                max_hours=delay + 72,
+                trigger_reload=args.trigger_reload,
+                dry_run=args.dry_run,
+            )
         )
-    )
 
     # Kịch bản B: Model tệ (+bad_bias µg/m³) trên cả 3 mức delay 0h, 24h, 72h
     for delay in (0, 24, 72):
