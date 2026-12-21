@@ -87,7 +87,7 @@ Please only modify the checklist under your name to minimize merge conflicts.
 - [X] Run `docker compose up` successfully
 - [X] Verify Redpanda is healthy using `docker compose ps`
 - [X] Create a small Pull Request
-- [ ] Get the Pull Request reviewed and merged into `main`
+- [X] Get the Pull Request reviewed and merged into `main` ([#35](https://github.com/Nhom-4-HKDN-2026-2027/Nhom4-HKDN_2026-2027/pull/35))
 
 ## 8. Quyen0005 — Write
 

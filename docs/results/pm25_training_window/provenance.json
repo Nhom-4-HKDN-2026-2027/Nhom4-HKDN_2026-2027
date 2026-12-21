@@ -1,0 +1,10 @@
+{
+  "source": "Historical local demo; not a new training run",
+  "demo_group": "demo-20261209T152229855999Z",
+  "source_stash_commit": "7f3056fe20adb3c9f9ffa160e8174430c68af3f2",
+  "source_directory": "models/reports/demo-20261209T152229855999Z",
+  "sha256": {
+    "comparison.csv": "65411b231aff560d59170a4c46773252dde990c0523642eea3af6b4e500abbc7",
+    "config.json": "246f6687d156977ff46e58e9cc26b5e99e9ce0a26743761c9d2e1a61d340e16a"
+  }
+}

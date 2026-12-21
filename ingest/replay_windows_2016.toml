@@ -1,0 +1,41 @@
+# Preconfigured replay windows for the four 2016 Beijing evaluation quarters
+# agreed with the AI team (see docs/CONTRACTS.md §2.5.1).
+#
+# Shared evaluation rules:
+# - Half-open UTC intervals [start_utc, end_utc) across all 12 Beijing stations
+# - 1-hour-ahead forecast horizon (target_time = event_time + 1h)
+# - Label delay tiers compared across all policies: 0h, 24h, and 72h
+# - Mandatory fair cross-delay scoring cutoff: target_time < end_utc - 72h
+
+[defaults]
+source = "beijing"
+horizon_hours = 1
+max_comparison_delay_hours = 72
+delays_hours = [0, 24, 72]
+output_dir_template = "data/raw/replay/beijing_2016_{window}_delay{delay}h"
+minio_prefix_template = "replay/beijing_2016_{window}_delay{delay}h"
+
+[windows.q1]
+description = "2016 Q1 evaluation window (91 days / 2,184 hours)"
+start_utc = "2016-01-01T00:00:00Z"
+end_utc = "2016-04-01T00:00:00Z"
+common_eval_target_cutoff_utc = "2016-03-29T00:00:00Z"
+
+[windows.q2]
+description = "2016 Q2 evaluation window (91 days / 2,184 hours)"
+start_utc = "2016-04-01T00:00:00Z"
+end_utc = "2016-07-01T00:00:00Z"
+common_eval_target_cutoff_utc = "2016-06-28T00:00:00Z"
+
+[windows.q3]
+description = "2016 Q3 evaluation window (92 days / 2,208 hours)"
+start_utc = "2016-07-01T00:00:00Z"
+end_utc = "2016-10-01T00:00:00Z"
+common_eval_target_cutoff_utc = "2016-09-28T00:00:00Z"
+
+[windows.q4]
+description = "2016 Q4 evaluation window (92 days / 2,208 hours)"
+start_utc = "2016-10-01T00:00:00Z"
+end_utc = "2017-01-01T00:00:00Z"
+common_eval_target_cutoff_utc = "2016-12-29T00:00:00Z"
+
