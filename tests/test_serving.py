@@ -51,8 +51,10 @@ def test_predict_endpoint_with_timestamp(mock_mlflow_model):
                 "timestamp": "2026-11-28T15:00:00Z",
                 "features": [{"pm25_ug_m3": 45.0, "station_id": "test_station"}],
             }
-            response = client.post("/predict", json=payload)
+            with patch("serving.main.record_prediction_metrics") as metrics:
+                response = client.post("/predict", json=payload)
             assert response.status_code == 200
+            assert metrics.call_args.kwargs["station_id"] == "test_station"
             data = response.json()
             assert data["target_time"] == "2026-11-28T16:00:00Z"
             assert data["model_version"] is not None

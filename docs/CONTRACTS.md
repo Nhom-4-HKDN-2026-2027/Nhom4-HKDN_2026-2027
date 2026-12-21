@@ -390,20 +390,79 @@ To ensure that AI policy experiments (`models/update_policies/`, `evaluate.py`),
 
 #### 5.1. Monitoring Metrics
 
-| Metric name                                                      | Description                                                                          | Unit                | Responsible team | Implementation status in source code                                                                                                                                             |
-| :--------------------------------------------------------------- | :----------------------------------------------------------------------------------- | :------------------ | :--------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `model_prediction_error` *(demo code: `prediction_error`)* | Absolute error between the prediction and actual label: `abs(prediction - actual)` | µg/m³ (Histogram) | AI / MLOps       | **IMPLEMENTED IN CODE** (`infra/observability/metrics_demo.py`)                                                                                                          |
-| `model_mae`                                                    | Mean Absolute Error over the observation window                                      | µg/m³ (Gauge)     | AI               | Pending - Sprint 2 *(Calculated in Grafana using PromQL: `sum(rate(prediction_error_sum[1m])) / sum(rate(prediction_error_count[1m]))`; not directly exported as a metric.)* |
-| `model_rmse`                                                   | Root Mean Squared Error over the observation window                                  | µg/m³ (Gauge)     | AI               | Pending - Sprint 2 *(Not implemented in code yet.)*                                                                                                                            |
-| `drift_detected_total` *(docs: `drift_alerts_total`)*      | Total number of detected data or concept drift alerts                                | Events (Counter)    | AI               | Pending - Sprint 2 *(Proposed in documentation; no code implementation yet.)*                                                                                                  |
-| `model_retrain_total` *(docs: `retrain_events_total`)*     | Total number of model update / retraining events                                     | Events (Counter)    | MLOps            | Counter tracking successful model promotion events to @champion.                                                                                                                 |
-| `model_retrain_duration_seconds`                               | Duration of a retraining run                                                         | Seconds (Histogram) | MLOps            | Duration of a retraining run measured via time.process_time() and exported via OTel Collector.                                                                                   |
-| `model_prediction_duration_seconds`                            | Processing time for one model prediction                                             | Seconds (Histogram) | MLOps            | Processing latency for one /predict request in seconds (Histogram).                                                                                                              |
-| `model_predictions_total`                                      | Total number of predictions made                                                     | Requests (Counter)  | MLOps            | Total number of prediction requests served (Counter).                                                                                                                            |
-| `process_cpu_seconds_total`                                    | Total CPU time consumed by the process                                               | Seconds (Counter)   | MLOps            | Exported via Prometheus process collector / container cgroup metrics.                                                                                                            |
-| `process_resident_memory_bytes`                                | Resident RAM currently used by the process                                           | Bytes (Gauge)       | MLOps            | Exported via Prometheus process collector / container cgroup metrics.                                                                                                            |
-| `data_missing_rate`                                            | Proportion of missing data in a batch or time window                                 | % (Gauge)           | Data Pipeline    | Computed offline via `ingest/verify_vietnam_data.py` (to be exported via OTel in streaming pipeline)                                                                           |
-| `data_late_records_total`                                      | Total number of records arriving later than their expected time                      | Records (Counter)   | Data Pipeline    | Tracked in streaming ingestion phase (Sprint 2)                                                                                                                                  |
+These names refer to the Prometheus endpoint after Collector translation.
+The serving API emits request metrics. The replay client calls that API and
+joins predictions with historical labels when their simulated arrival time
+is reached. The workflow exporter reads JSONL logs for retraining runs and drift events,
+plus an optional registry rollback audit.
+
+| Prometheus series | Meaning and unit | Source |
+| --- | --- | --- |
+| `model_predictions_total` | Predictions served | Serving |
+| `model_prediction_duration_seconds` | Request latency histogram in seconds | Serving |
+| `model_prediction_errors_total`, `model_prediction_invalid_total` | HTTP 5xx requests and invalid outputs | Serving |
+| `model_replay_start_seconds` | Start time of a replay in Unix seconds | Replay |
+| `model_predictions_created_total` | Valid predictions from a fixed model version | Replay |
+| `model_prediction_labels_received_total` | Labels matched to predictions | Replay |
+| `model_prediction_labels_pending` | Created minus matched, including the unfinished tail | Replay |
+| `model_prediction_error` | Absolute error histogram in µg/m³ | Replay |
+| `model_prediction_squared_error` | Squared error histogram in (µg/m³)² | Replay |
+| `model_prediction_label_delay_seconds` | Histogram of simulated arrival minus target time in seconds | Replay |
+| `model_rollback_total` | Distinct committed MLflow alias rollbacks for the selected model | Workflow exporter with rollback audit |
+| `drift_detected_total` | Distinct drift event IDs in the supplied event log | Workflow exporter |
+| `model_retraining_runs_total` | Non-skipped attempts by status and trigger, including rejections | Workflow exporter |
+| `model_retrain_total` | Successful promotions only | Workflow exporter |
+| `model_retrain_cpu_seconds_total` | Sum of process CPU seconds in non-skipped workflow records | Workflow exporter |
+| `model_retrain_duration_seconds` | Histogram of training CPU from train_cpu_seconds, available when TrainingMetrics wraps the trainer | Optional training observer |
+| `process_cpu_seconds_total`, `process_resident_memory_bytes` | Process CPU and resident memory where the process collector is enabled | Infrastructure |
+| `data_missing_rate`, `data_late_records_total` | Offline data quality and late records, outside this replay | Data pipeline |
+
+For the latest no_update replay, sum each histogram across stations before
+division. MAE = sum(model_prediction_error_sum) / sum(model_prediction_error_count).
+RMSE = sqrt(sum(model_prediction_squared_error_sum) / sum(model_prediction_squared_error_count)).
+Mean delay uses the same sum/count convention. The dashboard hides each
+average until its count equals the positive number of matched labels.
+All six panels select the same replay_start using the newest start gauge.
+The replay stops at the last event without draining future labels.
+The optional training CPU is part of workflow cost and must not be added again.
+
+Run from the repository root with the API and Collector available.
+
+```sh
+python -m scripts.replay_prediction_metrics --input replay.parquet --limit 420 --label-delay-hours 2
+python -m scripts.export_workflow_metrics --runs runs.jsonl --events drift_events.jsonl --model-name pm25_forecasting --policy drift
+```
+
+For continuous monitoring start a separate process alongside Watchdog and retraining.
+
+```sh
+python -m scripts.export_workflow_metrics --follow --runs logs/retraining_runs.jsonl --events logs/drift_events.jsonl --rollback-audit logs/rollback_audit.jsonl --model-name pm25_forecasting --policy drift
+```
+
+The optional `--rollback-audit` flag enables `model_rollback_total` in both modes.
+Read the registry audit, not the matching WATCHDOG_ROLLBACK notification.
+Count only MODEL_ROLLBACK records with dry_run=false and a changed version.
+A registry rollback counts even when serving reload was skipped. The key is
+the model, timestamp, alias and source/target versions. Repeated copies count
+once. The metric is absent without this flag. A zero in follow mode may mean
+the file has not appeared yet. For temporary demo directories, persist each
+rollback_audit.jsonl in a shared append-only file before cleanup.
+
+Use one model and policy per set of files and one exporter per label set.
+The default mode exports a snapshot (`environment="history"`). With `--follow`,
+the exporter reads existing rows, polls for newline-terminated records every
+second and exports every two seconds (`environment="live"`). It waits for
+missing files, warns on malformed records and deduplicates event IDs and run
+IDs for the life of the process. Watchdog drift_detected and AI drift_event/1.0
+records are supported. After restart, only records still in the files are
+reconstructed. Do not sum snapshots with live counters. Training-only CPU
+requires ObservedTrainer and TrainingMetrics in the training process because
+the workflow JSONL contains only total CPU. No CLI or dbt changes are needed
+to follow workflow CPU, run outcomes, promotions and drift events.
+
+The Grafana dashboard UID is `sprint2-replay`. Capture it before the Collector
+expires inactive series. Historical policy comparisons use the separate
+policy history dashboard and a shared time window.
 
 > **Note — Fast Path Monitoring (Proposed / Pending validation):** A Fast Path evaluation/monitoring mode (using short-window high-frequency error and latency signals to detect severe post-deployment regressions faster) is currently **proposed only**. Specific metrics and thresholds have **not yet been finalized** pending experimental testing.
 
@@ -413,7 +472,9 @@ To ensure that AI policy experiments (`models/update_policies/`, `evaluate.py`),
 | :---------------- | :-------- | :--------------------------------------------------------------------------- |
 | `model_name`    | STRING    | Model identifier (e.g. `pm25_forecasting`)                                 |
 | `model_version` | STRING    | Active model version string (e.g. `1`, `2`)                              |
-| `environment`   | STRING    | Deployment environment (`demo`, `staging`, `production`)               |
+| `environment`   | STRING    | Deployment environment (`demo`, `staging`, `production`, `replay`, `history`, `live`)               |
+| `policy` | STRING | Replay or workflow policy |
+| `replay_start` | STRING | Replay start in Unix nanoseconds, scoped to short local runs |
 | `station_id`    | STRING    | Monitoring station identifier (e.g. `tiantan`, `wanliu`, `us_embassy`) |
 
 - **Metric collection interval:** Prometheus scrape interval: `5s` (`infra/observability/prometheus.yml`); export interval: `2000ms` (`metrics_demo.py`).
