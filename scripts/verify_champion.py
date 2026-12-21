@@ -360,7 +360,7 @@ def verify_and_promote(
     dry_run: bool = False,
     audit_file: Path | None = None,
     model_loader: Callable[[str], Any] | None = None,
-    require_same_week: bool = False,
+    require_same_week: bool = True,
 ) -> VerificationResult:
     """Thực thi trọn gói quy trình kiểm chứng 2 lớp và (tùy chọn) thăng hạng."""
     print(f"[*] Kiểm chứng Model: {model_name}")
@@ -803,10 +803,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--require-same-week",
-        action="store_true",
+        action=argparse.BooleanOptionalAction,
+        default=True,
         help=(
             "Bắt buộc Candidate run phải có handoff artifacts để chấm lại Champion trên "
-            "cùng tuần validation (không fallback về metric cũ của Champion)"
+            "cùng tuần validation (mặc định bật; dùng --no-require-same-week khi chạy tay "
+            "nếu muốn fallback về metric cũ của Champion)"
         ),
     )
     return parser

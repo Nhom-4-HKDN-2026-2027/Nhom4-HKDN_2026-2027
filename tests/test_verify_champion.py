@@ -200,6 +200,7 @@ def test_promote_saves_previous_champion_before_switching_champion(tmp_path):
         candidate_version="3",
         promote=True,
         audit_file=audit_file,
+        require_same_week=False,
     )
 
     assert result.passed is True
@@ -323,6 +324,7 @@ def test_promote_dry_run_does_not_mutate_mlflow_or_write_audit(tmp_path):
         promote=True,
         dry_run=True,
         audit_file=audit_file,
+        require_same_week=False,
     )
 
     assert result.passed is True
@@ -575,12 +577,17 @@ def test_same_week_handoff_rejects_when_champion_performs_better_on_candidate_we
     client.set_registered_model_alias.assert_not_called()
 
 
-def test_require_same_week_fails_when_handoff_artifacts_missing():
+def test_missing_handoff_artifacts_rejected_by_default():
+    """Mặc định require_same_week=True: thiếu handoff artifacts -> từ chối Candidate ngay."""
     client = MagicMock()
     client.get_model_version_by_alias.return_value = _make_model_version("1", "run_v1")
     client.get_model_version.return_value = _make_model_version("2", "run_v2")
-    client.get_run.return_value = _make_run(
-        {"mae": 8.0, "rmse": 10.0, "persistence_mae": 9.0, "persistence_rmse": 11.0}
+    client.get_run.side_effect = lambda run_id: (
+        _make_run({"mae": 10.0, "rmse": 12.0, "persistence_mae": 11.0, "persistence_rmse": 13.0})
+        if run_id == "run_v1"
+        else _make_run(
+            {"mae": 8.0, "rmse": 10.0, "persistence_mae": 11.0, "persistence_rmse": 13.0}
+        )
     )
     client.list_artifacts.return_value = []
 
@@ -588,11 +595,35 @@ def test_require_same_week_fails_when_handoff_artifacts_missing():
         client=client,
         model_name="pm25_forecasting",
         candidate_version="2",
-        require_same_week=True,
+        promote=True,
     )
 
     assert result.passed is False
+    assert result.promoted is False
     assert result.gate_failed == "candidate_handoff_missing"
+    client.set_registered_model_alias.assert_not_called()
+
+
+def test_cli_manual_no_require_same_week_flag_allows_stored_fallback():
+    """Chạy tay với --no-require-same-week được tắt ràng buộc; mặc định vẫn từ chối."""
+    mock_client = MagicMock()
+    mock_client.get_model_version_by_alias.return_value = _make_model_version("1", "run_v1")
+    mock_client.get_model_version.return_value = _make_model_version("2", "run_v2")
+    mock_client.get_run.side_effect = lambda run_id: (
+        _make_run({"mae": 10.0, "rmse": 12.0, "persistence_mae": 11.0, "persistence_rmse": 13.0})
+        if run_id == "run_v1"
+        else _make_run(
+            {"mae": 8.0, "rmse": 10.0, "persistence_mae": 11.0, "persistence_rmse": 13.0}
+        )
+    )
+    mock_client.list_artifacts.return_value = []
+
+    with (
+        patch("scripts.verify_champion.mlflow.set_tracking_uri"),
+        patch("scripts.verify_champion.MlflowClient", return_value=mock_client),
+    ):
+        assert main(["--candidate-version", "2", "--dry-run"]) == 1
+        assert main(["--candidate-version", "2", "--dry-run", "--no-require-same-week"]) == 0
 
 
 def test_same_week_handoff_error_does_not_silently_fallback_to_stored_metrics(tmp_path):
