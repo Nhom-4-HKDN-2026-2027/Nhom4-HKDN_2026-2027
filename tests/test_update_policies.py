@@ -2225,3 +2225,18 @@ def test_evaluator_rejects_elec2():
             [("run-1", 0, 42, result)],
             allow_incomplete_matrix=True,
         )
+
+
+@pytest.mark.parametrize(
+    "name,expected",
+    [("ExternalDriftPolicy", "Drift-triggered"), ("ExternalHybridPolicy", "Periodic + drift")],
+)
+def test_evaluator_external_names_preserve_four_policy_contract(name, expected):
+    from models.update_policies.evaluation import build_beijing_evaluator_tables
+
+    predictions, runs = build_beijing_evaluator_tables(
+        [("external-event-control", 0, 42, evaluator_fixture(policy=name))],
+        allow_incomplete_matrix=True,
+    )
+    assert set(predictions.policy) == {expected}
+    assert set(runs.policy) == {expected}

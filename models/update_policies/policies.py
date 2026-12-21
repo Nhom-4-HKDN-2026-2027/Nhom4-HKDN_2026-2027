@@ -3,6 +3,7 @@
 from abc import ABC, abstractmethod
 from collections import deque
 from collections.abc import Callable
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from math import isfinite
@@ -373,6 +374,145 @@ class CooldownGuard:
             raise ValueError("Cooldown timestamp moved backwards")
 
         return elapsed >= self.duration
+
+
+class ExternalDriftPolicy(UpdatePolicy):
+    """Consume aware drift_event/1.0 exports on the research simulation clock.
+
+    Station scope and calibration approval belong to the experiment readiness gate.
+    Raw naive producer timestamps must be normalized before entering this interface.
+    """
+
+    detector_name = "ks_harmonic_neff"
+
+    def __init__(self, events, *, cooldown_hours=24, min_training_samples=720):
+        super().__init__()
+        _validate_count(min_training_samples, "min_training_samples")
+        self.min_training_samples = min_training_samples
+        self.cooldown = CooldownGuard(cooldown_hours)
+        self.events = []
+        self.event_times = []
+        seen = {}
+        for original in events:
+            event = deepcopy(original)
+            if event.get("schema_version") != "drift_event/1.0":
+                raise ValueError("Expected drift_event/1.0")
+            if event.get("dataset") != "Beijing" or event.get("detector") != self.detector_name:
+                raise ValueError("Expected Beijing ks_harmonic_neff events")
+            event_id = event.get("event_id")
+            _validate_text(event_id, "event_id")
+            if event_id in seen:
+                if event != seen[event_id]:
+                    raise ValueError("Conflicting duplicate event_id")
+                continue
+            detected = datetime.fromisoformat(event["detected_at"]["time"].replace("Z", "+00:00"))
+            end = datetime.fromisoformat(event["window"]["end_time"].replace("Z", "+00:00"))
+            _validate_timestamp(detected)
+            _validate_timestamp(end)
+            if detected != end:
+                raise ValueError("detected_at must equal window.end_time")
+            if self.event_times and detected < self.event_times[-1]:
+                raise ValueError("External events must be chronologically ordered")
+            trigger = event["retrain"]["trigger"]
+            _validate_bool(trigger, "retrain.trigger")
+            suppression = event["retrain"]["suppressed_by"]
+            if (trigger and suppression is not None) or (
+                not trigger and suppression not in {"same_episode", "cooldown"}
+            ):
+                raise ValueError("Inconsistent trigger/suppression")
+            seen[event_id] = event
+            self.events.append(event)
+            self.event_times.append(detected.astimezone(UTC))
+        self._reset_events()
+
+    def _reset_events(self):
+        self.event_audit = []
+        self._position = 0
+        self._due = []
+        self._drift_selected = False
+        self._last_drift_attempt_at = None
+
+    def observe(self, context):
+        super().observe(context)
+        self._due = []
+        self._drift_selected = False
+        while self._position < len(self.events):
+            if self.event_times[self._position] > context.timestamp:
+                break
+            event = self.events[self._position]
+            record = {
+                "event_id": event["event_id"],
+                "detected_at": self.event_times[self._position],
+                "observed_at": context.timestamp,
+                "trigger": event["retrain"]["trigger"],
+                "producer_suppression": event["retrain"]["suppressed_by"],
+                "status": "pending" if event["retrain"]["trigger"] else "producer_suppressed",
+            }
+            self.event_audit.append(record)
+            if record["trigger"]:
+                self._due.append(record)
+            self._position += 1
+
+    def should_update(self, context):
+        _require_observed_context(self, context)
+        if not self._due:
+            return PolicyDecision(False, "no_external_drift")
+        if not self.cooldown.allows(context.timestamp, self._last_drift_attempt_at):
+            reason = "cooldown_active"
+        elif context.available_training_samples < self.min_training_samples:
+            reason = "insufficient_training_samples"
+        else:
+            self._drift_selected = True
+            return PolicyDecision(True, "external_drift", True)
+        for record in self._due:
+            record["status"] = reason
+        return PolicyDecision(False, reason, True)
+
+    def on_update_result(self, result):
+        super().on_update_result(result)
+        if self._drift_selected:
+            self._last_drift_attempt_at = result.timestamp
+            for record in self._due:
+                record["status"] = "attempted"
+                record["accepted"] = result.accepted
+                record["training_succeeded"] = result.training_succeeded
+        self._due = []
+        self._drift_selected = False
+
+    def reset(self):
+        super().reset()
+        self._reset_events()
+
+
+class ExternalHybridPolicy(ExternalDriftPolicy):
+    """Combine external drift with the existing independent weekly schedule."""
+
+    def __init__(self, events, *, start_at, interval_days=7, **kwargs):
+        super().__init__(events, **kwargs)
+        self.periodic = PeriodicPolicy(start_at, interval_days, self.min_training_samples)
+
+    def observe(self, context):
+        super().observe(context)
+        self.periodic.observe(context)
+
+    def should_update(self, context):
+        drift = super().should_update(context)
+        if not self.periodic.should_update(context).should_retrain:
+            return drift
+        return PolicyDecision(
+            True,
+            "periodic_and_external_drift" if drift.should_retrain else "periodic_due",
+            drift.drift_detected,
+        )
+
+    def on_update_result(self, result):
+        super().on_update_result(result)
+        if result.timestamp >= self.periodic.next_update_at:
+            self.periodic.on_update_result(result)
+
+    def reset(self):
+        super().reset()
+        self.periodic.reset()
 
 
 def make_adwin(delta: float = 0.002):
