@@ -45,19 +45,63 @@ set -gx OPENAQ_API_KEY $openaq_key
 set -e openaq_key
 ```
 
+**Windows (PowerShell):**
+
+```powershell
+$sec = Read-Host "OpenAQ API key" -AsSecureString
+$env:OPENAQ_API_KEY = [System.Net.NetworkCredential]::new("", $sec).Password
+Remove-Variable sec
+```
+
 Keep the key out of TOML, notebooks, reports and command history. Run the remaining steps in the same terminal.
 
 ### OpenAQ API v3 Rate Limits & Quota
 
-According to the [official OpenAQ v3 rate-limit documentation](https://docs.openaq.org/using-the-api/rate-limits), standard free API keys use the following **published default quotas**:
+According to the [official OpenAQ v3 rate-limit documentation](https://docs.openaq.org/using-the-api/rate-limits) and a live header check on the project's active OpenAQ v3 API key (`GET https://api.openaq.org/v3/locations?limit=1` on `2026-12-16T05:15:26Z`), the quota limits are:
 
-- **Published per-minute limit:** `60 requests / minute`
-- **Published per-hour limit:** `2,000 requests / hour`
+| Quota Dimension | Published OpenAQ v3 Default | Observed Account Header (`2026-12-16T05:15:26Z`) | Notes |
+| :--- | :--- | :--- | :--- |
+| **Per-minute rate limit** | `60 requests / minute` | `x-ratelimit-limit: 60` (`x-ratelimit-reset: 60`) | `x-ratelimit-used: 1`, `x-ratelimit-remaining: 59` on a fresh 60s window |
+| **Per-hour quota** | `2,000 requests / hour` | Enforced server-side (HTTP `429` + `Retry-After`) | OpenAQ v3 exposes the 60s window in `x-ratelimit-*` headers |
 
-*(Note: As recorded in `docs/data_quality_report.md`, raw HTTP response headers were not archived during the 2026-11-16 backfill, so the figures above represent OpenAQ's published default tier rather than captured per-account header snapshots).* Every OpenAQ API response returns live quota headers (`x-ratelimit-limit`, `x-ratelimit-remaining`, `x-ratelimit-used`, `x-ratelimit-reset`, and `Retry-After` on HTTP `429`). `ingest/fetch_openaq.py` automatically respects `Retry-After` / `x-ratelimit-reset` with bounded exponential backoff so 2-year backfills stay within quota without manual throttling. To inspect your active key's exact account quota headers without running a full backfill:
+Captured response headers (without exposing the API key):
+
+```text
+HTTP/2 200
+date: Wed, 16 Dec 2026 05:15:26 GMT
+x-ratelimit-used: 1
+x-ratelimit-remaining: 59
+x-ratelimit-reset: 60
+x-ratelimit-limit: 60
+```
+
+`ingest/fetch_openaq.py` automatically inspects `Retry-After` and `x-ratelimit-reset` on HTTP `429` responses with bounded exponential backoff so 2-year Vietnam backfills stay within both the `60 req/min` and `2,000 req/hour` limits without manual throttling. To re-check quota headers on another key without printing the secret:
+
+**Linux / macOS (`fish`):**
 
 ```fish
-curl -sI -H "X-API-Key: $OPENAQ_API_KEY" "https://api.openaq.org/v3/locations?limit=1" | grep -iE "x-ratelimit|retry-after"
+read --silent --prompt-str 'OpenAQ API key: ' --local openaq_key
+curl -sD - -o /dev/null -H "X-API-Key: $openaq_key" "https://api.openaq.org/v3/locations?limit=1" | grep -iE "^HTTP/|^date:|^x-ratelimit|^retry-after"
+set -e openaq_key
+```
+
+**Linux / macOS / Git Bash on Windows (`Bash / Zsh`):**
+
+```bash
+read -r -s -p "OpenAQ API key: " openaq_key && echo
+curl -sD - -o /dev/null -H "X-API-Key: $openaq_key" "https://api.openaq.org/v3/locations?limit=1" | grep -iE "^HTTP/|^date:|^x-ratelimit|^retry-after"
+unset openaq_key
+```
+
+**Windows (`PowerShell`):**
+
+```powershell
+$sec = Read-Host "OpenAQ API key" -AsSecureString
+$key = [System.Net.NetworkCredential]::new("", $sec).Password
+$resp = Invoke-WebRequest -Uri "https://api.openaq.org/v3/locations?limit=1" -Headers @{ "X-API-Key" = $key } -UseBasicParsing
+Remove-Variable sec, key
+"HTTP $($resp.StatusCode)"
+$resp.Headers.GetEnumerator() | Where-Object { $_.Key -match '^(date|x-ratelimit|retry-after)' } | ForEach-Object { "$($_.Key): $($_.Value)" }
 ```
 
 ## 3. Fetch the two-year dataset
@@ -264,7 +308,7 @@ beijing = load_observations(
 |---|---|
 | `vietnam_sample` | Reads the two tracked handoff CSVs and left-joins weather to PM2.5 by station and hour. Runs offline. |
 | `vietnam` | Loads the backfill configured in `ingest/vietnam_pipeline.toml` using the city bounding boxes under `[sources.vietnam.cities]` in `ingest/sources.toml`. The existing fetch workflow checks the cache, its manifest and checksums. A fresh fetch requires network access, `OPENAQ_API_KEY` and a writable raw directory. |
-| `chiangmai` | Example additional OpenAQ city registered purely via `ingest/sources.toml` (`[sources.chiangmai]` + `[sources.chiangmai.cities]`, with `country_iso = "TH"` and its own `raw_dir = "data/raw/chiangmai"`). |
+| `chiangmai` | Example additional OpenAQ city registered purely via `ingest/sources.toml` (`adapter = "openaq"`, `[sources.chiangmai]` + `[sources.chiangmai.cities]`, with `country_iso = "TH"` and its own `raw_dir = "data/raw/chiangmai"`). |
 | `beijing` | Loads the manifest from `s3://raw/beijing_pm25/` and checks the SHA-256 of each selected Parquet object. Run the historical upload and export `MINIO_ENDPOINT` and client credentials as described in [Storage layout](STORAGE_LAYOUT.md). |
 
 Both bounds may be omitted to read the entire configured input. For replay,
@@ -279,6 +323,38 @@ An unmatched PM2.5 observation retains its row with five missing weather cells.
 The Sprint 1 helper `extract_one_week_samples` filters and deduplicates PM2.5
 when producing demo files. The backfill adapter reads the observations before
 that sampling step.
+
+### Add a city in 3 steps
+
+To ingest another OpenAQ city without writing a new adapter module:
+
+1. **Register the city in `ingest/sources.toml`** with `adapter = "openaq"`, a pipeline config path, an isolated `raw_dir`, `country_iso`, and a `[lon_min, lat_min, lon_max, lat_max]` bounding box under `[sources.<city>.cities]`:
+
+   ```toml
+   [sources.chiangmai]
+   adapter = "openaq"
+   pipeline_config = "ingest/vietnam_pipeline.toml"
+   raw_dir = "data/raw/chiangmai"
+   country_iso = "TH"
+
+   [sources.chiangmai.cities]
+   ChiangMai = [98.7, 18.6, 99.2, 19.0]
+   ```
+
+2. **Point to a pipeline TOML and set `OPENAQ_API_KEY`.** Reuse `ingest/vietnam_pipeline.toml` or create a separate TOML defining the UTC window, `alive_cutoff_utc`, sample window, and `weather_model`, then export `OPENAQ_API_KEY` in your shell before the first fetch. To fetch a different date range (for example, 30 days instead of the default 2-year window), edit `window_start_utc`, `window_end_utc`, `alive_cutoff_utc`, `sample_start_utc`, and `sample_end_utc` in your pipeline TOML and point `raw_dir` to a new directory.
+
+3. **Load and validate the observations:**
+
+   ```python
+   from pathlib import Path
+   from ingest.sources import load_observations
+
+   df = load_observations("chiangmai", Path("ingest/sources.toml"))
+   ```
+
+   This fetches/caches OpenAQ PM2.5 and Open-Meteo ERA5 weather, joins them into the eight-column base contract, and runs admission checks (`_admit`).
+
+> **Backward compatibility:** `adapter = "vietnam"` remains supported as an alias for `adapter = "openaq"`, so existing configs continue to work unchanged.
 
 ### Implement and register a reader
 

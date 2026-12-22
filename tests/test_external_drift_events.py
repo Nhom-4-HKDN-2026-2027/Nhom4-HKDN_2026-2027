@@ -8,7 +8,6 @@ import ast
 import hashlib
 import json
 import os
-import subprocess
 from copy import deepcopy
 from datetime import timedelta
 from pathlib import Path
@@ -152,23 +151,13 @@ def test_no_fifth_evaluator_policy():
 
 def test_original_policy_implementations_unchanged_for_q1a_reuse():
     current = ast.parse((ROOT / "models/update_policies/policies.py").read_text())
-    old = ast.parse(
-        subprocess.check_output(
-            [
-                "git",
-                "show",
-                "cad2099623938e5352218d6408772e341b17cb4b:models/update_policies/policies.py",
-            ],
-            cwd=ROOT,
-            text=True,
-        )
+    metadata = json.loads(
+        (ROOT / "models/reports/update_policies/sprint3-final/run_metadata.json").read_text()
     )
-    originals = {node.name: node for node in old.body if isinstance(node, ast.ClassDef)}
     latest = {node.name: node for node in current.body if isinstance(node, ast.ClassDef)}
-    for name, node in originals.items():
-        assert ast.dump(node, include_attributes=False) == ast.dump(
-            latest[name], include_attributes=False
-        )
+    for name, expected in metadata["original_policy_class_AST_sha256"].items():
+        node = ast.dump(latest[name], include_attributes=False).encode()
+        assert hashlib.sha256(node).hexdigest() == expected
 
 
 def test_replay_logs_unknown_error_for_label_free_forecast_tick(genuine):

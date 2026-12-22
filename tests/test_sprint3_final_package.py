@@ -52,7 +52,7 @@ def test_relocated_computation_matches_frozen_archive_ast():
         for node in ast.parse((PACKAGE / "reproduce.py").read_text()).body
         if isinstance(node, (ast.FunctionDef, ast.ClassDef))
     }
-    assert len(metadata["relocated_helper_AST_sha256"]) == 19
+    assert len(metadata["relocated_helper_AST_sha256"]) == 17
     for name, expected in metadata["relocated_helper_AST_sha256"].items():
         assert hashlib.sha256(nodes[name].encode()).hexdigest() == expected
 
@@ -76,3 +76,72 @@ def test_intermediate_packages_are_archived_not_live_dependencies():
         "sprint3-q1-error-threshold",
     ]:
         assert not (PACKAGE.parent / name).exists()
+
+
+def test_all_cloud_references_have_bucket_version_and_pinned_checksum():
+    metadata = json.loads((PACKAGE / "run_metadata.json").read_text())
+    catalog = {r["object_key"]: r for r in metadata["cloud_objects"]}
+    assert len(catalog) == metadata["cloud_reference_audit"]["objects"]
+    for key, record in catalog.items():
+        assert record["bucket"] == "nhom4-data"
+        assert key.startswith(record["version_prefix"])
+        assert len(record["sha256"]) == 64
+        assert int(record["sha256"], 16) >= 0
+        assert record["bytes"] >= 0
+
+    def check(value):
+        if isinstance(value, dict):
+            for child in value.values():
+                check(child)
+        elif isinstance(value, list):
+            for child in value:
+                check(child)
+        elif isinstance(value, str) and value.startswith("reports/"):
+            if value.endswith("/"):
+                assert any(key.startswith(value) for key in catalog)
+            else:
+                assert value in catalog
+
+    check(metadata)
+    for record in metadata["historical_recovery"]["files"]:
+        if record.get("recovery_source") == "git":
+            assert "object_key" not in record
+            assert record["git_path"] == record["path"]
+
+
+def test_cloud_factory_delegates_to_approved_shared_storage(monkeypatch, tmp_path):
+    import scripts.shared_data as shared
+
+    monkeypatch.setattr(final, "ROOT", tmp_path)
+    for name in ["SHARED_S3_ENDPOINT", "SHARED_S3_ACCESS_KEY", "SHARED_S3_SECRET_KEY"]:
+        monkeypatch.setenv(name, "unit-test")
+    monkeypatch.setenv("SHARED_S3_BUCKET", "nhom4-data")
+    sentinel = object()
+    monkeypatch.setattr(shared, "create_s3_client", lambda: sentinel)
+    assert final.cloud_client() is sentinel
+
+
+def test_shared_pull_rejects_corrupt_manifest_before_other_downloads(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    import scripts.shared_data as shared
+
+    calls = []
+    payload = (PACKAGE / "SHA256SUMS").read_bytes()
+    monkeypatch.setattr(final, "cloud_client", object)
+
+    def corrupt_manifest(argv, client, bucket):
+        assert bucket == "nhom4-data"
+        assert argv[0] == "pull"
+        calls.append(argv)
+        Path(argv[2]).write_bytes(payload + b"corruption-for-negative-test")
+
+    monkeypatch.setattr(shared, "run_cli", corrupt_manifest)
+    args = SimpleNamespace(
+        prefix="reports/update_policies/evaluation-20261221T150814Z/",
+        destination=tmp_path / "restored",
+        manifest_sha256=hashlib.sha256(payload).hexdigest(),
+    )
+    with pytest.raises(ValueError, match="manifest checksum mismatch"):
+        final.pull(args)
+    assert len(calls) == 1

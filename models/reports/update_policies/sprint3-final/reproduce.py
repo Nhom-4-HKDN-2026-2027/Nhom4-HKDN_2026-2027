@@ -145,47 +145,29 @@ def metrics(root):
 
 
 def pull(args):
-    import os
-
-    import boto3
-    from botocore.config import Config
+    from scripts.shared_data import run_cli
 
     if args.destination is None or args.prefix is None or args.manifest_sha256 is None:
         raise ValueError("pull requires destination, prefix and manifest-sha256")
     if not args.prefix.startswith("reports/update_policies/"):
         raise ValueError("Unexpected shared-storage prefix")
-    if os.environ["SHARED_S3_BUCKET"] != "nhom4-data":
-        raise ValueError("Unexpected bucket")
-    client = boto3.client(
-        "s3",
-        endpoint_url=os.environ["SHARED_S3_ENDPOINT"],
-        aws_access_key_id=os.environ["SHARED_S3_ACCESS_KEY"],
-        aws_secret_access_key=os.environ["SHARED_S3_SECRET_KEY"],
-        region_name=os.environ.get("SHARED_S3_REGION", "auto"),
-        config=Config(
-            request_checksum_calculation="when_required",
-            response_checksum_validation="when_required",
-        ),
-    )
+    if args.destination.exists():
+        raise FileExistsError("Restoration destination must be new")
+    client = cloud_client()
+    args.destination.mkdir(parents=True, exist_ok=False)
     prefix = args.prefix.rstrip("/") + "/"
-
-    def get(relative):
-        with client.get_object(Bucket="nhom4-data", Key=prefix + relative)["Body"] as body:
-            return body.read()
-
-    payload = get("SHA256SUMS")
+    manifest = target(args.destination, "SHA256SUMS")
+    run_cli(["pull", prefix + "SHA256SUMS", str(manifest)], client, "nhom4-data")
+    payload = manifest.read_bytes()
     if sha(payload) != args.manifest_sha256:
         raise ValueError("Root manifest checksum mismatch")
-    args.destination.mkdir(parents=True, exist_ok=False)
-    records = [(args.manifest_sha256, "SHA256SUMS")] + checksum_records(payload)
-    for digest, relative in records:
-        data = payload if relative == "SHA256SUMS" else get(relative)
-        if sha(data) != digest:
-            raise ValueError("Remote checksum mismatch: " + relative)
+    for digest, relative in checksum_records(payload):
         file = target(args.destination, relative)
-        file.parent.mkdir(parents=True, exist_ok=True)
-        with file.open("xb") as output:
-            output.write(data)
+        if file.exists():
+            raise FileExistsError("Refusing to replace a restored file")
+        run_cli(["pull", prefix + relative, str(file)], client, "nhom4-data")
+        if sha(file.read_bytes()) != digest:
+            raise ValueError("Remote checksum mismatch: " + relative)
     return {"files_restored": verify(args.destination), **metrics(args.destination)}
 
 
@@ -231,11 +213,11 @@ def restore_bytes(root, record, payload):
 
 
 def cloud_client():
-    import boto3
-    from botocore.config import Config
     from dotenv import load_dotenv
 
-    load_dotenv(override=False)
+    from scripts.shared_data import create_s3_client
+
+    load_dotenv(ROOT / ".env", override=False)
     required = (
         "SHARED_S3_ENDPOINT",
         "SHARED_S3_BUCKET",
@@ -247,19 +229,7 @@ def cloud_client():
         raise ValueError("Missing private configuration: " + ", ".join(missing))
     if os.environ["SHARED_S3_BUCKET"] != "nhom4-data":
         raise ValueError("Unexpected shared bucket")
-    return boto3.client(
-        "s3",
-        endpoint_url=os.environ["SHARED_S3_ENDPOINT"],
-        aws_access_key_id=os.environ["SHARED_S3_ACCESS_KEY"],
-        aws_secret_access_key=os.environ["SHARED_S3_SECRET_KEY"],
-        region_name=os.environ.get("SHARED_S3_REGION", "auto"),
-        config=Config(
-            connect_timeout=10,
-            read_timeout=60,
-            request_checksum_calculation="when_required",
-            response_checksum_validation="when_required",
-        ),
-    )
+    return create_s3_client()
 
 
 def read_cloud(client, record):
@@ -276,7 +246,7 @@ def migrate_one(client, root, record):
     except ClientError as error:
         if error.response["Error"]["Code"] not in {"404", "NoSuchKey", "NotFound"}:
             raise
-        # Main shared_data.py lacks no-overwrite; conditional PUT closes the HEAD/PUT race.
+        # Keep conditional PUT for archived migration compatibility; current verification never uploads.
         client.put_object(
             Bucket="nhom4-data", Key=record["object_key"], Body=payload, IfNoneMatch="*"
         )
