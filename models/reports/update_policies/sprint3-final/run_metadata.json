@@ -6688,7 +6688,7 @@
       }
     }
   ],
-  "canonical_evaluation_local_inventory_note": "458 canonical files SHA valid;one pre-existing unapproved __pycache__/reproduce.cpython-311.pyc remains protected;strict local inventory459. Use clean R2 pull for metrics.",
+  "canonical_evaluation_local_inventory_note": "458 canonical files SHA valid;one pre-existing unapproved __pycache__/reproduce.cpython-311.pyc remains protected. Physical count459;artifact verifier excludes unlisted Python runtime bytecode,no file deleted.",
   "official_Git_package": "models/reports/update_policies/sprint3-final/",
   "old_package_paths_are_historical_only": [
     "sprint3-readiness",
@@ -6713,7 +6713,6 @@
     "sha": "e86772ce7736c699ea562e311ede192d5f526a8967a87133933942584327a054",
     "target": "ce0d5a5f27ce7f59daa3ef530adf340493e628441a154e85374b1901088239f7",
     "checksum_records": "4cbeb3e55f7912168feef2502898fdba2487893daffb85855adde1ec8b6d3572",
-    "verify": "1f64583e4ef117e3a5c4a701e5820895bdf4ec835ebdca8efb8a2ef66519cae4",
     "metrics": "0862da05d1c7985bc411e6c0ac4af72e67394efe3425d8cd5be96e9758baa691"
   },
   "detailed_evidence_not_duplicated_in_Git": {
@@ -10742,9 +10741,11 @@
   "storage_wrapper_revision": {
     "functions": [
       "pull",
-      "cloud_client"
+      "cloud_client",
+      "verify"
     ],
     "implementation": "scripts/shared_data.py create_s3_client/run_cli from PR82;credentials from private environment only;metric/policy computations unchanged",
-    "old_immutable_code": "Original wrappers remain in the published_package_snapshot;current Git wrapper is not uploaded over that snapshot."
+    "old_immutable_code": "Original wrappers remain in the published_package_snapshot;current Git wrapper is not uploaded over that snapshot.",
+    "inventory_policy": "Ignore only unlisted regular __pycache__/*.pyc runtime files;verify every manifest-listed entry including bytecode;reject every other unexpected file."
   }
 }

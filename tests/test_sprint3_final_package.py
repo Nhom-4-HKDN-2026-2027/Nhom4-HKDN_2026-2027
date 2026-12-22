@@ -52,7 +52,7 @@ def test_relocated_computation_matches_frozen_archive_ast():
         for node in ast.parse((PACKAGE / "reproduce.py").read_text()).body
         if isinstance(node, (ast.FunctionDef, ast.ClassDef))
     }
-    assert len(metadata["relocated_helper_AST_sha256"]) == 17
+    assert len(metadata["relocated_helper_AST_sha256"]) == 16
     for name, expected in metadata["relocated_helper_AST_sha256"].items():
         assert hashlib.sha256(nodes[name].encode()).hexdigest() == expected
 
@@ -145,3 +145,44 @@ def test_shared_pull_rejects_corrupt_manifest_before_other_downloads(monkeypatch
     with pytest.raises(ValueError, match="manifest checksum mismatch"):
         final.pull(args)
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("unexpected", ["extra.csv", "__pycache__/unexpected.csv"])
+def test_runtime_bytecode_is_not_an_artifact_but_other_extras_fail(tmp_path, unexpected):
+    import py_compile
+    import shutil
+
+    for source in PACKAGE.iterdir():
+        if source.is_file():
+            shutil.copy2(source, tmp_path / source.name)
+    cache = tmp_path / "__pycache__/reproduce.cpython-311.pyc"
+    cache.parent.mkdir()
+    py_compile.compile(str(tmp_path / "reproduce.py"), cfile=str(cache), doraise=True)
+    assert final.verify(tmp_path) == 4
+    extra = tmp_path / unexpected
+    extra.parent.mkdir(parents=True, exist_ok=True)
+    extra.write_bytes((PACKAGE / "metrics_summary.csv").read_bytes())
+    with pytest.raises(ValueError, match="inventory differs"):
+        final.verify(tmp_path)
+
+
+def test_manifest_listed_bytecode_is_still_checksum_verified(tmp_path):
+    import py_compile
+    import shutil
+
+    for source in PACKAGE.iterdir():
+        if source.is_file():
+            shutil.copy2(source, tmp_path / source.name)
+    cache = tmp_path / "__pycache__/reproduce.cpython-311.pyc"
+    cache.parent.mkdir()
+    py_compile.compile(str(tmp_path / "reproduce.py"), cfile=str(cache), doraise=True)
+    manifest = tmp_path / "SHA256SUMS"
+    manifest.write_text(
+        manifest.read_text()
+        + hashlib.sha256(cache.read_bytes()).hexdigest()
+        + "  __pycache__/reproduce.cpython-311.pyc\n"
+    )
+    assert final.verify(tmp_path) == 5
+    cache.write_bytes(cache.read_bytes() + b"corruption-for-negative-test")
+    with pytest.raises(ValueError, match="Checksum mismatch"):
+        final.verify(tmp_path)

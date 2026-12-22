@@ -60,7 +60,21 @@ def verify(root):
     manifest = root / "SHA256SUMS"
     records = checksum_records(manifest.read_bytes())
     expected = {r for _, r in records} | {"SHA256SUMS"}
-    actual = {f.relative_to(root).as_posix() for f in root.rglob("*") if f.is_file()}
+    actual = set()
+    for file in root.rglob("*"):
+        if not file.is_file():
+            continue
+        relative = file.relative_to(root)
+        name = relative.as_posix()
+        # Imports create unlisted bytecode; listed files must always be verified.
+        runtime_cache = (
+            name not in expected
+            and "__pycache__" in relative.parts
+            and file.suffix == ".pyc"
+            and not file.is_symlink()
+        )
+        if not runtime_cache:
+            actual.add(name)
     if actual != expected:
         raise ValueError("Local inventory differs from SHA256SUMS")
     for digest, relative in records:
