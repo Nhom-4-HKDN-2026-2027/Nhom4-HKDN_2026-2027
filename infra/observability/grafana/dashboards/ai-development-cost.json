@@ -62,7 +62,156 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "RC2 offline Beijing development replay, November 2015 UTC. Both training windows have four policies and delays 0h/24h/72h. Each run uses 7,556 common prediction IDs. CPU is cumulative estimator-fit CPU for update attempts, including rejected fits; initial training is excluded. Do not add workflow/whole-attempt CPU. Attempts continue after the common forecast cutoff. Historical and new executions have different provenance; hardware/load parity is not established. Source commit: 5251184. Offline acceptance is not Registry promotion or verified Serving reload."
+        "content": "Beijing · November 2015 UTC · Four policies and Persistence share the same released labels (7,556 IDs per run at completion). Persistence predicts the current PM2.5 value one hour ahead. The dashed line is its MAE at zero training cost. CPU includes rejected update fits and excludes initial training. Offline acceptance does not verify a live reload. Source 5251184."
+      }
+    },
+    {
+      "id": 8,
+      "type": "xychart",
+      "pluginVersion": "11.6.0",
+      "title": "MAE vs cumulative fit CPU — latest matched labels (µg/m³)",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 11
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "eg6cexp5u35dsc"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "eg6cexp5u35dsc"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "WITH latest AS (\n  SELECT DISTINCT ON (policy) policy, mae, matched, retrain_cpu_seconds AS cpu, sim_time\n  FROM monitoring.policy_history\n  WHERE experiment_id = 'nov2015_ai_rc2_' || (${training_window})::text || 'd'\n    AND delay_hours = ${label_delay}\n    AND $__timeFilter(sim_time)\n  ORDER BY policy, sim_time DESC\n)\nSELECT p.cpu AS \"Cumulative fit CPU (s)\",\n       max(p.mae) FILTER (WHERE p.policy = 'No update') AS \"No update\",\n       max(p.mae) FILTER (WHERE p.policy = 'Weekly') AS \"Weekly\",\n       max(p.mae) FILTER (WHERE p.policy = 'Drift-triggered') AS \"Drift-triggered\",\n       max(p.mae) FILTER (WHERE p.policy = 'Periodic + drift') AS \"Periodic + drift\",\n       max(b.mae) AS \"Persistence\"\nFROM latest p\nJOIN latest b ON b.policy = 'Persistence' AND b.matched = p.matched AND b.sim_time = p.sim_time\nWHERE p.policy <> 'Persistence' AND p.matched > 0\nGROUP BY p.cpu ORDER BY p.cpu"
+        }
+      ],
+      "options": {
+        "mapping": "auto",
+        "series": [
+          {}
+        ],
+        "legend": {
+          "showLegend": true,
+          "placement": "bottom",
+          "displayMode": "list"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2,
+          "custom": {
+            "show": "points",
+            "pointSize": {
+              "fixed": 12
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Persistence"
+            },
+            "properties": [
+              {
+                "id": "custom.show",
+                "value": "lines"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    5
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Weekly"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "No update"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Periodic + drift"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Drift-triggered"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
       }
     },
     {
@@ -75,7 +224,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 4,
+        "y": 15,
         "w": 8,
         "h": 12
       },
@@ -101,7 +250,93 @@
             "spanNulls": false
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Persistence/"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    5
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Weekly/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^No update/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Periodic [+] drift/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Drift-triggered/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
@@ -124,7 +359,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 4,
+        "y": 15,
         "w": 8,
         "h": 12
       },
@@ -150,7 +385,93 @@
             "spanNulls": false
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Persistence/"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    5
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Weekly/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^No update/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Periodic [+] drift/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Drift-triggered/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
@@ -173,7 +494,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 4,
+        "y": 15,
         "w": 8,
         "h": 12
       },
@@ -199,7 +520,83 @@
             "spanNulls": false
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Weekly/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^No update/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Periodic [+] drift/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Drift-triggered/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Persistence/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
@@ -222,7 +619,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 16,
+        "y": 27,
         "w": 8,
         "h": 12
       },
@@ -272,7 +669,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 16,
+        "y": 27,
         "w": 8,
         "h": 12
       },
@@ -322,7 +719,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 16,
+        "y": 27,
         "w": 8,
         "h": 12
       },

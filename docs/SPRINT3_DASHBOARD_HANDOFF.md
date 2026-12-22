@@ -26,7 +26,9 @@ foreach ($window in @(90, 365)) {
 }
 
 foreach ($window in @(90, 365)) {
-    & $pythonExe -m scripts.import_policy_history --input "$rc2Root/monitoring/policy_history_${window}d.csv" --experiment-id "nov2015_ai_rc2_${window}d"
+    & $pythonExe -m scripts.build_rc2_persistence --window $window
+    if ($LASTEXITCODE -ne 0) { throw "Persistence validation failed for $window" }
+    & $pythonExe -m scripts.import_policy_history --input "logs/rc2/policy_history_${window}d.csv" --experiment-id "nov2015_ai_rc2_${window}d"
     if ($LASTEXITCODE -ne 0) { throw "Policy import failed: $window" }
     & $pythonExe -m scripts.import_ai_extended_history --input "$rc2Root/monitoring/extended_history_${window}d.csv" --experiment-id "nov2015_ai_rc2_${window}d" --training-window-days $window
     if ($LASTEXITCODE -ne 0) { throw "Extended import failed: $window" }
@@ -47,11 +49,20 @@ The two dashboards are:
 - **PM2.5 - AI Policy Quality and Fit CPU (RC2)**: November 2015 replay, both
   training windows, four policies and delays 0/24/72h. It uses the two RC2 tables.
 
+The generated policy CSV contains 10,800 rows per window. The original 8,640 rows
+are extended by 720 hourly Persistence rows per delay. Use the generated file
+even when updating an existing installation. The extended event table is unchanged.
+Persistence uses the released current-hour forecast column `y_pred_persistence`
+and zero fit CPU. The horizontal reference repeats its MAE at each policy cost
+for comparison. All four policies must agree on prediction IDs, labels, release
+times and baseline predictions for each delay. The builder checks cumulative
+matched counts and MAE at each hour before import.
+
 ## Deliverable screenshot
 
 Open `http://localhost:3000/d/ai-nov2015-rc2-quality-cost` and choose training
 window **365**, label delay **24**, UTC interval **2015-11-01 to 2015-12-01**.
-Capture MAE and cumulative update fit CPU with all four policy legends visible.
+Capture MAE vs cumulative fit CPU with all four policies and Persistence visible.
 Keep the provenance panel visible when practical. Use a real Grafana screenshot,
 not an illustration. Add it to the PR description after checking query results.
 
