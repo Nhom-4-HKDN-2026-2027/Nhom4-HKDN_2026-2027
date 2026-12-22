@@ -453,6 +453,7 @@ def test_e2e_promote_then_watchdog_slow_rollback_and_block_repromotion(tmp_path)
         candidate_version="2",
         promote=True,
         audit_file=ctx.resolved_promotion_audit(),
+        require_same_week=False,
     )
     assert prom_res.passed and prom_res.promoted
 

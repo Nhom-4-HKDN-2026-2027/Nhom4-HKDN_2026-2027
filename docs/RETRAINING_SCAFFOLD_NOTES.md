@@ -82,34 +82,33 @@ python -m retraining.cli \
 
 ### Real Docker Compose E2E Runs (MinIO + PostgreSQL + MLflow + FastAPI Serving)
 
-#### Window Comparison: 90 Days vs 365 Days Across 5 Historical 2016 Checkpoints
+#### Chronological 5-Checkpoint 2016 Replay (`365d` Window, Zero Future Data Leakage)
 
-All five 2016 checkpoints were run end-to-end on real Beijing feature data (`s3://features/pm25_hourly_features/`, `validation_window_days=7`, `label_delay_hours=0`) without relaxing any gate threshold. To ensure fair comparison, **Champion MAE** and **Persistence MAE** are evaluated on the **exact same 7-day validation week** as each checkpoint's Candidate:
+To avoid future-data leakage (such as evaluating a later-trained `@champion` on earlier months), a fresh starting `@champion` (`v60`, `365d` window) was first trained strictly on data prior to `2016-03-25T00:00:00Z` (`--as-of 2016-03-25T00:00:00Z`, `validation_window=7d`, `label_delay_hours=0`, `n=1,968`, `MAE=9.5670`, `RMSE=16.5324` vs Persistence `10.3145` / `18.1325`). All five 2016 checkpoints were then executed in strict chronological order with `scripts/verify_champion.py` re-scoring the active `@champion` on each Candidate's exact validation week (`same_week_handoff`):
 
-| Checkpoint (`--as-of` UTC) | Window | Candidate (Ver) | Candidate MAE (µg/m³) | Champion Before (Ver) | Champion MAE (Same Week) | Persistence MAE (Same Week) | Decision | CPU (s) |
+| Checkpoint (`--as-of` UTC) | Window | Candidate (Ver) | Candidate MAE / RMSE | Champion Before (Ver) | Champion Same-Week MAE / RMSE | Persistence MAE / RMSE | Decision | CPU (s) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- | :---: |
-| `2016-04-01T00:00:00Z` *(Q2 start, n=1,976)* | `90d` | v`3` | `10.7607` | v`1` | `6.1784` | `8.2252` | `rejected` *(Tier 1 Persistence)* | `5.52` |
-| `2016-04-01T00:00:00Z` *(Q2 start, n=1,976)* | **`365d`** | v`53` | **`7.9438`** | v`7` | `10.8113` *(Tier 2 ref: `4.2862`)* | `8.2252` | `rejected` *(Tier 2 Champion)* | `7.28` |
-| `2016-06-01T00:00:00Z` *(mid-year, n=1,963)* | `90d` | v`6` | `7.7504` | v`1` | `7.7504` | `7.5344` | `rejected` *(Tier 1 Persistence)* | `5.67` |
-| `2016-06-01T00:00:00Z` *(mid-year, n=1,963)* | **`365d`** | v`54` | **`7.3464`** | v`7` | `6.0858` | `7.5344` | `rejected` *(Tier 2 Champion)* | `7.05` |
-| `2016-07-01T00:00:00Z` *(Q3 start, n=1,945)* | `90d` | v`4` | `7.9040` | v`1` | `8.3728` | `7.6278` | `rejected` *(Tier 1 Persistence)* | `5.02` |
-| `2016-07-01T00:00:00Z` *(Q3 start, n=1,945)* | **`365d`** | v`55` | **`7.4487`** | v`7` | `6.1221` | `7.6278` | `rejected` *(Tier 2 Champion)* | `6.76` |
-| `2016-09-01T00:00:00Z` *(Q3 end, n=1,988)* | `90d` | v`7` | `4.2862` | v`1` | `5.5756` | `4.4542` | **`accepted`** *(v`1` $\rightarrow$ v`7`)* | `5.44` |
-| `2016-09-01T00:00:00Z` *(Q3 end, n=1,988)* | **`365d`** | v`56` | **`4.1559`** | v`7` | `4.2862` | `4.4542` | **`accepted`** *(v`7` $\rightarrow$ v`56`, Serving reloaded)* | `7.57` |
-| `2016-10-01T00:00:00Z` *(Q4 start, n=1,947)* | `90d` | v`5` | `12.3306` | v`1` | `8.8283` | `7.9466` | `rejected` *(Tier 1 Persistence)* | `5.09` |
-| `2016-10-01T00:00:00Z` *(Q4 start, n=1,947)* | **`365d`** | v`57` | **`8.4314`** | v`56` | `9.0831` | `7.9466` | `rejected` *(Tier 1 Persistence)* | `6.81` |
+| `2016-03-25T00:00:00Z` *(init < Mar 25, n=1,968)* | `365d` | v`60` | `9.5670` / `16.5324` | `None` *(bootstrap)* | `N/A` | `10.3145` / `18.1325` | **`accepted`** *(initial `@champion`)* | `7.01` |
+| `2016-04-01T00:00:00Z` *(Q2 start, n=1,976)* | `365d` | v`61` | `7.9438` / `13.5467` | v`60` | `7.9892` / `13.7813` | `8.2252` / `14.3954` | `rejected` *(Tier 2: ΔMAE `+0.57%` < `2.0%`)* | `6.51` |
+| `2016-06-01T00:00:00Z` *(mid-year, n=1,963)* | `365d` | v`62` | `7.3464` / `11.2296` | v`60` | `7.2584` / `11.0127` | `7.5344` / `11.5022` | `rejected` *(Tier 2: ΔMAE `-1.21%`, ΔRMSE `+1.97%`)* | `6.51` |
+| `2016-07-01T00:00:00Z` *(Q3 start, n=1,945)* | `365d` | v`63` | `7.4487` / `11.9417` | v`60` | `7.4457` / `11.9978` | `7.6278` / `12.5327` | `rejected` *(Tier 2: ΔMAE `-0.04%` < `2.0%`)* | `6.33` |
+| `2016-09-01T00:00:00Z` *(Q3 end, n=1,988)* | `365d` | v`64` | `4.1559` / `5.5234` | v`60` | `4.1433` / `5.5052` | `4.4542` / `5.9315` | `rejected` *(Tier 2: ΔMAE `-0.30%` < `2.0%`)* | `6.32` |
+| `2016-10-01T00:00:00Z` *(Q4 start, n=1,947)* | `365d` | v`65` | `8.4314` / `12.9828` | v`60` | `N/A` *(short-circuited at Tier 1)* | `7.9466` / `11.9381` | `rejected` *(Tier 1 Persistence)* | `6.40` |
 
 Key takeaways:
-- Switching from `90d` to `365d` **lowered Candidate MAE on all 5 checkpoints** (notably `10.7607` $\rightarrow$ `7.9438` on Apr 1 and `12.3306` $\rightarrow$ `8.4314` on Oct 1), allowing Apr 1 (`v53`), Jun 1 (`v54`), and Jul 1 (`v55`) to pass the Tier 1 Persistence Gate where all three `90d` runs failed.
-- At `2016-09-01`, `365d` Candidate `v56` (`MAE = 4.1559`, `RMSE = 5.5234`) outperformed `90d` Champion `v7` (`MAE = 4.2862`, `RMSE = 5.5971`) by **3.04% MAE** on the exact same week and was promoted to `@champion`.
-- Note on Tier 2 evaluation: `scripts/verify_champion.py` compares the Candidate's current-week MAE against the Champion's stored MLflow run MAE (`4.2862` for `v7`), which is why `v53` (`7.9438`) was rejected at Tier 2 despite outperforming `v7` (`10.8113`) when both are evaluated on the April validation week.
+- Starting strictly before `2016-03-25` (`v60`) eliminates any future-data leakage across all five checkpoints, and `scripts/verify_champion.py` (`same_week_handoff`) scores `@champion` `v60` directly on each Candidate's `handoff/validation_inputs.parquet` and `handoff/validation_predictions.csv`.
+- All four spring/summer `365d` Candidates (`v61`–`v64`) passed the Tier 1 Persistence Gate (`MAE` and `RMSE` below Persistence), while `v60` already achieved nearly identical accuracy on those weeks (within ~`1%` MAE), so Tier 2 kept `v60` as `@champion` without unnecessary churn; `v65` (`2016-10-01`) failed Tier 1 Persistence and short-circuited before loading `@champion`.
 
-MLflow Run IDs (`365d` checkpoints):
-- `2016-04-01` (`v53`): `dd4aa775cdd54d6c96bf966ae1333b10`
-- `2016-06-01` (`v54`): `b36569aef24145d1813e4846f793bd48`
-- `2016-07-01` (`v55`): `4e567be2ad8c454a96b5f892beee19e0`
-- `2016-09-01` (`v56`): `e86b5f541bda43b8990c3344f2024df9`
-- `2016-10-01` (`v57`): `29cdc7fdef9a4c31958ad2da9090cf07`
+MLflow Run IDs (chronological `365d` run):
+- `2016-03-25` (`v60`, starting `@champion`): `832b075723384911b744ad412caca419`
+- `2016-04-01` (`v61`): `5aada7506eac4c45833dd4e01bcd386a`
+- `2016-06-01` (`v62`): `34976cf7581c48c2acea878839bda84e`
+- `2016-07-01` (`v63`): `da7d0e644e6d4a5aac3c9cc432068f92`
+- `2016-09-01` (`v64`): `bc698e17f39f4d169bde68cd933199ec`
+- `2016-10-01` (`v65`): `6c50557950164c769e8eb2392b392a0e`
+
+Serving verification (`GET http://localhost:8000/health` after the 5-checkpoint sequence):
+- `{"status":"healthy","model_loaded":true,"model_name":"pm25_forecasting","model_version":"60","model_alias":"champion"}`
 
 #### End-to-End Drift-Triggered Run (`drift_event/1.0`, PR #74)
 
@@ -140,10 +139,6 @@ To avoid comparing metrics across different months (June vs September), both Cha
 | **Persistence Baseline** | `4.4542` | `5.9315` | Baseline on `2016-08-25` $\rightarrow$ `2016-09-01` |
 | **Champion v1 (old)** | `5.5756` | `7.0806` | Evaluated on the same September window |
 | **Candidate v7 (new)** | **`4.2862`** | **`5.5971`** | **23.13% lower MAE** and **20.95% lower RMSE** than v1; beats Persistence |
-
-Post-promotion Serving verification (`http://localhost:8000`, after `v56` promotion):
-
-- `GET /health`: `{"status":"healthy","model_loaded":true,"model_name":"pm25_forecasting","model_version":"56","model_alias":"champion"}`
 
 ### Remaining Follow-Up Items
 

@@ -39,6 +39,7 @@ class VerifyChampionEvaluator:
             str(self.script_path),
             "--model-name",
             config.model_name,
+            "--require-same-week",
         ]
         if candidate.version:
             cmd.extend(["--candidate-version", str(candidate.version)])

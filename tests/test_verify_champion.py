@@ -200,6 +200,7 @@ def test_promote_saves_previous_champion_before_switching_champion(tmp_path):
         candidate_version="3",
         promote=True,
         audit_file=audit_file,
+        require_same_week=False,
     )
 
     assert result.passed is True
@@ -323,6 +324,7 @@ def test_promote_dry_run_does_not_mutate_mlflow_or_write_audit(tmp_path):
         promote=True,
         dry_run=True,
         audit_file=audit_file,
+        require_same_week=False,
     )
 
     assert result.passed is True
@@ -432,3 +434,221 @@ def test_gate1_failure_display_prints_ge_operator(capsys):
     assert "11.00 >= 9.66" in captured
     assert "20.00 >= 18.62" in captured
     assert "11.00 < 9.66" not in captured
+
+
+# ---------------------------------------------------------------------------
+# 7. Kiểm chứng chấm lại @champion trên cùng tuần validation của Candidate
+# ---------------------------------------------------------------------------
+
+
+def _write_handoff_dir(
+    root_dir,
+    targets: list[float],
+    pm25_values: list[float],
+    target_times: list[str] | None = None,
+):
+    import pandas as pd
+
+    handoff_dir = root_dir / "handoff"
+    handoff_dir.mkdir(parents=True, exist_ok=True)
+    n = len(targets)
+    inputs_df = pd.DataFrame(
+        {
+            "station_id": ["beijing_Aotizhongxin"] * n,
+            "pm25_ug_m3": pm25_values,
+            "pm25_lag_1h": pm25_values,
+            "pm25_lag_3h": pm25_values,
+            "pm25_lag_24h": pm25_values,
+            "hour": [0] * n,
+            "weekday": [0] * n,
+            "month": [4] * n,
+            "temperature_c": [15.0] * n,
+            "relative_humidity_pct": [50.0] * n,
+            "wind_speed_m_s": [2.0] * n,
+            "wind_direction_deg": [90.0] * n,
+            "precipitation_mm": [0.0] * n,
+        }
+    )
+    inputs_df.to_parquet(handoff_dir / "validation_inputs.parquet", index=False)
+
+    eval_df = pd.DataFrame(
+        {
+            "station_id": ["beijing_Aotizhongxin"] * n,
+            "target_time": target_times or [f"2016-04-01T0{i}:00:00+00:00" for i in range(n)],
+            "target": targets,
+            "prediction": targets,
+            "persistence_prediction": pm25_values,
+        }
+    )
+    eval_df.to_csv(handoff_dir / "validation_predictions.csv", index=False)
+    return str(handoff_dir)
+
+
+def test_same_week_handoff_rescores_champion_instead_of_using_stale_run_mae(tmp_path):
+    """Champion có MAE cũ=4.0 trên tuần khác, nhưng khi chấm lại trên tuần Candidate MAE=10.0."""
+    import numpy as np
+
+    client = MagicMock()
+    client.get_model_version_by_alias.return_value = _make_model_version("7", "run_champ_old")
+    client.get_model_version.return_value = _make_model_version("53", "run_cand_apr")
+    client.get_run.side_effect = lambda run_id: (
+        _make_run({"mae": 4.0, "rmse": 5.0, "persistence_mae": 4.5, "persistence_rmse": 5.5})
+        if run_id == "run_champ_old"
+        else _make_run({"mae": 7.9, "rmse": 9.5, "persistence_mae": 8.2, "persistence_rmse": 10.0})
+    )
+    client.list_artifacts.return_value = [
+        SimpleNamespace(path="handoff/validation_inputs.parquet"),
+        SimpleNamespace(path="handoff/validation_predictions.csv"),
+    ]
+    client.download_artifacts.side_effect = lambda run_id, path, dst_path: _write_handoff_dir(
+        tmp_path / "dl",
+        targets=[20.0, 20.0, 20.0],
+        pm25_values=[12.0, 12.0, 12.0],
+    )
+
+    loaded_uris: list[str] = []
+
+    class _FakeChampionModel:
+        def predict(self, inputs):
+            # Champion sai số 10.0 trên tuần Candidate (dự đoán 10.0 khi target=20.0)
+            return np.full(len(inputs), 10.0)
+
+    def fake_loader(uri: str):
+        loaded_uris.append(uri)
+        return _FakeChampionModel()
+
+    result = verify_and_promote(
+        client=client,
+        model_name="pm25_forecasting",
+        candidate_version="53",
+        promote=True,
+        audit_file=tmp_path / "audit.jsonl",
+        model_loader=fake_loader,
+    )
+
+    assert loaded_uris == ["models:/pm25_forecasting/7"]
+    assert result.passed is True
+    assert result.promoted is True
+    assert result.details["champion_evaluation_mode"] == "same_week_handoff"
+    assert result.details["champion_mae"] == pytest.approx(10.0)
+    assert result.details["champion_rmse"] == pytest.approx(10.0)
+
+
+def test_same_week_handoff_rejects_when_champion_performs_better_on_candidate_week(tmp_path):
+    """Champion có MAE cũ=12.0, nhưng chấm lại trên tuần Candidate MAE=5.0 -> từ chối Candidate."""
+    import numpy as np
+
+    client = MagicMock()
+    client.get_model_version_by_alias.return_value = _make_model_version("7", "run_champ")
+    client.get_model_version.return_value = _make_model_version("54", "run_cand")
+    client.get_run.side_effect = lambda run_id: (
+        _make_run({"mae": 12.0, "rmse": 15.0, "persistence_mae": 14.0, "persistence_rmse": 17.0})
+        if run_id == "run_champ"
+        else _make_run({"mae": 7.3, "rmse": 9.0, "persistence_mae": 7.5, "persistence_rmse": 9.5})
+    )
+    client.list_artifacts.return_value = [
+        SimpleNamespace(path="handoff/validation_inputs.parquet"),
+        SimpleNamespace(path="handoff/validation_predictions.csv"),
+    ]
+    client.download_artifacts.side_effect = lambda run_id, path, dst_path: _write_handoff_dir(
+        tmp_path / "dl",
+        targets=[20.0, 20.0],
+        pm25_values=[12.0, 12.0],
+    )
+
+    class _StrongChampionModel:
+        def predict(self, inputs):
+            return np.full(len(inputs), 15.0)  # MAE = 5.0 < Candidate MAE 7.3
+
+    result = verify_and_promote(
+        client=client,
+        model_name="pm25_forecasting",
+        candidate_version="54",
+        promote=True,
+        audit_file=tmp_path / "audit.jsonl",
+        model_loader=lambda _uri: _StrongChampionModel(),
+    )
+
+    assert result.passed is False
+    assert result.promoted is False
+    assert result.gate_failed == "gate2_champion"
+    assert result.details["champion_evaluation_mode"] == "same_week_handoff"
+    assert result.details["champion_mae"] == pytest.approx(5.0)
+    client.set_registered_model_alias.assert_not_called()
+
+
+def test_missing_handoff_artifacts_rejected_by_default():
+    """Mặc định require_same_week=True: thiếu handoff artifacts -> từ chối Candidate ngay."""
+    client = MagicMock()
+    client.get_model_version_by_alias.return_value = _make_model_version("1", "run_v1")
+    client.get_model_version.return_value = _make_model_version("2", "run_v2")
+    client.get_run.side_effect = lambda run_id: (
+        _make_run({"mae": 10.0, "rmse": 12.0, "persistence_mae": 11.0, "persistence_rmse": 13.0})
+        if run_id == "run_v1"
+        else _make_run(
+            {"mae": 8.0, "rmse": 10.0, "persistence_mae": 11.0, "persistence_rmse": 13.0}
+        )
+    )
+    client.list_artifacts.return_value = []
+
+    result = verify_and_promote(
+        client=client,
+        model_name="pm25_forecasting",
+        candidate_version="2",
+        promote=True,
+    )
+
+    assert result.passed is False
+    assert result.promoted is False
+    assert result.gate_failed == "candidate_handoff_missing"
+    client.set_registered_model_alias.assert_not_called()
+
+
+def test_cli_manual_no_require_same_week_flag_allows_stored_fallback():
+    """Chạy tay với --no-require-same-week được tắt ràng buộc; mặc định vẫn từ chối."""
+    mock_client = MagicMock()
+    mock_client.get_model_version_by_alias.return_value = _make_model_version("1", "run_v1")
+    mock_client.get_model_version.return_value = _make_model_version("2", "run_v2")
+    mock_client.get_run.side_effect = lambda run_id: (
+        _make_run({"mae": 10.0, "rmse": 12.0, "persistence_mae": 11.0, "persistence_rmse": 13.0})
+        if run_id == "run_v1"
+        else _make_run(
+            {"mae": 8.0, "rmse": 10.0, "persistence_mae": 11.0, "persistence_rmse": 13.0}
+        )
+    )
+    mock_client.list_artifacts.return_value = []
+
+    with (
+        patch("scripts.verify_champion.mlflow.set_tracking_uri"),
+        patch("scripts.verify_champion.MlflowClient", return_value=mock_client),
+    ):
+        assert main(["--candidate-version", "2", "--dry-run"]) == 1
+        assert main(["--candidate-version", "2", "--dry-run", "--no-require-same-week"]) == 0
+
+
+def test_same_week_handoff_error_does_not_silently_fallback_to_stored_metrics(tmp_path):
+    client = MagicMock()
+    client.get_model_version_by_alias.return_value = _make_model_version("1", "run_v1")
+    client.get_model_version.return_value = _make_model_version("2", "run_v2")
+    client.get_run.return_value = _make_run(
+        {"mae": 8.0, "rmse": 10.0, "persistence_mae": 9.0, "persistence_rmse": 11.0}
+    )
+    client.list_artifacts.return_value = [
+        SimpleNamespace(path="handoff/validation_inputs.parquet"),
+        SimpleNamespace(path="handoff/validation_predictions.csv"),
+    ]
+    client.download_artifacts.side_effect = lambda run_id, path, dst_path: _write_handoff_dir(
+        tmp_path / "dl",
+        targets=[20.0, 20.0],
+        pm25_values=[12.0, 12.0],
+    )
+
+    result = verify_and_promote(
+        client=client,
+        model_name="pm25_forecasting",
+        candidate_version="2",
+        model_loader=MagicMock(side_effect=RuntimeError("model load failed")),
+    )
+
+    assert result.passed is False
+    assert result.gate_failed == "champion_eval_failed"

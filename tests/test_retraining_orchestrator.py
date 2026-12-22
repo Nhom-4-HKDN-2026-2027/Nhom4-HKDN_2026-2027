@@ -314,6 +314,7 @@ def test_verify_champion_evaluator_delegates_to_script():
     assert result.checks == {"verify_champion": True}
     assert any("verify_champion.py" in arg for arg in calls[0])
     assert "--candidate-version" in calls[0]
+    assert "--require-same-week" in calls[0]
     assert "--promote" not in calls[0]
 
 
