@@ -549,14 +549,24 @@ def test_end_to_end_lifecycle_promote_reject_auto_rollback_and_block_repromotion
 
     # Bước 2: v2 chỉ giảm 0.22% MAE -> bị từ chối ở Lớp 2, @champion vẫn là v1
     r2 = verify_and_promote(
-        registry, "pm25_forecasting", candidate_version="2", promote=True, audit_file=promo_audit
+        registry,
+        "pm25_forecasting",
+        candidate_version="2",
+        promote=True,
+        audit_file=promo_audit,
+        require_same_week=False,
     )
     assert not r2.passed and r2.gate_failed == "gate2_champion"
     assert registry.aliases["champion"] == "1"
 
     # Bước 3: v3 đạt chuẩn -> tự lưu @previous_champion=1 rồi thăng hạng @champion=3
     r3 = verify_and_promote(
-        registry, "pm25_forecasting", candidate_version="3", promote=True, audit_file=promo_audit
+        registry,
+        "pm25_forecasting",
+        candidate_version="3",
+        promote=True,
+        audit_file=promo_audit,
+        require_same_week=False,
     )
     assert r3.passed and r3.promoted
     assert registry.aliases["previous_champion"] == "1"

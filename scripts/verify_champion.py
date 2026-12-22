@@ -2,16 +2,23 @@ import argparse
 import json
 import os
 import sys
+import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import mlflow
+import numpy as np
+import pandas as pd
 from dotenv import load_dotenv
 from mlflow.tracking import MlflowClient
 
 REQUIRED_METRICS = ("mae", "rmse", "persistence_mae", "persistence_rmse")
+HANDOFF_ARTIFACT_DIR = "handoff"
+HANDOFF_INPUTS_FILE = "validation_inputs.parquet"
+HANDOFF_PREDICTIONS_FILE = "validation_predictions.csv"
 DEFAULT_PREVIOUS_ALIAS = "previous_champion"
 # CỜ gắn metadata để đánh dấu rollback/rejected
 TAG_ROLLBACK_REJECTED = "rollback_rejected"
@@ -70,6 +77,93 @@ def extract_metrics(client: MlflowClient, run_id: str, label: str) -> dict[str, 
         "persistence_mae": float(metrics["persistence_mae"]),
         "persistence_rmse": float(metrics["persistence_rmse"]),
         "start_time_str": format_timestamp(run.info.start_time),
+    }
+
+
+def _has_handoff_artifacts(client: MlflowClient, run_id: str) -> bool:
+    """Return True if candidate run logged handoff validation inputs and predictions."""
+    list_artifacts = getattr(client, "list_artifacts", None)
+    download_artifacts = getattr(client, "download_artifacts", None)
+    if not callable(list_artifacts) or not callable(download_artifacts):
+        return False
+    try:
+        items = list_artifacts(run_id, HANDOFF_ARTIFACT_DIR)
+    except Exception:
+        return False
+    if not isinstance(items, (list, tuple)):
+        return False
+    paths = {getattr(item, "path", "") for item in items}
+    return (
+        f"{HANDOFF_ARTIFACT_DIR}/{HANDOFF_INPUTS_FILE}" in paths
+        and f"{HANDOFF_ARTIFACT_DIR}/{HANDOFF_PREDICTIONS_FILE}" in paths
+    )
+
+
+def evaluate_champion_on_candidate_week(
+    client: MlflowClient,
+    model_name: str,
+    candidate_run_id: str,
+    champion_version: str | None = None,
+    champion_alias: str = "champion",
+    model_loader: Callable[[str], Any] | None = None,
+) -> dict[str, Any]:
+    """Re-score the current Champion model on the Candidate's exact validation week."""
+    loader = model_loader or mlflow.pyfunc.load_model
+    model_uri = (
+        f"models:/{model_name}/{champion_version}"
+        if champion_version
+        else f"models:/{model_name}@{champion_alias}"
+    )
+
+    with tempfile.TemporaryDirectory(prefix="verify-champion-handoff-") as tmpdir:
+        handoff_dir = Path(
+            client.download_artifacts(candidate_run_id, HANDOFF_ARTIFACT_DIR, tmpdir)
+        )
+        inputs_path = handoff_dir / HANDOFF_INPUTS_FILE
+        preds_path = handoff_dir / HANDOFF_PREDICTIONS_FILE
+        if not inputs_path.exists() or not preds_path.exists():
+            raise FileNotFoundError(
+                f"Thiếu artifact handoff trong Run {candidate_run_id}: {handoff_dir}"
+            )
+
+        val_inputs = pd.read_parquet(inputs_path)
+        val_eval = pd.read_csv(preds_path)
+
+    if val_inputs.empty or val_eval.empty:
+        raise ValueError(f"Dữ liệu handoff rỗng trong Run {candidate_run_id}.")
+    if len(val_inputs) != len(val_eval):
+        raise ValueError(
+            f"Số dòng handoff không khớp ({len(val_inputs)} inputs vs {len(val_eval)} predictions)."
+        )
+    if "target" not in val_eval.columns:
+        raise ValueError("Thiếu cột 'target' trong handoff/validation_predictions.csv.")
+
+    actual = pd.to_numeric(val_eval["target"], errors="raise").to_numpy(dtype=float)
+    if not np.isfinite(actual).all():
+        raise ValueError("Cột 'target' trong handoff chứa giá trị không hữu hạn.")
+
+    champion_model = loader(model_uri)
+    predictions = np.asarray(champion_model.predict(val_inputs), dtype=float).reshape(-1)
+    if len(predictions) != len(actual):
+        raise ValueError(f"Số dự đoán Champion không khớp ({len(predictions)} vs {len(actual)}).")
+    if not np.isfinite(predictions).all():
+        raise ValueError("Champion trả dự đoán NaN hoặc vô cực trên tuần validation.")
+
+    errors = predictions - actual
+    mae = float(np.abs(errors).mean())
+    rmse = float(np.sqrt(np.square(errors).mean()))
+
+    window_str = "N/A"
+    if "target_time" in val_eval.columns:
+        window_str = f"{val_eval['target_time'].min()} -> {val_eval['target_time'].max()}"
+
+    return {
+        "mae": mae,
+        "rmse": rmse,
+        "validation_samples": int(len(actual)),
+        "validation_window": window_str,
+        "model_uri": model_uri,
+        "evaluation_mode": "same_week_handoff",
     }
 
 
@@ -265,6 +359,8 @@ def verify_and_promote(
     allow_rejected: bool = False,
     dry_run: bool = False,
     audit_file: Path | None = None,
+    model_loader: Callable[[str], Any] | None = None,
+    require_same_week: bool = True,
 ) -> VerificationResult:
     """Thực thi trọn gói quy trình kiểm chứng 2 lớp và (tùy chọn) thăng hạng."""
     print(f"[*] Kiểm chứng Model: {model_name}")
@@ -284,35 +380,22 @@ def verify_and_promote(
         )
         return VerificationResult(passed=False, gate_failed="input_error", reason=msg)
 
-    # 2. Lấy thông tin Champion hiện tại
+    # 2. Lấy thông tin Champion hiện tại (chưa chấm Lớp 2 cho đến khi Candidate qua Lớp 1)
     champion_metrics: dict[str, Any] | None = None
     champion_ver_str: str | None = None
+    champion_run_id: str | None = None
     champion_created_str = "N/A"
+    has_active_champion = False
 
     try:
         champ_ver = client.get_model_version_by_alias(name=model_name, alias=champion_alias)
+        has_active_champion = True
         champion_ver_str = str(champ_ver.version)
+        champion_run_id = getattr(champ_ver, "run_id", None)
         champion_created_str = format_timestamp(champ_ver.creation_timestamp)
-        if champ_ver.run_id:
-            champion_metrics = extract_metrics(
-                client, champ_ver.run_id, f"Champion @{champion_alias}"
-            )
-            print(
-                f"[*] Đã tải Champion hiện tại: Version {champion_ver_str} "
-                f"(Tạo lúc: {champion_created_str}, Run ID: {champ_ver.run_id})"
-            )
-        else:
-            print(
-                f"[!] Cảnh báo: Model @{champion_alias} Version {champion_ver_str} "
-                "không có run_id liên kết. Hệ thống sẽ chỉ kiểm chứng Lớp 1 (Baseline Gate)."
-            )
-    except ValueError as val_ex:
-        print(f"[!] FAIL: {val_ex}")
-        return VerificationResult(
-            passed=False,
-            gate_failed="champion_metrics_missing",
-            champion_version=champion_ver_str,
-            reason=str(val_ex),
+        print(
+            f"[*] Champion hiện tại: Version {champion_ver_str} "
+            f"(Tạo lúc: {champion_created_str}, Run ID: {champion_run_id or 'N/A'})"
         )
     except Exception as ex:
         print(
@@ -403,8 +486,8 @@ def verify_and_promote(
     if candidate_created_str == "N/A":
         candidate_created_str = cand_metrics["start_time_str"]
 
-    # 4. Đánh giá tuần tự từng lớp
-    eval_res = evaluate_gates(cand_metrics, champion_metrics)
+    # 4. Đánh giá Lớp 1 (Baseline Gate) trước khi tải/chấm Champion
+    g1_res = evaluate_gates(cand_metrics, champion_metrics=None)
     champ_display = champion_ver_str or "None"
     is_registered_ver = bool(resolved_ver_str and resolved_ver_str != "Candidate")
     cand_header = (
@@ -430,23 +513,23 @@ def verify_and_promote(
     print("-" * 85)
     print("[*] ĐANG XÉT LỚP 1: So sánh Candidate với Persistence Baseline...")
 
-    mae_op = "<" if eval_res["g1_mae_pass"] else ">="
+    mae_op = "<" if g1_res["g1_mae_pass"] else ">="
     cand_mae_str = f"{cand_metrics['mae']:.2f} {mae_op} {cand_metrics['persistence_mae']:.2f}"
-    g1_mae_res = "ĐẠT (PASS)" if eval_res["g1_mae_pass"] else "KHÔNG ĐẠT"
+    g1_mae_res = "ĐẠT (PASS)" if g1_res["g1_mae_pass"] else "KHÔNG ĐẠT"
     print(
         f"{'1.1. Lớp 1: MAE < Persistence':<35} | {'Thấp hơn baseline':<20} | "
         f"{cand_mae_str:<12} | {g1_mae_res}"
     )
 
-    rmse_op = "<" if eval_res["g1_rmse_pass"] else ">="
+    rmse_op = "<" if g1_res["g1_rmse_pass"] else ">="
     cand_rmse_str = f"{cand_metrics['rmse']:.2f} {rmse_op} {cand_metrics['persistence_rmse']:.2f}"
-    g1_rmse_res = "ĐẠT (PASS)" if eval_res["g1_rmse_pass"] else "KHÔNG ĐẠT"
+    g1_rmse_res = "ĐẠT (PASS)" if g1_res["g1_rmse_pass"] else "KHÔNG ĐẠT"
     print(
         f"{'1.2. Lớp 1: RMSE < Persistence':<35} | {'Thấp hơn baseline':<20} | "
         f"{cand_rmse_str:<12} | {g1_rmse_res}"
     )
 
-    if not eval_res["g1_pass"]:
+    if not g1_res["g1_pass"]:
         print("-" * 85)
         print(
             "[!] KẾT QUẢ LỚP 1 (Baseline Gate): THẤT BẠI!\n"
@@ -465,7 +548,7 @@ def verify_and_promote(
             candidate_run_id=resolved_run_id,
             champion_version=champion_ver_str,
             reason="Candidate không vượt qua Persistence Baseline (Lớp 1).",
-            details=eval_res,
+            details=g1_res,
         )
 
     print(
@@ -474,6 +557,89 @@ def verify_and_promote(
     )
     print("-" * 85)
     print("[*] ĐANG XÉT LỚP 2: So sánh Candidate với Champion hiện tại...")
+
+    # 4b. Chấm lại Champion trên chính tuần validation của Candidate (nếu có handoff/)
+    if has_active_champion:
+        if _has_handoff_artifacts(client, resolved_run_id):
+            try:
+                champion_metrics = evaluate_champion_on_candidate_week(
+                    client=client,
+                    model_name=model_name,
+                    candidate_run_id=resolved_run_id,
+                    champion_version=champion_ver_str,
+                    champion_alias=champion_alias,
+                    model_loader=model_loader,
+                )
+                print(
+                    f"[*] Đã chấm lại Champion Version {champion_ver_str} trên cùng tuần validation "
+                    f"({champion_metrics['validation_samples']} mẫu, "
+                    f"{champion_metrics['validation_window']}): "
+                    f"MAE={champion_metrics['mae']:.4f}, RMSE={champion_metrics['rmse']:.4f}"
+                )
+            except Exception as ex:
+                msg = f"Không thể chấm lại Champion Version {champion_ver_str} trên tuần của Candidate: {ex}"
+                print(f"[!] FAIL: {msg}")
+                return VerificationResult(
+                    passed=False,
+                    gate_failed="champion_eval_failed",
+                    candidate_version=resolved_ver_str,
+                    candidate_run_id=resolved_run_id,
+                    champion_version=champion_ver_str,
+                    reason=msg,
+                )
+        elif require_same_week:
+            msg = (
+                f"Candidate Run {resolved_run_id} thiếu artifact handoff "
+                f"({HANDOFF_ARTIFACT_DIR}/{HANDOFF_INPUTS_FILE} & {HANDOFF_PREDICTIONS_FILE}) "
+                "nên không thể chấm lại Champion trên cùng tuần."
+            )
+            print(f"[!] FAIL: {msg}")
+            return VerificationResult(
+                passed=False,
+                gate_failed="candidate_handoff_missing",
+                candidate_version=resolved_ver_str,
+                candidate_run_id=resolved_run_id,
+                champion_version=champion_ver_str,
+                reason=msg,
+            )
+        elif champion_run_id:
+            print(
+                f"[!] Cảnh báo: Candidate Run {resolved_run_id} chưa có handoff artifacts; "
+                "tạm dùng metric đã lưu từ MLflow Run của Champion."
+            )
+            try:
+                champion_metrics = extract_metrics(
+                    client, champion_run_id, f"Champion @{champion_alias}"
+                )
+                champion_metrics["evaluation_mode"] = "stored_run_fallback"
+            except ValueError as val_ex:
+                print(f"[!] FAIL: {val_ex}")
+                return VerificationResult(
+                    passed=False,
+                    gate_failed="champion_metrics_missing",
+                    candidate_version=resolved_ver_str,
+                    candidate_run_id=resolved_run_id,
+                    champion_version=champion_ver_str,
+                    reason=str(val_ex),
+                )
+        else:
+            print(
+                f"[!] Cảnh báo: Model @{champion_alias} Version {champion_ver_str} "
+                "không có run_id liên kết và Candidate thiếu handoff artifacts. "
+                "Hệ thống chỉ kiểm chứng Lớp 1 (Baseline Gate)."
+            )
+
+    eval_res = evaluate_gates(cand_metrics, champion_metrics)
+    if champion_metrics is not None:
+        eval_res["champion_evaluation_mode"] = champion_metrics.get(
+            "evaluation_mode", "stored_run_fallback"
+        )
+        eval_res["champion_mae"] = champion_metrics["mae"]
+        eval_res["champion_rmse"] = champion_metrics["rmse"]
+        if "validation_window" in champion_metrics:
+            eval_res["champion_validation_window"] = champion_metrics["validation_window"]
+        if "validation_samples" in champion_metrics:
+            eval_res["champion_validation_samples"] = champion_metrics["validation_samples"]
 
     if not eval_res["g2_evaluated"]:
         print(
@@ -635,6 +801,16 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Chỉ kiểm chứng và in kế hoạch thăng hạng, không ghi thay đổi lên MLflow",
     )
+    parser.add_argument(
+        "--require-same-week",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help=(
+            "Bắt buộc Candidate run phải có handoff artifacts để chấm lại Champion trên "
+            "cùng tuần validation (mặc định bật; dùng --no-require-same-week khi chạy tay "
+            "nếu muốn fallback về metric cũ của Champion)"
+        ),
+    )
     return parser
 
 
@@ -661,6 +837,7 @@ def main(argv: list[str] | None = None) -> int:
         promote=args.promote,
         allow_rejected=args.allow_rejected,
         dry_run=args.dry_run,
+        require_same_week=args.require_same_week,
     )
     return 0 if result.passed else 1
 

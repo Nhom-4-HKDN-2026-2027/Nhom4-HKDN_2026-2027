@@ -1,0 +1,763 @@
+{
+  "id": null,
+  "uid": "ai-nov2015-rc2-quality-cost",
+  "title": "PM2.5 - AI Policy Quality and Fit CPU (RC2)",
+  "tags": [
+    "mlops",
+    "ai",
+    "offline",
+    "rc2"
+  ],
+  "timezone": "utc",
+  "schemaVersion": 40,
+  "version": 1,
+  "editable": true,
+  "refresh": "",
+  "time": {
+    "from": "2015-11-01T00:00:00Z",
+    "to": "2015-12-01T00:00:00Z"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "training_window",
+        "label": "Training window (days)",
+        "type": "custom",
+        "query": "90,365",
+        "current": {
+          "text": "365",
+          "value": "365"
+        },
+        "options": [],
+        "multi": false,
+        "includeAll": false,
+        "hide": 0
+      },
+      {
+        "name": "label_delay",
+        "label": "Additional label delay (hours)",
+        "type": "custom",
+        "query": "0,24,72",
+        "current": {
+          "text": "24",
+          "value": "24"
+        },
+        "options": [],
+        "multi": false,
+        "includeAll": false,
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "Coverage and provenance",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "Beijing · November 2015 UTC · Four policies and Persistence share the same released labels (7,556 IDs per run at completion). Persistence predicts the current PM2.5 value one hour ahead. The dashed line is its MAE at zero training cost. CPU includes rejected update fits and excludes initial training. Offline acceptance does not verify a live reload. Source 5251184."
+      }
+    },
+    {
+      "id": 8,
+      "type": "xychart",
+      "pluginVersion": "11.6.0",
+      "title": "MAE vs cumulative fit CPU — latest matched labels (µg/m³)",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 11
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "eg6cexp5u35dsc"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "eg6cexp5u35dsc"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "WITH latest AS (\n  SELECT DISTINCT ON (policy) policy, mae, matched, retrain_cpu_seconds AS cpu, sim_time\n  FROM monitoring.policy_history\n  WHERE experiment_id = 'nov2015_ai_rc2_' || (${training_window})::text || 'd'\n    AND delay_hours = ${label_delay}\n    AND $__timeFilter(sim_time)\n  ORDER BY policy, sim_time DESC\n)\nSELECT p.cpu AS \"Cumulative fit CPU (s)\",\n       max(p.mae) FILTER (WHERE p.policy = 'No update') AS \"No update\",\n       max(p.mae) FILTER (WHERE p.policy = 'Weekly') AS \"Weekly\",\n       max(p.mae) FILTER (WHERE p.policy = 'Drift-triggered') AS \"Drift-triggered\",\n       max(p.mae) FILTER (WHERE p.policy = 'Periodic + drift') AS \"Periodic + drift\",\n       max(b.mae) AS \"Persistence\"\nFROM latest p\nJOIN latest b ON b.policy = 'Persistence' AND b.matched = p.matched AND b.sim_time = p.sim_time\nWHERE p.policy <> 'Persistence' AND p.matched > 0\nGROUP BY p.cpu ORDER BY p.cpu"
+        }
+      ],
+      "options": {
+        "mapping": "auto",
+        "series": [
+          {}
+        ],
+        "legend": {
+          "showLegend": true,
+          "placement": "bottom",
+          "displayMode": "list"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2,
+          "custom": {
+            "show": "points",
+            "pointSize": {
+              "fixed": 12
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Persistence"
+            },
+            "properties": [
+              {
+                "id": "custom.show",
+                "value": "lines"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    5
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Weekly"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "No update"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Periodic + drift"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Drift-triggered"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Cumulative MAE - matched labels",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "eg6cexp5u35dsc"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 8,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "eg6cexp5u35dsc"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "time_series",
+          "rawSql": "SELECT sim_time AS \"time\",\n       mae AS value,\n       policy || ' / ' || delay_hours::text || 'h' AS metric\nFROM monitoring.policy_history\nWHERE experiment_id =\n      'nov2015_ai_rc2_' || (${training_window})::text || 'd'\n  AND delay_hours = ${label_delay}\n  AND $__timeFilter(sim_time)\nORDER BY sim_time, policy;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: ug/m3",
+          "min": 0,
+          "decimals": 3,
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Persistence/"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    5
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Weekly/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^No update/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Periodic [+] drift/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Drift-triggered/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Cumulative RMSE - matched labels",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "eg6cexp5u35dsc"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 15,
+        "w": 8,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "eg6cexp5u35dsc"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "time_series",
+          "rawSql": "SELECT sim_time AS \"time\",\n       rmse AS value,\n       policy || ' / ' || delay_hours::text || 'h' AS metric\nFROM monitoring.policy_history\nWHERE experiment_id =\n      'nov2015_ai_rc2_' || (${training_window})::text || 'd'\n  AND delay_hours = ${label_delay}\n  AND $__timeFilter(sim_time)\nORDER BY sim_time, policy;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: ug/m3",
+          "min": 0,
+          "decimals": 3,
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Persistence/"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    5
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Weekly/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^No update/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Periodic [+] drift/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Drift-triggered/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Cumulative update fit CPU",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "eg6cexp5u35dsc"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 15,
+        "w": 8,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "eg6cexp5u35dsc"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "time_series",
+          "rawSql": "SELECT sim_time AS \"time\",\n       retrain_cpu_seconds AS value,\n       policy || ' / ' || delay_hours::text || 'h' AS metric\nFROM monitoring.policy_history\nWHERE experiment_id =\n      'nov2015_ai_rc2_' || (${training_window})::text || 'd'\n  AND delay_hours = ${label_delay}\n  AND $__timeFilter(sim_time)\nORDER BY sim_time, policy;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "decimals": 3,
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Weekly/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^No update/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Periodic [+] drift/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Drift-triggered/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^Persistence/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Cumulative training attempts",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "eg6cexp5u35dsc"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 8,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "eg6cexp5u35dsc"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "time_series",
+          "rawSql": "SELECT sim_time AS \"time\", training_attempts AS value,\n                  policy AS metric\n        \nFROM monitoring.ai_extended_history\nWHERE experiment_id =\n      'nov2015_ai_rc2_' || (${training_window})::text || 'd'\n  AND training_window_days = ${training_window}\n  AND delay_hours = ${label_delay}\n  AND $__timeFilter(sim_time)\n ORDER BY sim_time, policy;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0,
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "description": "Includes accepted, rejected and failed attempts. Not a promotion count."
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Cumulative detected drift events",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "eg6cexp5u35dsc"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 27,
+        "w": 8,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "eg6cexp5u35dsc"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "time_series",
+          "rawSql": "SELECT sim_time AS \"time\", drift_events AS value,\n                  policy AS metric\n        \nFROM monitoring.ai_extended_history\nWHERE experiment_id =\n      'nov2015_ai_rc2_' || (${training_window})::text || 'd'\n  AND training_window_days = ${training_window}\n  AND delay_hours = ${label_delay}\n  AND $__timeFilter(sim_time)\n ORDER BY sim_time, policy;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0,
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "description": "Detected events may occur during cooldown and need not trigger training."
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Cumulative offline update outcomes",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "eg6cexp5u35dsc"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 27,
+        "w": 8,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "eg6cexp5u35dsc"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "time_series",
+          "rawSql": "SELECT sim_time AS \"time\", outcomes.value,\n                  policy || ' / ' || outcomes.outcome AS metric\n        FROM monitoring.ai_extended_history\n        CROSS JOIN LATERAL (\n            VALUES ('accepted', accepted_updates),\n                   ('rejected', rejected_updates),\n                   ('failed', failed_updates)\n        ) AS outcomes(outcome, value)\n        WHERE experiment_id =\n              'nov2015_ai_rc2_' || (${training_window})::text || 'd'\n          AND training_window_days = ${training_window}\n          AND delay_hours = ${label_delay}\n          AND $__timeFilter(sim_time)\n        ORDER BY sim_time, metric;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0,
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "description": "Offline acceptance is not Registry promotion or verified Serving reload."
+    }
+  ]
+}
