@@ -53,12 +53,16 @@ class MlflowRegisterModelRegistry:
         return self._client
 
     def get_champion_version(self, *, model_name: str, alias: str) -> str | None:
+        from scripts.verify_champion import is_mlflow_not_found_error
+
         client = self._get_client()
         try:
             mv = client.get_model_version_by_alias(name=model_name, alias=alias)
             return str(mv.version)
-        except Exception:
-            return None
+        except Exception as exc:
+            if is_mlflow_not_found_error(exc):
+                return None
+            raise
 
     def register_candidate(
         self,

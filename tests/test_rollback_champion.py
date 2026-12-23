@@ -495,7 +495,13 @@ class _InMemoryMlflowRegistry:
 
     def get_model_version_by_alias(self, name: str, alias: str):
         if alias not in self.aliases:
-            raise Exception(f"Alias @{alias} not found")
+            from mlflow.exceptions import MlflowException
+            from mlflow.protos.databricks_pb2 import INVALID_PARAMETER_VALUE
+
+            raise MlflowException(
+                f"Registered model alias {alias} not found.",
+                error_code=INVALID_PARAMETER_VALUE,
+            )
         return self.versions[self.aliases[alias]]
 
     def get_model_version(self, name: str, version: str):

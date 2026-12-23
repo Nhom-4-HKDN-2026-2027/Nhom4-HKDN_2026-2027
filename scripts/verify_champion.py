@@ -13,6 +13,7 @@ import mlflow
 import numpy as np
 import pandas as pd
 from dotenv import load_dotenv
+from mlflow.exceptions import MlflowException
 from mlflow.tracking import MlflowClient
 
 REQUIRED_METRICS = ("mae", "rmse", "persistence_mae", "persistence_rmse")
@@ -60,6 +61,28 @@ def format_timestamp(ts_ms: int | float | None) -> str:
 def is_version_blacklisted(model_version: Any) -> bool:
     tags = getattr(model_version, "tags", None) or {}
     return str(tags.get(TAG_ROLLBACK_REJECTED, "")).lower() == "true"
+
+
+def is_mlflow_not_found_error(exc: BaseException) -> bool:
+    """Chỉ coi là chưa có model/alias khi MLflow trả về lỗi không tìm thấy (404/not found)."""
+    if not isinstance(exc, MlflowException):
+        return False
+
+    error_code = str(getattr(exc, "error_code", "") or "")
+    if error_code == "RESOURCE_DOES_NOT_EXIST":
+        return True
+
+    get_status = getattr(exc, "get_http_status_code", None)
+    if callable(get_status) and get_status() == 404:
+        return True
+
+    # MLflow 3.x ném INVALID_PARAMETER_VALUE ("Registered model alias ... not found.")
+    # khi model đã tồn tại nhưng chưa gán alias @champion.
+    if error_code == "INVALID_PARAMETER_VALUE":
+        msg = str(exc).lower()
+        return "not found" in msg and ("alias" in msg or "registered model" in msg)
+
+    return False
 
 
 # Trích xuất 4 metrics bắt buộc từ MLflow Run; ném ValueError nếu thiếu
@@ -398,6 +421,16 @@ def verify_and_promote(
             f"(Tạo lúc: {champion_created_str}, Run ID: {champion_run_id or 'N/A'})"
         )
     except Exception as ex:
+        if not is_mlflow_not_found_error(ex):
+            msg = f"Lỗi kết nối/truy vấn MLflow khi kiểm tra @{champion_alias}: {ex}"
+            print(f"[!] FAIL: {msg}")
+            return VerificationResult(
+                passed=False,
+                gate_failed="champion_lookup_error",
+                candidate_version=str(candidate_version) if candidate_version else "Candidate",
+                candidate_run_id=candidate_run_id,
+                reason=msg,
+            )
         print(
             f"[!] Cảnh báo: Chưa tìm thấy model @{champion_alias} hiện tại ({ex}). "
             "Hệ thống sẽ chỉ kiểm chứng Lớp 1 (Baseline Gate) để khởi tạo mốc ban đầu."

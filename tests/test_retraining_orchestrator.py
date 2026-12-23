@@ -3,6 +3,7 @@ import json
 import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pandas as pd
 import pytest
@@ -414,6 +415,22 @@ def test_mlflow_register_model_registry_passes_env_and_parses_version():
     assert captured["env"]["AWS_ACCESS_KEY_ID"] == "minioadmin"
     assert captured["env"]["RUN_ID"] == "run-abc-123"
     assert captured["env"]["MODEL_URI"] == "models:/m-999"
+
+
+def test_mlflow_register_model_registry_get_champion_version_only_swallows_not_found():
+    from mlflow.exceptions import MlflowException
+    from mlflow.protos.databricks_pb2 import RESOURCE_DOES_NOT_EXIST
+
+    mock_client = MagicMock()
+    mock_client.get_model_version_by_alias.side_effect = MlflowException(
+        "Registered Model not found", error_code=RESOURCE_DOES_NOT_EXIST
+    )
+    registry = MlflowRegisterModelRegistry(client=mock_client)
+    assert registry.get_champion_version(model_name="pm25_forecasting", alias="champion") is None
+
+    mock_client.get_model_version_by_alias.side_effect = ConnectionError("MLflow down")
+    with pytest.raises(ConnectionError):
+        registry.get_champion_version(model_name="pm25_forecasting", alias="champion")
 
 
 def test_feature_table_data_provider_reads_local_csv_and_s3(tmp_path: Path):
