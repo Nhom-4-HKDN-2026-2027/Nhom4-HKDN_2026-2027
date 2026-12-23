@@ -164,10 +164,11 @@ The project uses the following technologies to build an automated data pipeline 
 |---|---|
 | Redpanda | Kafka-compatible event streaming |
 | Kafka API | Message production and consumption |
-| MinIO | Object storage for datasets |
+| MinIO | Local S3-compatible object storage for pipeline datasets and MLflow artifacts |
+| Cloudflare R2 | Shared private S3-compatible bucket (`nhom4-data`) for exchanging raw data and reports via `scripts/shared_data.py` |
 | Apache Parquet | Columnar data storage format |
-| dbt | Data transformation and feature preparation |
-| Apache Airflow | Workflow orchestration |
+| dbt + DuckDB | Data transformation, holiday/timezone calendar enrichment, and feature preparation |
+| Apache Airflow | Workflow orchestration (planned) |
 
 ### 4.3. Machine Learning and Drift Detection
 
@@ -175,9 +176,10 @@ The project uses the following technologies to build an automated data pipeline 
 |---|---|
 | Pandas | Data manipulation and analysis |
 | NumPy | Numerical computation |
+| LightGBM | PM2.5 1-hour-ahead forecasting model (`models/train.py`, default 365-day window) |
 | Scikit-learn | Machine learning algorithms and evaluation |
 | River | Online and incremental machine learning |
-| SciPy | Statistical analysis and hypothesis testing |
+| SciPy | Statistical analysis and hypothesis testing (Friedman, Holm-adjusted Wilcoxon, bootstrap CI) |
 
 ### 4.4. MLOps and Model Serving
 
@@ -214,54 +216,75 @@ Nhom4-HKDN_2026-2027/
 │   └── PULL_REQUEST_TEMPLATE.md
 │
 ├── ingest/
-│   └── Data ingestion and Kafka producer/consumer
+│   └── Multi-city ingestion (OpenAQ, Open-Meteo, Beijing, Elec2) and delayed-label replay simulator
 │
 ├── dbt/
-│   └── Data transformation and feature preparation
+│   └── DuckDB feature pipeline, timezone/holiday seeds, and MinIO Parquet export
 │
 ├── models/
-│   └── Model training and evaluation
+│   └── LightGBM training, MLflow registration, and model update policy experiments
 │
 ├── drift/
 │   └── Data drift and concept drift detection
 │
+├── retraining/
+│   └── Automated retraining workflow, 24h drift cooldown, DriftEventDispatcher, and metrics
+│
+├── watchdog/
+│   └── Two-speed automated rollback watchdog (fast-path 5xx/invalid + slow-path MAE/RMSE)
+│
 ├── serving/
-│   └── Model serving and prediction API
+│   └── FastAPI model serving, /reload endpoint, and OpenTelemetry metrics
+│
+├── scripts/
+│   └── Champion verification, rollback, R2 sync (shared_data.py), replay, and Grafana importers
+│
+├── notebooks/
+│   └── Prototype and label-free drift detection notebooks
 │
 ├── infra/
-│   └── Infrastructure and deployment configuration
+│   └── MLflow, OpenTelemetry Collector, Prometheus, and Grafana configurations/dashboards
 │
 ├── docs/
-│   └── CONTRACTS.md
+│   └── Integration contracts, storage layout, setup guides, and evaluation reports
 │
 ├── data/
 │   └── sample/
 │
 ├── tests/
-│   └── Automated tests
+│   └── Automated unit and integration tests
 │
+├── evaluate.py
 ├── README.md
 ├── CONTRIBUTING.md
 ├── docker-compose.yml
+├── docker-compose.dashboard-history.yml
 ├── pyproject.toml
 ├── requirements-dev.txt
+├── requirements-py311.lock
+├── .env.example
 ├── .pre-commit-config.yaml
 └── .gitignore
 ```
 
 ### Module Responsibilities
 
-| Directory | Responsibility |
+| Directory / File | Responsibility |
 |---|---|
-| `ingest/` | Collect and ingest data from external sources |
-| `dbt/` | Transform raw data and prepare features |
-| `models/` | Train, evaluate, and update machine learning models |
+| `ingest/` | Collect, validate, and replay data from external sources (`openaq`, `openmeteo`, historical Beijing/Elec2) |
+| `dbt/` | Transform raw data, apply city timezone/holiday calendars, and export `pm25_hourly_features` to MinIO |
+| `models/` | Train LightGBM models (`train.py`), register versions (`register_model.py`), and evaluate update policies |
 | `drift/` | Detect changes in data distributions and model behavior |
-| `serving/` | Expose model prediction services |
-| `infra/` | Manage infrastructure and deployment configurations |
-| `docs/` | Store technical documentation and integration contracts |
+| `retraining/` | Run scheduled/drift-triggered retraining with 24h cooldown, Promotion Compensation, and telemetry |
+| `watchdog/` | Monitor fast-path (5xx/invalid output) and slow-path (delayed-label MAE/RMSE) health to trigger rollbacks or drift events |
+| `serving/` | Expose FastAPI `/predict`, `/reload`, `/health`, and prediction/latency metrics |
+| `scripts/` | CLI tools for two-tier Champion verification (`verify_champion.py`), rollback (`rollback_champion.py`, `rollback_watchdog.py`), R2 sync (`shared_data.py`), replay, and Grafana dashboard imports |
+| `notebooks/` | Exploratory and prototype drift detection notebooks |
+| `infra/` | Manage Docker observability configs (OTel Collector, Prometheus, Grafana dashboards) and MLflow image |
+| `docs/` | Store integration contracts, storage layout, replay/ingestion guides, and experiment reports |
 | `data/sample/` | Store small, non-sensitive sample datasets |
-| `tests/` | Store automated tests |
+| `tests/` | Store automated unit and integration tests |
+| `evaluate.py` | Statistical comparison across policies/windows (Friedman, Holm-Wilcoxon, bootstrap CI, CPU gain) |
 
 Each module should maintain clear interfaces and avoid unnecessary dependencies on other modules.
 
@@ -399,19 +422,17 @@ Data and model artifacts must be managed carefully to support reproducibility an
 
 ### Data Management
 
-- Store only small, non-sensitive sample datasets in Git.
-- Keep large datasets and production data outside the repository.
-- Document data schemas and feature definitions.
-- Preserve relevant timestamps and data provenance.
-- Track dataset versions when preparing training and evaluation datasets.
+- Store only small, non-sensitive sample datasets, summary tables, `SHA256SUMS`, and shared storage paths in Git.
+- Keep large datasets and experiment CSV/Parquet outputs outside Git: use **local MinIO** (`raw`, `staging`, `features`, `models`, `mlflow` buckets) for the local pipeline/MLflow, and the **shared Cloudflare R2 bucket (`nhom4-data`)** via `scripts/shared_data.py` for cross-team file exchange (`raw/<source>/<month>/`, `reports/<name>/<version>/`).
+- Never overwrite existing objects on shared storage (upload a new version instead) and keep R2/MinIO secret keys only in local `.env` (never commit keys).
+- Document data schemas, provenance, and feature definitions (`docs/CONTRACTS.md`, `docs/STORAGE_LAYOUT.md`).
 
 ### Model Management
 
-- Record model parameters and evaluation metrics.
-- Keep track of model versions and training datasets.
-- Evaluate candidate models before deployment.
-- Maintain the currently approved model as the production reference.
-- Support rollback when an updated model fails validation or production checks.
+- Record model parameters, `handoff/` validation artifacts, and evaluation metrics in MLflow.
+- Keep track of model versions (`@champion`, `@previous_champion`) and training datasets.
+- Evaluate candidate models sequentially through the two-tier gate (`scripts/verify_champion.py`): Tier 1 Persistence Gate followed by Tier 2 same-week `@champion` comparison (`--require-same-week` enabled by default).
+- Support deterministic rollback (`scripts/rollback_champion.py`), `rollback_rejected` blacklisting, and Promotion Compensation when Serving reload fails.
 
 ## 10. Data and Service Contracts
 
@@ -469,10 +490,14 @@ Important documents:
 |---|---|
 | `README.md` | Project overview and setup instructions |
 | `CONTRIBUTING.md` | Development and collaboration guidelines |
-| `docs/CONTRACTS.md` | Data and service integration contracts |
+| `docs/CONTRACTS.md` | Data, feature, model, monitoring, and common evaluation set (§2.5.1) contracts |
+| `docs/STORAGE_LAYOUT.md` | Local MinIO bucket layout, dataset schemas, and shared Cloudflare R2 storage guide |
+| `docs/ingest_setup.md` | Multi-city ingestion setup (OpenAQ, Open-Meteo, Beijing) and 3-step new city guide |
 | `docs/replay_simulator.md` | Beijing & Vietnam hourly replay and delayed-label simulator guide |
-
-Additional technical documentation will be added as the project evolves.
+| `docs/RETRAINING_SCAFFOLD_NOTES.md` | Automated retraining architecture, `drift_event/1.0` integration, and chronological 2016 results |
+| `docs/SPRINT3_DASHBOARD_HANDOFF.md` | Sprint 3 policy history and AI cost Grafana dashboard import guide |
+| `docs/report_watchdog_evidence.md` | Two-speed rollback watchdog calibration and Beijing replay evidence |
+| `docs/report_model_update_policies.md` | Model update policy evaluation report |
 
 ### Historical datasets and MinIO
 
@@ -483,3 +508,20 @@ inside the configured `.venv`. This prepares the full Beijing Multi-Site dataset
 Compose does not download or upload datasets automatically.
 See [Storage layout and dataset preparation](docs/STORAGE_LAYOUT.md) for
 schemas, provenance, cached downloads and manual upload commands.
+
+### Shared data storage (Cloudflare R2)
+
+To exchange datasets and large report artifacts across the team without adding
+CSV/Parquet files to Git, configure `SHARED_S3_*` in your local `.env` (from
+`.env.example`, keeping `MINIO_ENDPOINT` and `AWS_*` unchanged for local MinIO
+and MLflow), then run:
+
+```bash
+set -a; source .env; set +a
+python scripts/shared_data.py list [prefix]
+python scripts/shared_data.py push <file> <key>   # refuses to overwrite existing keys
+python scripts/shared_data.py pull <key> <file>
+```
+
+See the **Shared data storage** section in [docs/STORAGE_LAYOUT.md](docs/STORAGE_LAYOUT.md)
+for prefix conventions (`raw/<source>/<month>/`, `reports/<name>/<version>/`) and rules.
