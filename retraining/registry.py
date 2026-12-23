@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping
 
 from retraining.config import RetrainingConfig
+from retraining.mlflow_errors import is_mlflow_not_found_error
 from retraining.types import RegisteredCandidate, TrainingArtifact
 
 DEFAULT_REGISTER_SCRIPT = Path(__file__).resolve().parent.parent / "models" / "register_model.py"
@@ -53,8 +54,6 @@ class MlflowRegisterModelRegistry:
         return self._client
 
     def get_champion_version(self, *, model_name: str, alias: str) -> str | None:
-        from scripts.verify_champion import is_mlflow_not_found_error
-
         client = self._get_client()
         try:
             mv = client.get_model_version_by_alias(name=model_name, alias=alias)
