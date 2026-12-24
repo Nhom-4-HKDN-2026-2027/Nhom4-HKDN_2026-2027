@@ -1,0 +1,143 @@
+"""Validate #89's combined table and optionally load one isolated local snapshot."""
+
+import argparse
+import hashlib
+import itertools
+import math
+import os
+import subprocess
+from pathlib import Path
+
+POLICIES = ("No update", "Weekly", "Drift-triggered", "Periodic + drift", "Error-threshold")
+QUARTERS = tuple(f"2016_q{i}" for i in range(1, 5))
+DELAYS = (0, 24, 72)
+HEADER = (
+    "Quarter",
+    "Delay",
+    "Policy",
+    "Samples",
+    "MAE",
+    "Pers. MAE",
+    "MAE gain vs. Pers.",
+    "MAE gain vs. No update",
+)
+PROJECT = "phu-s4-local"
+
+
+def parse_table(text):
+    rows = {}
+    counts = {}
+    baselines = {}
+    found = False
+    for line in text.splitlines():
+        if not line.startswith("|"):
+            if rows:
+                break
+            continue
+        cells = [c.strip().strip("`") for c in line.strip("|").split("|")]
+        if cells[:3] == ["Quarter", "Delay", "Policy"]:
+            if tuple(cells[:8]) != HEADER or cells[11:14] != [
+                "Retrains",
+                "Total CPU (s)",
+                "MAE gain / CPU (s)",
+            ]:
+                raise ValueError("Unexpected #89 table columns")
+            found = True
+            continue
+        if not found or cells[0].startswith((":", "-")):
+            continue
+        if len(cells) != 14:
+            raise ValueError("Malformed result row")
+        q, delay, policy = cells[:3]
+        if delay not in {"0h", "24h", "72h"}:
+            raise ValueError("Unexpected delay")
+        key = (q, int(delay[:-1]), policy)
+        n = int(cells[3].replace(",", ""))
+        if cells[3] not in (str(n), f"{n:,}"):
+            raise ValueError("Invalid sample count")
+        mae, pers, gain, vs_no = map(float, cells[4:8])
+        runs, cpu = int(cells[11]), float(cells[12])
+        if (
+            key in rows
+            or n <= 0
+            or n != counts.setdefault(q, n)
+            or pers != baselines.setdefault(q, pers)
+        ):
+            raise ValueError(f"Duplicate or unpaired result: {key}")
+        if (
+            not all(map(math.isfinite, (mae, pers, gain, vs_no, cpu)))
+            or min(mae, pers, runs, cpu) < 0
+        ):
+            raise ValueError(f"Invalid metrics: {key}")
+        if abs(pers - mae - gain) > 0.00016:
+            raise ValueError("Inconsistent persistence gain")
+        rows[key] = (n, mae, pers, gain, vs_no, runs, cpu)
+    if set(rows) != set(itertools.product(QUARTERS, DELAYS, POLICIES)):
+        raise ValueError("Expected exactly four quarters x three delays x five policies")
+    for (q, d, _), values in rows.items():
+        if abs(rows[q, d, "No update"][1] - values[1] - values[4]) > 0.00016:
+            raise ValueError("Inconsistent no-update gain")
+    return rows
+
+
+def load(rows, digest):
+    if os.getenv("COMPOSE_PROJECT_NAME") != PROJECT:
+        raise ValueError("Use the isolated phu-s4-local project")
+    payload = "".join(
+        "\t".join(map(str, (*key, *values, digest))) + "\n" for key, values in rows.items()
+    )
+    sql = (
+        r"""
+BEGIN;
+CREATE SCHEMA IF NOT EXISTS monitoring;
+CREATE TABLE IF NOT EXISTS monitoring.s4_quarters (
+ quarter text, delay_hours integer, policy text, samples integer,
+ mae numeric, persistence_mae numeric, gain numeric, gain_vs_static numeric,
+ retrains integer, cpu_seconds numeric, source_sha256 text,
+ PRIMARY KEY (quarter,delay_hours,policy)
+);
+SELECT 'CREATE ROLE grafana_monitor LOGIN' WHERE NOT EXISTS
+ (SELECT 1 FROM pg_roles WHERE rolname='grafana_monitor') \gexec
+\getenv password REPLAY_DB_PASSWORD
+ALTER ROLE grafana_monitor PASSWORD :'password';
+GRANT USAGE ON SCHEMA monitoring TO grafana_monitor;
+GRANT SELECT ON monitoring.s4_quarters TO grafana_monitor;
+DELETE FROM monitoring.s4_quarters;
+COPY monitoring.s4_quarters FROM STDIN;
+"""
+        + payload
+        + "\\.\nCOMMIT;\n"
+    )
+    subprocess.run(
+        [
+            "docker",
+            "compose",
+            "exec",
+            "-T",
+            "postgres",
+            "sh",
+            "-c",
+            'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"',
+        ],
+        input=sql.encode(),
+        check=True,
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("report", type=Path)
+    parser.add_argument("--load-local", action="store_true")
+    args = parser.parse_args()
+    data = args.report.read_bytes()
+    rows = parse_table(data.decode("utf-8-sig"))
+    digest = hashlib.sha256(data).hexdigest()
+    print(
+        len(rows), "runs,", sum(rows[q, 0, "Weekly"][0] for q in QUARTERS), "station-hours", digest
+    )
+    if args.load_local:
+        load(rows, digest)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,224 @@
+{
+  "uid": "s4-cpu-2016",
+  "title": "Beijing 2016 · Training CPU cost",
+  "tags": [
+    "sprint4"
+  ],
+  "timezone": "utc",
+  "schemaVersion": 40,
+  "refresh": "15s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "delay_hours",
+        "type": "custom",
+        "query": "24,0,72",
+        "current": {
+          "text": "24",
+          "value": "24"
+        },
+        "options": [
+          {
+            "text": "24",
+            "value": "24",
+            "selected": true
+          },
+          {
+            "text": "0",
+            "value": "0",
+            "selected": false
+          },
+          {
+            "text": "72",
+            "value": "72",
+            "selected": false
+          }
+        ]
+      },
+      {
+        "name": "quarter",
+        "type": "custom",
+        "query": "All,2016_q1,2016_q2,2016_q3,2016_q4",
+        "current": {
+          "text": "All",
+          "value": "All"
+        },
+        "options": [
+          {
+            "text": "All",
+            "value": "All",
+            "selected": true
+          },
+          {
+            "text": "2016_q1",
+            "value": "2016_q1",
+            "selected": false
+          },
+          {
+            "text": "2016_q2",
+            "value": "2016_q2",
+            "selected": false
+          },
+          {
+            "text": "2016_q3",
+            "value": "2016_q3",
+            "selected": false
+          },
+          {
+            "text": "2016_q4",
+            "value": "2016_q4",
+            "selected": false
+          }
+        ]
+      },
+      {
+        "name": "policy",
+        "type": "custom",
+        "query": "All,No update,Weekly,Drift-triggered,Periodic + drift,Error-threshold",
+        "current": {
+          "text": "All",
+          "value": "All"
+        },
+        "options": [
+          {
+            "text": "All",
+            "value": "All",
+            "selected": true
+          },
+          {
+            "text": "No update",
+            "value": "No update",
+            "selected": false
+          },
+          {
+            "text": "Weekly",
+            "value": "Weekly",
+            "selected": false
+          },
+          {
+            "text": "Drift-triggered",
+            "value": "Drift-triggered",
+            "selected": false
+          },
+          {
+            "text": "Periodic + drift",
+            "value": "Periodic + drift",
+            "selected": false
+          },
+          {
+            "text": "Error-threshold",
+            "value": "Error-threshold",
+            "selected": false
+          }
+        ]
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Initial + retraining CPU (seconds) · preview #89",
+      "type": "barchart",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 10
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "eg6cexp5u35dsc"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "eg6cexp5u35dsc"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT quarter, max(cpu_seconds) FILTER (WHERE policy='No update')::float8 AS \"No update\", max(cpu_seconds) FILTER (WHERE policy='Weekly')::float8 AS \"Weekly\", max(cpu_seconds) FILTER (WHERE policy='Drift-triggered')::float8 AS \"Drift-triggered\", max(cpu_seconds) FILTER (WHERE policy='Periodic + drift')::float8 AS \"Periodic + drift\", max(cpu_seconds) FILTER (WHERE policy='Error-threshold')::float8 AS \"Error-threshold\" FROM monitoring.s4_quarters WHERE delay_hours = ${delay_hours:sqlstring}::int AND (${quarter:sqlstring}='All' OR quarter=${quarter:sqlstring}) AND (${policy:sqlstring}='All' OR policy=${policy:sqlstring}) GROUP BY quarter ORDER BY quarter",
+          "format": "table"
+        }
+      ],
+      "options": {
+        "showValue": "auto",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "description": "Snapshot 5260593 uses single-station drift triggers. Revalidate after the 12-station handoff. CPU includes initial training and rejected fits."
+    },
+    {
+      "id": 2,
+      "title": "Retraining attempts",
+      "type": "barchart",
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 24,
+        "h": 10
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "eg6cexp5u35dsc"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "eg6cexp5u35dsc"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT quarter, max(retrains) FILTER (WHERE policy='No update')::float8 AS \"No update\", max(retrains) FILTER (WHERE policy='Weekly')::float8 AS \"Weekly\", max(retrains) FILTER (WHERE policy='Drift-triggered')::float8 AS \"Drift-triggered\", max(retrains) FILTER (WHERE policy='Periodic + drift')::float8 AS \"Periodic + drift\", max(retrains) FILTER (WHERE policy='Error-threshold')::float8 AS \"Error-threshold\" FROM monitoring.s4_quarters WHERE delay_hours = ${delay_hours:sqlstring}::int AND (${quarter:sqlstring}='All' OR quarter=${quarter:sqlstring}) AND (${policy:sqlstring}='All' OR policy=${policy:sqlstring}) GROUP BY quarter ORDER BY quarter",
+          "format": "table"
+        }
+      ],
+      "options": {
+        "showValue": "auto",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Quarterly evaluation · #89 snapshot",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 24,
+        "h": 10
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "eg6cexp5u35dsc"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "eg6cexp5u35dsc"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT quarter, delay_hours, policy, samples, mae, persistence_mae, gain, gain_vs_static, retrains, cpu_seconds, left(source_sha256,12) AS snapshot FROM monitoring.s4_quarters WHERE delay_hours = ${delay_hours:sqlstring}::int AND (${quarter:sqlstring}='All' OR quarter=${quarter:sqlstring}) AND (${policy:sqlstring}='All' OR policy=${policy:sqlstring}) ORDER BY quarter, policy",
+          "format": "table"
+        }
+      ],
+      "options": {
+        "showHeader": true
+      }
+    }
+  ]
+}

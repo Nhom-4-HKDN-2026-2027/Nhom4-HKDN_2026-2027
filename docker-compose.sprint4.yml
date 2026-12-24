@@ -1,0 +1,19 @@
+services:
+  postgres:
+    environment:
+      REPLAY_DB_PASSWORD: ${REPLAY_DB_PASSWORD:?Set a private local monitoring password}
+  grafana:
+    ports: !override ["127.0.0.1:13004:3000"]
+    environment:
+      REPLAY_DB_NAME: ${POSTGRES_DB:-mlflow}
+      REPLAY_DB_PASSWORD: ${REPLAY_DB_PASSWORD:?Set a private local monitoring password}
+      GF_SECURITY_ADMIN_PASSWORD: ${S4_GRAFANA_PASSWORD:?Set a private local Grafana password}
+    volumes:
+      - ./infra/observability/sprint4/dashboards:/var/lib/grafana/dashboards:ro
+  prometheus:
+    ports: !override ["127.0.0.1:19094:9090"]
+    volumes:
+      - ./infra/observability/sprint4/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/observability/sprint4/alerts.yml:/etc/prometheus/alerts.yml:ro
+  otel-collector:
+    ports: !override ["127.0.0.1:14317:4317"]

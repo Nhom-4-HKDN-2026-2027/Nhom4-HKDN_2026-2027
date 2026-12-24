@@ -1,0 +1,16 @@
+groups:
+  - name: vietnam-ingestion
+    rules:
+      - alert: VietnamIngestStale
+        expr: time() - vn_last_ingest_timestamp_seconds{environment="live"} > 7200
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Vietnam ingest older than 2 hours for {{ $labels.source }}'
+      - alert: VietnamIngestMissing
+        expr: absent(vn_last_ingest_timestamp_seconds{environment="live",source="openaq"}) or absent(vn_last_ingest_timestamp_seconds{environment="live",source="openmeteo"})
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'No Vietnam ingest telemetry for {{ $labels.source }}'

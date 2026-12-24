@@ -1,0 +1,184 @@
+# Sprint 4 monitoring · local integration
+
+This opt-in Compose overlay starts a separate PostgreSQL database, the existing
+OTel collector, Prometheus and Grafana. It provisions only the three Sprint 4
+dashboards in this local project. No main stack configuration is edited.
+Use Docker Compose 2.24.4+ for !override, Python 3.11 and requirements-dev.txt.
+Run from the root of the new worktree in PowerShell.
+
+## Local stack
+
+Set REPLAY_DB_PASSWORD and S4_GRAFANA_PASSWORD to different private values in
+the ignored .env of this worktree. Do not share that file. Keep the same project
+and credentials when reusing its volume. Do not point this at a shared database.
+Only start the named services below.
+
+~~~powershell
+$env:COMPOSE_PROJECT_NAME = 'phu-s4-local'
+$env:COMPOSE_FILE = 'docker-compose.yml;docker-compose.sprint4.yml'
+docker compose config --quiet
+docker compose up -d --wait postgres grafana
+~~~
+
+Sign in as admin on http://127.0.0.1:13004 using S4_GRAFANA_PASSWORD.
+Prometheus is at http://127.0.0.1:19094 and OTLP gRPC at 127.0.0.1:14317.
+
+## Beijing quarterly policy and CPU dashboards
+
+Use the evaluator report from PR #89 based on #88 results. For a preview before
+merge, export the exact Git blob without checking out another contributor's code.
+
+~~~powershell
+$report = Join-Path $env:TEMP 's4-quarters.md'
+git fetch origin refs/pull/89/head
+git log -1 --oneline FETCH_HEAD
+python -c "import pathlib,subprocess,sys; pathlib.Path(sys.argv[1]).write_bytes(subprocess.check_output(['git','show',sys.argv[2]+':docs/quarterly_2016_evaluation_results.md']))" $report FETCH_HEAD
+python -m scripts.import_sprint4_quarters $report
+python -m scripts.import_sprint4_quarters $report --load-local
+~~~
+
+After the final results land, rerun with docs/quarterly_2016_evaluation_results.md.
+Check provenance with Nghĩa and Quyên first. A preview is not the final K2 result.
+The importer checks a complete 4 × 3 × 5 grid and paired sample counts, baseline
+and rounded gains. It replaces only monitoring.s4_quarters transactionally in
+phu-s4-local and sets the local grafana_monitor read role password. Reloading
+the same file must still give 60 rows. Use the snapshot hash in the detail table.
+
+- /d/s4-policy-2016 shows MAE, Persistence and gain on common station-hours.
+- /d/s4-cpu-2016 shows total training CPU (initial + retraining, rejected attempts
+  included) and reported retrains. No synthetic RMSE or hourly interpolation.
+- Choose delay 0, 24 or 72 and optionally a quarter or policy. Count common
+  station-hours once per quarter. Persistence is a reference column.
+- RC2 November 2015 remains separate. After #88, verify its R2 restore independently
+  for 90d and 365d with the six manifest hashes, 8,640 base rows and 2,160 extra
+  Persistence rows per window. Do not insert these into the 2016 results.
+
+## Vietnam · kiểm tra adapter Parquet
+
+Mở [Grafana Vietnam](http://127.0.0.1:13004/d/s4-vietnam?var-environment=sample).
+Bộ lọc `environment` tách ba nguồn dữ liệu.
+
+| Chế độ | Mục đích | Kết quả cần thấy |
+|---|---|---|
+| `sample` | CSV mẫu Hà Nội và TP.HCM từ 15–21/11/2025, đổi sang Parquet | 5 panel quan trắc và dự báo. Ba panel workflow trống vì bộ mẫu không có log huấn luyện. |
+| `demo` | Sự kiện giả lập qua OpenTelemetry | 8 panel, 1 retrain, 3,5 giây CPU, 1 rollback |
+| `live` | Quan trắc và dự báo thật, log workflow riêng | Có dữ liệu sau khi nối các nguồn thật. Không điền số 0 thay cho log còn thiếu. |
+
+### Kiểm thử độc lập, không cần khóa R2 hoặc OpenAQ
+
+Chạy trong worktree sau khi bật stack. Lệnh thứ nhất chỉ dùng dữ liệu trong repo.
+Lệnh thứ hai cần Grafana, Prometheus và OTel Collector local.
+
+~~~powershell
+python -m pytest -q tests/test_sprint4_monitoring.py tests/test_sprint4_parquet.py
+python -m scripts.check_sprint4_parquet
+~~~
+
+Script tạo bảy phân vùng tạm, mô phỏng cặp request/response bằng trung bình
+PM2.5 tại giờ t và t−1 để dự báo t+1. Persistence dùng số đo tại t.
+Đây là phép thử ghép dữ liệu, không đo chất lượng model hoặc gọi Serving.
+Phép đối chiếu độc lập join theo giờ UTC thực tế, không lấy hai dòng liền kề
+khi chuỗi bị khuyết giờ. Dữ liệu gốc và file của nhóm được giữ nguyên.
+
+Kết quả mẫu đã kiểm tra gồm 815 quan trắc, 5 trạm, 791 cặp trạm–giờ đủ dữ liệu.
+Grafana trả đúng 37 chuỗi gồm 2 mốc ingest và 7 chuỗi mỗi trạm.
+Mẫu cũ nên tuổi dữ liệu lớn là bình thường. Các quy tắc cảnh báo chỉ xét live.
+Chế độ chạy một lần xuất một lượt metric. Nếu mở lại sau khi metric hết hạn,
+chạy lại lệnh và xem 15 phút gần nhất. Muốn so sánh theo thời gian, dùng exporter liên tục.
+
+### Đọc trực tiếp dữ liệu của Tường
+
+Adapter đọc `date=YYYY-MM-DD/data.parquet` trong thư mục gốc được chỉ định.
+Đã đối chiếu với hàm `write_idempotent_partitions` của nhánh
+`feat/live-vietnam-hourly-ingest` tại `5126c02`. Dùng cùng mẫu trong thư mục tạm,
+lần ghi xen kẽ một nửa số dòng cho 396 cặp, ghi đủ cho 791 cặp và ghi lại vẫn 791.
+Không cần copy code ingest vào branch monitoring.
+
+~~~powershell
+$partitions = 'data/raw/vietnam_live'
+# Chỉ kiểm tra freshness khi chưa có log dự báo
+python -m scripts.export_sprint4_live --partitions $partitions --once
+# Chạy liên tục khi có log dự báo thật, thay đường dẫn bằng file do nhóm cung cấp
+$captures = 'logs/vietnam/predict-captures.jsonl'
+python -m scripts.export_sprint4_live --partitions $partitions --captures $captures
+~~~
+
+Chỉ dùng các lệnh trên cho dữ liệu thật. Thêm `--sample` khi thử bằng bản sao lịch sử.
+Không chạy hai exporter cùng nhãn môi trường trên cùng Collector. Chỉ dùng một
+luồng model cho mỗi file. Adapter đọc cặp JSON sau từ log bên ngoài, mỗi dòng
+kết thúc bằng newline. Đây là định dạng tích hợp đề xuất, chưa xác nhận Serving
+đang lưu sẵn cặp request/response. Không lưu token hay HTTP headers.
+
+~~~json
+{"request":{"timestamp":"2026-01-02T06:00:00+07:00","features":[{"station_id":"HN","pm25_ug_m3":16}]},"response":{"status":"success","target_time":"2026-01-02T00:00:00Z","predictions":[18]}}
+~~~
+
+- Dùng 8 cột của `ingest.feature_contract.FEATURE_COLUMNS`. Ngày phân vùng theo UTC, giờ có múi giờ rõ ràng. Không lấy bản ghi tương lai. Với hàng chưa đến giờ, adapter đọc lại ở vòng sau.
+- Freshness theo nguồn là tuổi quan trắc hợp lệ mới nhất trên các trạm. OpenAQ cần PM2.5 hợp lệ, Open-Meteo cần đủ 5 trường thời tiết hợp lệ. Đây là tuổi dữ liệu, không đo thời điểm job kết thúc hay tình trạng riêng từng trạm.
+- Nhãn đến trước hoặc sau dự báo đều được ghép bằng station_id và target_time. Dự báo phải có đúng một trạm, một giá trị và chân trời một giờ. Bản ghi dự báo trùng không được tính lại.
+- Phân vùng được ghi thay thế có thể sửa nhãn cũ. Adapter trừ sai số cũ, cộng sai số mới và giữ nguyên số cặp, dự báo và Persistence gốc. Không hỗ trợ thu hồi nhãn bằng cách xóa dòng. Nếu nguồn xóa dữ liệu, dừng rồi chạy lại từ bộ file đầy đủ.
+- Adapter đọc các file thay đổi mỗi 10 giây. Nếu Parquet hỏng, sai schema, trùng khóa hoặc lệch ngày UTC, xem cảnh báo trong terminal. Những ngày hợp lệ vẫn được xử lý. Dòng JSONL chưa ghi xong được đọc ở lượt sau.
+- State lưu trong RAM cho đợt thử ngắn. Giữ đủ phân vùng và file capture khi restart. Không dùng nhiều model hoặc nhiều phiên forecast cho cùng một khóa trạm–giờ.
+
+### Nguồn JSONL và workflow
+
+
+Open /d/s4-vietnam and select demo to exercise all eight panels. Demo runs do
+not send live metric labels or touch Serving, Registry or Watchdog.
+
+~~~powershell
+python -m scripts.export_sprint4_live --demo --once
+Start-Sleep -Seconds 12
+python -m scripts.check_sprint4_local $report
+~~~
+
+For a continuous preview omit --once and stop with Ctrl+C. Use an isolated demo
+collector for integration tests. The live view needs the following two producers.
+
+1. Run python -m scripts.export_sprint4_live --feed <path-to-feed.jsonl>.
+   Use this alternative only for a normalized JSONL feed, one model per feed.
+   Each complete JSON line must use an explicit timezone. Example format only:
+
+~~~json
+{"kind":"ingest","source":"openaq","observed_at":"2026-12-26T08:00:00+07:00"}
+{"kind":"ingest","source":"openmeteo","observed_at":"2026-12-26T08:00:00+07:00"}
+{"kind":"prediction","station_id":"HN","event_time":"2026-12-26T08:00:00+07:00","target_time":"2026-12-26T09:00:00+07:00","prediction":20,"current_pm25":18}
+{"kind":"label","station_id":"HN","target_time":"2026-12-26T09:00:00+07:00","actual":21}
+~~~
+
+Use newest successfully ingested observation per source, never poll time or a
+future forecast. Confirm with Tường and Hương. PM2.5 is in µg/m³. Pair by station
+and UTC target hour, forecast horizon 1h. Persistence uses the observation known
+at prediction time. Only complete triples enter both MAEs. Reordered labels update
+the aggregates without moving the latest target backwards. Grafana plots samples
+at export time, not backdated to target time. State is in memory for this short
+pilot. Restart replays the available feed, so retain the full session and use
+stable station IDs. Conflicting duplicates are logged and skipped.
+
+2. Reuse the existing workflow follower with Nhi's run/event logs and Nguyệt's
+   committed rollback audit. Use a single writer per live model/policy and only
+   Vietnam sources in this collector. Replace placeholders with confirmed inputs.
+
+~~~powershell
+python -m scripts.export_workflow_metrics --follow --otlp-endpoint http://127.0.0.1:14317 --runs $runs --events $events --rollback-audit $audit --model-name $model --policy $policy
+~~~
+
+Workflow CPU is cumulative process CPU, distinct from offline fit CPU. Do not add
+history and live counts. Empty series mean no telemetry, not verified zero.
+
+## Alerts and checks
+
+See http://127.0.0.1:19094/alerts. VietnamIngestStale fires when age > 7200 s.
+VietnamIngestMissing covers missing live source metrics for 2 minutes, including
+when only demo is running. These rules are local; no external notifications.
+
+~~~powershell
+python -m pytest -q tests/test_sprint4_monitoring.py tests/test_sprint4_parquet.py
+docker run --rm --entrypoint /bin/promtool -v "${PWD}/infra/observability/sprint4:/rules:ro" -w /rules prom/prometheus:v3.2.1 test rules alerts.test.yml
+docker compose stop grafana prometheus otel-collector postgres
+~~~
+
+Before handoff, validate real R2, the approved #89 snapshot and live source
+timestamps, delayed labels, retrain and rollback totals against source logs.
+Capture 2016 and real Vietnam screenshots for the ClickUp task after integration.
+No demo data should be presented as production evidence.
