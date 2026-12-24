@@ -402,4 +402,3 @@ def test_run_live_ingest_cycle_handles_failures_sanitizes_and_merges_idempotentl
     lines = (tmp_path / "ingest_runs.jsonl").read_text(encoding="utf-8").splitlines()
     assert len(lines) == 3
     assert json.loads(lines[0])["run_id"] == "20261224T101000Z"
-

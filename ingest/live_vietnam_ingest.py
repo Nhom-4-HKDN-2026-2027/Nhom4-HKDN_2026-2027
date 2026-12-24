@@ -642,14 +642,16 @@ def build_live_hourly_batch(
         names=["station_id", "event_time"],
     ).to_frame(index=False)
 
-    if pm25_frames:
-        pm = pd.concat(pm25_frames, ignore_index=True)
+    non_empty_pm = [df for df in pm25_frames if not df.empty]
+    if non_empty_pm:
+        pm = pd.concat(non_empty_pm, ignore_index=True)
         pm = pm.drop_duplicates(subset=["station_id", "event_time"], keep="last")
     else:
         pm = pd.DataFrame(columns=["station_id", "event_time", "pm25_ug_m3"])
 
-    if weather_frames:
-        wx = pd.concat(weather_frames, ignore_index=True)
+    non_empty_wx = [df for df in weather_frames if not df.empty]
+    if non_empty_wx:
+        wx = pd.concat(non_empty_wx, ignore_index=True)
         wx = wx.drop_duplicates(subset=["station_id", "event_time"], keep="last")
     else:
         wx = pd.DataFrame(columns=["station_id", "event_time", *FEATURE_COLUMNS[3:]])
