@@ -93,11 +93,11 @@ To avoid future-data leakage (such as evaluating a later-trained `@champion` on 
 | `2016-06-01T00:00:00Z` *(mid-year, n=1,963)* | `365d` | v`62` | `7.3464` / `11.2296` | v`60` | `7.2584` / `11.0127` | `7.5344` / `11.5022` | `rejected` *(Tier 2: ΔMAE `-1.21%`, ΔRMSE `+1.97%`)* | `6.51` |
 | `2016-07-01T00:00:00Z` *(Q3 start, n=1,945)* | `365d` | v`63` | `7.4487` / `11.9417` | v`60` | `7.4457` / `11.9978` | `7.6278` / `12.5327` | `rejected` *(Tier 2: ΔMAE `-0.04%` < `2.0%`)* | `6.33` |
 | `2016-09-01T00:00:00Z` *(Q3 end, n=1,988)* | `365d` | v`64` | `4.1559` / `5.5234` | v`60` | `4.1433` / `5.5052` | `4.4542` / `5.9315` | `rejected` *(Tier 2: ΔMAE `-0.30%` < `2.0%`)* | `6.32` |
-| `2016-10-01T00:00:00Z` *(Q4 start, n=1,947)* | `365d` | v`65` | `8.4314` / `12.9828` | v`60` | `N/A` *(short-circuited at Tier 1)* | `7.9466` / `11.9381` | `rejected` *(Tier 1 Persistence)* | `6.40` |
+| `2016-10-01T00:00:00Z` *(Q4 start, n=1,947)* | `365d` | v`65` | `8.4314` / `12.9828` | v`60` | `7.6873` / `11.6187` *(post-hoc check only)* | `7.9466` / `11.9381` | `rejected` *(Tier 1 Persistence)* | `6.40` |
 
 Key takeaways:
 - Starting strictly before `2016-03-25` (`v60`) eliminates any future-data leakage across all five checkpoints, and `scripts/verify_champion.py` (`same_week_handoff`) scores `@champion` `v60` directly on each Candidate's `handoff/validation_inputs.parquet` and `handoff/validation_predictions.csv`.
-- All four spring/summer `365d` Candidates (`v61`–`v64`) passed the Tier 1 Persistence Gate (`MAE` and `RMSE` below Persistence), while `v60` already achieved nearly identical accuracy on those weeks (within ~`1%` MAE), so Tier 2 kept `v60` as `@champion` without unnecessary churn; `v65` (`2016-10-01`) failed Tier 1 Persistence and short-circuited before loading `@champion`.
+- All four spring/summer `365d` Candidates (`v61`–`v64`) passed the Tier 1 Persistence Gate (`MAE` and `RMSE` below Persistence), while `v60` already achieved nearly identical accuracy on those weeks (within ~`1%` MAE), so Tier 2 kept `v60` as `@champion` without unnecessary churn; `v65` (`2016-10-01`) failed Tier 1 Persistence and short-circuited before Tier 2, while post-hoc same-week scoring of `v60` on that week confirmed `v60` (`MAE=7.6873`, `RMSE=11.6187`) still outperformed both Persistence (`7.9466` / `11.9381`) and `v65` (`8.4314` / `12.9828`).
 
 MLflow Run IDs (chronological `365d` run):
 - `2016-03-25` (`v60`, starting `@champion`): `832b075723384911b744ad412caca419`

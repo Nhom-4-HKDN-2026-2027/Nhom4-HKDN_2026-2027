@@ -3,6 +3,12 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, call, patch
 
 import pytest
+from mlflow.exceptions import MlflowException
+from mlflow.protos.databricks_pb2 import (
+    INTERNAL_ERROR,
+    INVALID_PARAMETER_VALUE,
+    RESOURCE_DOES_NOT_EXIST,
+)
 
 from scripts.verify_champion import (
     TAG_PROMOTED_AT,
@@ -14,6 +20,13 @@ from scripts.verify_champion import (
     main,
     verify_and_promote,
 )
+
+
+def _no_champion_error() -> MlflowException:
+    return MlflowException(
+        "Registered model alias champion not found.",
+        error_code=INVALID_PARAMETER_VALUE,
+    )
 
 
 def _make_run(metrics: dict[str, float], start_time_ms: int = 1764374400000) -> SimpleNamespace:
@@ -54,7 +67,7 @@ def test_extract_metrics_raises_when_required_metric_missing():
 
 def test_verify_fails_when_candidate_missing_required_metrics():
     client = MagicMock()
-    client.get_model_version_by_alias.side_effect = Exception("No champion yet")
+    client.get_model_version_by_alias.side_effect = _no_champion_error()
     client.get_model_version.return_value = _make_model_version("1", "run_incomplete")
     client.get_run.return_value = _make_run({"mae": 9.0, "rmse": 17.0})
 
@@ -228,7 +241,7 @@ def test_promote_saves_previous_champion_before_switching_champion(tmp_path):
 
 def test_promote_does_not_overwrite_previous_champion_with_same_version(tmp_path):
     client = MagicMock()
-    client.get_model_version_by_alias.side_effect = Exception("No champion")
+    client.get_model_version_by_alias.side_effect = _no_champion_error()
     client.get_model_version.return_value = _make_model_version("1", "run_v1")
     client.get_run.return_value = _make_run(
         {"mae": 9.02, "rmse": 17.39, "persistence_mae": 9.66, "persistence_rmse": 18.62}
@@ -257,7 +270,7 @@ def test_promote_does_not_overwrite_previous_champion_with_same_version(tmp_path
 
 def test_blacklisted_candidate_is_blocked_by_default():
     client = MagicMock()
-    client.get_model_version_by_alias.side_effect = Exception("No champion")
+    client.get_model_version_by_alias.side_effect = _no_champion_error()
     client.get_model_version.return_value = _make_model_version(
         "4", "run_v4", tags={TAG_ROLLBACK_REJECTED: "true"}
     )
@@ -278,7 +291,7 @@ def test_blacklisted_candidate_is_blocked_by_default():
 
 def test_blacklisted_candidate_can_be_overridden_with_allow_rejected(tmp_path):
     client = MagicMock()
-    client.get_model_version_by_alias.side_effect = Exception("No champion")
+    client.get_model_version_by_alias.side_effect = _no_champion_error()
     client.get_model_version.return_value = _make_model_version(
         "4", "run_v4", tags={TAG_ROLLBACK_REJECTED: "true"}
     )
@@ -345,7 +358,7 @@ def test_verify_requires_candidate_version_or_run_id():
 
 def test_cli_main_returns_zero_on_pass_and_one_on_fail():
     mock_client = MagicMock()
-    mock_client.get_model_version_by_alias.side_effect = Exception("No champion")
+    mock_client.get_model_version_by_alias.side_effect = _no_champion_error()
     mock_client.get_model_version.return_value = _make_model_version("1", "run_v1")
     mock_client.get_run.return_value = _make_run(
         {"mae": 9.0, "rmse": 17.0, "persistence_mae": 9.66, "persistence_rmse": 18.62}
@@ -375,7 +388,7 @@ def test_cli_main_returns_zero_on_pass_and_one_on_fail():
 def test_verify_by_candidate_run_id_resolves_registered_and_unregistered_runs(tmp_path):
     """Kiểm chứng nhánh truyền --candidate-run-id (như run 0a7f3e49 của Thiện)."""
     client = MagicMock()
-    client.get_model_version_by_alias.side_effect = Exception("No champion yet")
+    client.get_model_version_by_alias.side_effect = _no_champion_error()
     client.search_model_versions.return_value = [
         _make_model_version("2", "0a7f3e49309b4f7590e01a5e61939b9c")
     ]
@@ -397,7 +410,7 @@ def test_verify_by_candidate_run_id_resolves_registered_and_unregistered_runs(tm
 
     # Trường hợp 2: Run ID chưa đăng ký version nào -> kiểm chứng vẫn PASS nhưng chưa gán alias
     client.reset_mock()
-    client.get_model_version_by_alias.side_effect = Exception("No champion yet")
+    client.get_model_version_by_alias.side_effect = _no_champion_error()
     client.search_model_versions.return_value = []
     client.get_run.return_value = _make_run(
         {"mae": 9.02, "rmse": 17.39, "persistence_mae": 9.66, "persistence_rmse": 18.62}
@@ -417,7 +430,7 @@ def test_verify_by_candidate_run_id_resolves_registered_and_unregistered_runs(tm
 
 def test_gate1_failure_display_prints_ge_operator(capsys):
     client = MagicMock()
-    client.get_model_version_by_alias.side_effect = Exception("No champion")
+    client.get_model_version_by_alias.side_effect = _no_champion_error()
     client.get_model_version.return_value = _make_model_version("1", "run_bad")
     client.get_run.return_value = _make_run(
         {"mae": 11.0, "rmse": 20.0, "persistence_mae": 9.66, "persistence_rmse": 18.62}
@@ -652,3 +665,63 @@ def test_same_week_handoff_error_does_not_silently_fallback_to_stored_metrics(tm
 
     assert result.passed is False
     assert result.gate_failed == "champion_eval_failed"
+
+
+# ---------------------------------------------------------------------------
+# 8. Kiểm chứng chỉ coi là chưa có @champion khi MLflow trả về lỗi không tìm thấy
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        ConnectionError("Connection refused to MLflow tracking server"),
+        MlflowException("MLflow internal server error", error_code=INTERNAL_ERROR),
+        MlflowException("Invalid parameter value", error_code=INVALID_PARAMETER_VALUE),
+    ],
+)
+def test_mlflow_lookup_errors_stop_instead_of_bootstrapping(error):
+    """Lỗi kết nối / lỗi nội bộ MLflow phải DỪNG, không được coi như chưa có @champion."""
+    client = MagicMock()
+    client.get_model_version_by_alias.side_effect = error
+    client.get_model_version.return_value = _make_model_version("2", "run_v2")
+    client.get_run.return_value = _make_run(
+        {"mae": 8.0, "rmse": 10.0, "persistence_mae": 11.0, "persistence_rmse": 13.0}
+    )
+
+    result = verify_and_promote(
+        client=client,
+        model_name="pm25_forecasting",
+        candidate_version="2",
+        promote=True,
+    )
+
+    assert result.passed is False
+    assert result.promoted is False
+    assert result.gate_failed == "champion_lookup_error"
+    client.set_registered_model_alias.assert_not_called()
+
+
+def test_mlflow_resource_does_not_exist_allows_initial_bootstrap(tmp_path):
+    """Khi model chưa đăng ký lần nào (RESOURCE_DOES_NOT_EXIST), cho phép bootstrap qua Lớp 1."""
+    client = MagicMock()
+    client.get_model_version_by_alias.side_effect = MlflowException(
+        "Registered Model with name=pm25_forecasting not found",
+        error_code=RESOURCE_DOES_NOT_EXIST,
+    )
+    client.get_model_version.return_value = _make_model_version("1", "run_v1")
+    client.get_run.return_value = _make_run(
+        {"mae": 9.0, "rmse": 17.0, "persistence_mae": 9.66, "persistence_rmse": 18.62}
+    )
+
+    result = verify_and_promote(
+        client=client,
+        model_name="pm25_forecasting",
+        candidate_version="1",
+        promote=True,
+        audit_file=tmp_path / "promotion_audit.jsonl",
+    )
+
+    assert result.passed is True
+    assert result.promoted is True
+    assert result.gate_failed is None
