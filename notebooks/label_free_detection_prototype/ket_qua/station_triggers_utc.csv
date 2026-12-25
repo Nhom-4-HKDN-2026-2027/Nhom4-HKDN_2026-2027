@@ -1,0 +1,29 @@
+﻿station,tick,event_id,detected_at_local,detected_at_utc,available_at_utc,ks_fraction,severity,stations_alarming_same_tick,global_status,global_opportunity_id
+Aotizhongxin,144,beijing-aotizhongxin:ks_harmonic_neff_k2:w0144,2016-01-02T23:00:00+08:00,2016-01-02T15:00:00Z,2016-01-02T16:00:00Z,0.4545,low,4,global_opportunity,global:w0144
+Changping,144,beijing-changping:ks_harmonic_neff_k2:w0144,2016-01-02T23:00:00+08:00,2016-01-02T15:00:00Z,2016-01-02T16:00:00Z,0.3636,low,4,global_opportunity,global:w0144
+Huairou,144,beijing-huairou:ks_harmonic_neff_k2:w0144,2016-01-02T23:00:00+08:00,2016-01-02T15:00:00Z,2016-01-02T16:00:00Z,0.3636,low,4,global_opportunity,global:w0144
+Nongzhanguan,144,beijing-nongzhanguan:ks_harmonic_neff_k2:w0144,2016-01-02T23:00:00+08:00,2016-01-02T15:00:00Z,2016-01-02T16:00:00Z,0.4545,low,4,global_opportunity,global:w0144
+Aotizhongxin,149,beijing-aotizhongxin:ks_harmonic_neff_k2:w0149,2016-02-06T23:00:00+08:00,2016-02-06T15:00:00Z,2016-02-06T16:00:00Z,0.5455,low,11,global_opportunity,global:w0149
+Changping,149,beijing-changping:ks_harmonic_neff_k2:w0149,2016-02-06T23:00:00+08:00,2016-02-06T15:00:00Z,2016-02-06T16:00:00Z,0.4545,low,11,global_opportunity,global:w0149
+Dingling,149,beijing-dingling:ks_harmonic_neff_k2:w0149,2016-02-06T23:00:00+08:00,2016-02-06T15:00:00Z,2016-02-06T16:00:00Z,0.4545,low,11,global_opportunity,global:w0149
+Dongsi,149,beijing-dongsi:ks_harmonic_neff_k2:w0149,2016-02-06T23:00:00+08:00,2016-02-06T15:00:00Z,2016-02-06T16:00:00Z,0.4545,low,11,global_opportunity,global:w0149
+Gucheng,149,beijing-gucheng:ks_harmonic_neff_k2:w0149,2016-02-06T23:00:00+08:00,2016-02-06T15:00:00Z,2016-02-06T16:00:00Z,0.3636,low,11,global_opportunity,global:w0149
+Huairou,149,beijing-huairou:ks_harmonic_neff_k2:w0149,2016-02-06T23:00:00+08:00,2016-02-06T15:00:00Z,2016-02-06T16:00:00Z,0.5455,low,11,global_opportunity,global:w0149
+Nongzhanguan,149,beijing-nongzhanguan:ks_harmonic_neff_k2:w0149,2016-02-06T23:00:00+08:00,2016-02-06T15:00:00Z,2016-02-06T16:00:00Z,0.5455,low,11,global_opportunity,global:w0149
+Shunyi,149,beijing-shunyi:ks_harmonic_neff_k2:w0149,2016-02-06T23:00:00+08:00,2016-02-06T15:00:00Z,2016-02-06T16:00:00Z,0.4545,low,11,global_opportunity,global:w0149
+Tiantan,149,beijing-tiantan:ks_harmonic_neff_k2:w0149,2016-02-06T23:00:00+08:00,2016-02-06T15:00:00Z,2016-02-06T16:00:00Z,0.3636,low,11,global_opportunity,global:w0149
+Wanliu,149,beijing-wanliu:ks_harmonic_neff_k2:w0149,2016-02-06T23:00:00+08:00,2016-02-06T15:00:00Z,2016-02-06T16:00:00Z,0.6364,low,11,global_opportunity,global:w0149
+Wanshouxigong,149,beijing-wanshouxigong:ks_harmonic_neff_k2:w0149,2016-02-06T23:00:00+08:00,2016-02-06T15:00:00Z,2016-02-06T16:00:00Z,0.5455,low,11,global_opportunity,global:w0149
+Guanyuan,151,beijing-guanyuan:ks_harmonic_neff_k2:w0151,2016-02-20T23:00:00+08:00,2016-02-20T15:00:00Z,2016-02-20T16:00:00Z,0.6364,low,12,absorbed_in_global_episode (same_episode),global:w0149
+Huairou,157,beijing-huairou:ks_harmonic_neff_k2:w0157,2016-04-02T23:00:00+08:00,2016-04-02T15:00:00Z,2016-04-02T16:00:00Z,0.3636,low,1,local_only (chỉ 1/12 trạm báo < 3),
+Gucheng,158,beijing-gucheng:ks_harmonic_neff_k2:w0158,2016-04-09T23:00:00+08:00,2016-04-09T15:00:00Z,2016-04-09T16:00:00Z,0.3636,low,1,local_only (chỉ 1/12 trạm báo < 3),
+Aotizhongxin,159,beijing-aotizhongxin:ks_harmonic_neff_k2:w0159,2016-04-16T23:00:00+08:00,2016-04-16T15:00:00Z,2016-04-16T16:00:00Z,0.3636,low,4,global_opportunity,global:w0159
+Changping,159,beijing-changping:ks_harmonic_neff_k2:w0159,2016-04-16T23:00:00+08:00,2016-04-16T15:00:00Z,2016-04-16T16:00:00Z,0.3636,low,4,global_opportunity,global:w0159
+Aotizhongxin,164,beijing-aotizhongxin:ks_harmonic_neff_k2:w0164,2016-05-21T23:00:00+08:00,2016-05-21T15:00:00Z,2016-05-21T16:00:00Z,0.3636,low,1,local_only (chỉ 1/12 trạm báo < 3),
+Aotizhongxin,169,beijing-aotizhongxin:ks_harmonic_neff_k2:w0169,2016-06-25T23:00:00+08:00,2016-06-25T15:00:00Z,2016-06-25T16:00:00Z,0.3636,low,1,local_only (chỉ 1/12 trạm báo < 3),
+Gucheng,171,beijing-gucheng:ks_harmonic_neff_k2:w0171,2016-07-09T23:00:00+08:00,2016-07-09T15:00:00Z,2016-07-09T16:00:00Z,0.3636,low,3,global_opportunity,global:w0171
+Wanshouxigong,171,beijing-wanshouxigong:ks_harmonic_neff_k2:w0171,2016-07-09T23:00:00+08:00,2016-07-09T15:00:00Z,2016-07-09T16:00:00Z,0.3636,low,3,global_opportunity,global:w0171
+Dingling,172,beijing-dingling:ks_harmonic_neff_k2:w0172,2016-07-16T23:00:00+08:00,2016-07-16T15:00:00Z,2016-07-16T16:00:00Z,0.3636,low,2,local_only (chỉ 2/12 trạm báo < 3),
+Aotizhongxin,175,beijing-aotizhongxin:ks_harmonic_neff_k2:w0175,2016-08-06T23:00:00+08:00,2016-08-06T15:00:00Z,2016-08-06T16:00:00Z,0.3636,low,1,local_only (chỉ 1/12 trạm báo < 3),
+Gucheng,177,beijing-gucheng:ks_harmonic_neff_k2:w0177,2016-08-20T23:00:00+08:00,2016-08-20T15:00:00Z,2016-08-20T16:00:00Z,0.3636,low,2,local_only (chỉ 2/12 trạm báo < 3),
+Dingling,182,beijing-dingling:ks_harmonic_neff_k2:w0182,2016-09-24T23:00:00+08:00,2016-09-24T15:00:00Z,2016-09-24T16:00:00Z,0.3636,low,1,local_only (chỉ 1/12 trạm báo < 3),
