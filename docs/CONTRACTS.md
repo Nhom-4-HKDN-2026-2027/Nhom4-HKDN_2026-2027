@@ -512,18 +512,22 @@ policy history dashboard and a shared time window.
 
 | Field / Path             | Data type | Description                                                                                 |
 | :----------------------- | :-------- | :------------------------------------------------------------------------------------------ |
-| `schema_version`         | STRING    | `"drift_event/1.0"`                                                                         |
+| `timestamp`         | TIMESTAMP   | `"Detection time in UTC (YYYY-MM-DDTHH:MM:SSZ), converted from detected_at.time"`                                                                         |
+| `trigger_retraining`         | BOOLEAN    | `"Top-level copy of retrain.trigger"`                                                                         |
+| `schema_version`               | STRING    | 	"drift_event/1.0`                             |
 | `event_id`               | STRING    | Deterministic window ID: `<dataset>:<detector>:w<window_index>`                             |
-| `dataset`, `detector`    | STRING    | Dataset name (e.g., `Beijing`) and detector identifier (e.g., `ks_harmonic_neff`)           |
-| `detected_at.time`       | TIMESTAMP | ISO-8601 end-of-window timestamp (`window.end_time`); mapped to `RetrainingRequest.requested_at` (naive timestamps normalized to UTC) |
+| `dataset`, `detector`,`station`    | STRING    | 	Dataset name (e.g. Beijing-Aotizhongxin), station and detector ID (e.g. ks_harmonic_neff_k2)           |
+  | `detected_at.idx`               | 	INTEGER   | DEqual to window.end_idx                             |
+| `detected_at.time`       | TIMESTAMP | Time of the last sample in the window, Asia/Shanghai local time with no offset |
 | `window`                 | OBJECT    | `index`, `start_idx`, `end_idx`, `start_time`, `end_time`                                   |
 | `reference`, `signal`    | OBJECT    | Reference window config and detector score/threshold metadata                               |
-| `drifted_features`       | ARRAY     | Feature names exceeding per-feature `alpha`                                                 |
-| `severity`               | STRING    | `"low"`, `"medium"`, or `"high"`                                                            |
+| `drifted_features`       | ARRAY     | 	Features with p-value below `alpha`                                                 |
+| `severity`               | STRING    | `"high"` if the fraction is >= 0.8, `"medium"` if >= 0.65, otherwise `"low"`                                                            |
 | `episode`                | OBJECT    | Consecutive drift alert episode (`id`, `is_start`)                                          |
 | `retrain.trigger`        | BOOLEAN   | Whether MLOps should initiate retraining (`true`/`false`); mapped to `trigger_retraining`   |
 | `retrain.suppressed_by`  | STRING?   | `null`, `"same_episode"`, or `"cooldown"` (`cooldown_windows` recorded alongside)           |
-
+| `retrain.cooldown_windows`  | INTEGER   | 	Detector cooldown, in windows
+           |
 **Legacy / Watchdog flat fields (also accepted by `RetrainingRequest.from_drift_event()`):**
 
 | Field                  | Data type | Description                                                                           |
