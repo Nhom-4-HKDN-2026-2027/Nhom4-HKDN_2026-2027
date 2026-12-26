@@ -15075,7 +15075,8 @@
     "commands": [
       "python -m scripts.build_rc2_persistence --window 90",
       "python -m scripts.build_rc2_persistence --window 365"
-    ]
+    ],
+    "scope_note": "Earlier six-object evidence covers only the Persistence and monitoring dashboard input subset; it is superseded by rc2_full_recovery, which verifies all 54 files."
   },
   "new_k2_runs": 24,
   "reused_compatible_runs": 36,
@@ -15139,5 +15140,438 @@
     "bytes": 2110957014,
     "root_manifest_key": "reports/update_policies/sprint3-final-k2-all12-20261226T134310Z/SHA256SUMS",
     "root_manifest_sha256": "1ab7ae6fb971d20d0c0f9dbb1dc4d97f8b4042e696588e6cb26ecd28cfcfe4bb"
+  },
+  "rc2_full_recovery": {
+    "status": "PASS_FOR_NOVEMBER_PACKAGE; JANUARY_DASHBOARD_INPUT_BLOCKED",
+    "bucket": "nhom4-data",
+    "prefix": "reports/update_policies/v1.1.0-rc.2/",
+    "manifest_entries": 53,
+    "package_files_including_manifest": 54,
+    "r2_objects": 48,
+    "git_payload_files": 5,
+    "manifest_sha256": "27b22fc02dc4059ff0f63a0a1f0a4ab0f76c6e300ff71cbdf310372e8415100c",
+    "manifest_bytes": 5257,
+    "total_package_bytes": 40265625,
+    "clean_restore_path": "HKDN_Task2_Sprint3_work/rc2-full-recovery-20261226",
+    "verification": "All 53 manifest entries and manifest SHA256SUMS verified; source split is 48 R2 + 5 Git payloads; clean restored inventory is 54/54.",
+    "metric_only_reproduction": {
+      "90d": "PASS; metrics_by_run.csv and metrics_summary.csv exact, max numeric delta 0",
+      "365d": "PASS; metrics_by_run.csv and metrics_summary.csv exact, max numeric delta 0",
+      "model_fits": 0
+    },
+    "monitoring": {
+      "policy_history_rows_per_window": 8640,
+      "extended_history_rows_per_window": 8640,
+      "persistence_output_rows_per_window": 10800,
+      "strict_validation": "PASS for 90d and 365d",
+      "extended_history_importer_dry_run": "PASS for 90d and 365d; 8640 rows and 12 runs each",
+      "database_or_grafana_writes": 0
+    },
+    "lineage_limit": "RC2 provenance retains original reconciliation notes: 19 new, 4 original P011, 1 reconstructed P012; original P010 predictions were not recovered in the release lineage.",
+    "files": [
+      {
+        "path": "README.md",
+        "source": "r2",
+        "bytes": 6899,
+        "sha256": "0049a7797a31fec5e345be7c34e49e6475cb05ab65d257359c0f5bc7f8731b41",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/README.md"
+      },
+      {
+        "path": "beijing/365d/development_drift_points.csv",
+        "source": "r2",
+        "bytes": 27242,
+        "sha256": "de166fd155a078cdc7e526a36a1a25c21644f58920769be4b9f69bb97d250610",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/beijing/365d/development_drift_points.csv"
+      },
+      {
+        "path": "beijing/365d/development_metrics.csv",
+        "source": "r2",
+        "bytes": 13130,
+        "sha256": "a4fbf88be8d4acb0b96b508612dc84bbfb5ac570ebff0a8402169472ee9baa87",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/beijing/365d/development_metrics.csv"
+      },
+      {
+        "path": "beijing/365d/development_predictions.csv",
+        "source": "r2",
+        "bytes": 17005937,
+        "sha256": "fda80eb8354143c245f533397c9a38bea355b76045bf3f2888265ef8d1ba93a3",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/beijing/365d/development_predictions.csv"
+      },
+      {
+        "path": "beijing/365d/development_runs.csv",
+        "source": "r2",
+        "bytes": 1244,
+        "sha256": "32dd539c6fa56903f83e333c5b2af1a162484675166dece46eb64f23abe3ca13",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/beijing/365d/development_runs.csv"
+      },
+      {
+        "path": "beijing/365d/development_training_diagnostics.csv",
+        "source": "r2",
+        "bytes": 39111,
+        "sha256": "826aacf75aefea56711e0a547e89b7b4f9b526cb6bff4e24102dc1c2545cf46d",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/beijing/365d/development_training_diagnostics.csv"
+      },
+      {
+        "path": "beijing/365d/evaluator/evaluator.log",
+        "source": "r2",
+        "bytes": 6171,
+        "sha256": "89fe0ef5c9f7b8b6e5ae178c41422d4399a3c683463047a8ea3d2ea2967e23c1",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/beijing/365d/evaluator/evaluator.log"
+      },
+      {
+        "path": "beijing/365d/evaluator/metrics_by_run.csv",
+        "source": "r2",
+        "bytes": 3085,
+        "sha256": "87ea7dd5db49eda84c63b891c4873b9bc10b2737a7ecdecd32b66c73169bf808",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/beijing/365d/evaluator/metrics_by_run.csv"
+      },
+      {
+        "path": "beijing/365d/evaluator/metrics_summary.csv",
+        "source": "git",
+        "bytes": 2486,
+        "sha256": "2833a2dc6005809e34acaccad04c8fa806411f6e29931ce133b481208909ee67",
+        "git_path": "models/reports/update_policies/v1.1.0-rc.2/beijing/365d/evaluator/metrics_summary.csv",
+        "source_commit_sha": "585692022947d6b3721bde0fa5ce2a31d79f24bc"
+      },
+      {
+        "path": "beijing/365d/retraining_events.csv",
+        "source": "r2",
+        "bytes": 48001,
+        "sha256": "4e3fbcaeaed5cbe554157f9a862f873f94c6c03e8e3bf059b827b1e291bf1fe5",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/beijing/365d/retraining_events.csv"
+      },
+      {
+        "path": "beijing/365d/run_metadata.json",
+        "source": "git",
+        "bytes": 55884,
+        "sha256": "6a18a276b53f05f5ea4aff3878295c548972c6b0e9132788f94bb7be173f3ee4",
+        "git_path": "models/reports/update_policies/v1.1.0-rc.2/beijing/365d/run_metadata.json",
+        "source_commit_sha": "585692022947d6b3721bde0fa5ce2a31d79f24bc"
+      },
+      {
+        "path": "beijing/90d/development_drift_points.csv",
+        "source": "r2",
+        "bytes": 26099,
+        "sha256": "e48298217711c5682c64a05bb1161d8faf584dd785a20b9bba91bd8718a040a9",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/beijing/90d/development_drift_points.csv"
+      },
+      {
+        "path": "beijing/90d/development_metrics.csv",
+        "source": "r2",
+        "bytes": 13113,
+        "sha256": "2bdecd72cf2e0c6d1e09d3c04a7b8c5289f667b6d999ab97e429b656a32730a4",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/beijing/90d/development_metrics.csv"
+      },
+      {
+        "path": "beijing/90d/development_predictions.csv",
+        "source": "r2",
+        "bytes": 17029441,
+        "sha256": "59973313d914ce495e90db18c28a0cb656d5cd0039c86f81d7ab08b688e5810b",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/beijing/90d/development_predictions.csv"
+      },
+      {
+        "path": "beijing/90d/development_runs.csv",
+        "source": "r2",
+        "bytes": 1244,
+        "sha256": "018440db163acbd7c95dde49c462a7fd2a8e79be263a7ee1c4f902fb43c45db0",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/beijing/90d/development_runs.csv"
+      },
+      {
+        "path": "beijing/90d/development_training_diagnostics.csv",
+        "source": "r2",
+        "bytes": 37516,
+        "sha256": "363b17a7737fc077b661b2b64e3d000f3972eda3c5cda711f84b390ae832f2b4",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/beijing/90d/development_training_diagnostics.csv"
+      },
+      {
+        "path": "beijing/90d/evaluator/evaluator.log",
+        "source": "r2",
+        "bytes": 6196,
+        "sha256": "068636e5b7cdf8340d031cbc0adb0b20e00614814d124a3c5f835a4d5bb29a4f",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/beijing/90d/evaluator/evaluator.log"
+      },
+      {
+        "path": "beijing/90d/evaluator/metrics_by_run.csv",
+        "source": "r2",
+        "bytes": 3064,
+        "sha256": "643a477b2b4a3ed6b2617964d43a24dc888c22a28cde72f4642b9d4eccccc6e1",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/beijing/90d/evaluator/metrics_by_run.csv"
+      },
+      {
+        "path": "beijing/90d/evaluator/metrics_summary.csv",
+        "source": "git",
+        "bytes": 2462,
+        "sha256": "0acbfdf5749c3a8ee6ef17a0da61c5457f3a061aea87ebb1b4559630a8720c92",
+        "git_path": "models/reports/update_policies/v1.1.0-rc.2/beijing/90d/evaluator/metrics_summary.csv",
+        "source_commit_sha": "585692022947d6b3721bde0fa5ce2a31d79f24bc"
+      },
+      {
+        "path": "beijing/90d/retraining_events.csv",
+        "source": "r2",
+        "bytes": 46227,
+        "sha256": "419e2a22de6e8f52ec3a74c905c76172df01df9851fa0587ab3517ad4333c6ee",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/beijing/90d/retraining_events.csv"
+      },
+      {
+        "path": "beijing/90d/run_metadata.json",
+        "source": "git",
+        "bytes": 56865,
+        "sha256": "8679b4faafe59d6211ef18fa378bafbfd13e83429d018d8d4b5686d4ad671486",
+        "git_path": "models/reports/update_policies/v1.1.0-rc.2/beijing/90d/run_metadata.json",
+        "source_commit_sha": "585692022947d6b3721bde0fa5ce2a31d79f24bc"
+      },
+      {
+        "path": "cpu_scope_metadata.json",
+        "source": "r2",
+        "bytes": 3122,
+        "sha256": "01a244406003af70c1b9b4676d6d80821e2307b42bf17619ff2de2a196b23cab",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/cpu_scope_metadata.json"
+      },
+      {
+        "path": "experiment_manifest.json",
+        "source": "r2",
+        "bytes": 23038,
+        "sha256": "0ba14091efad105b65e3810cd28724c640ff1039e16e6da828e460184843202c",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/experiment_manifest.json"
+      },
+      {
+        "path": "historical_reconciliation.csv",
+        "source": "r2",
+        "bytes": 5387,
+        "sha256": "261a77c148f8583aff3a382edfa559e8baac83088a39eb61da933bbf0e8840e8",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/historical_reconciliation.csv"
+      },
+      {
+        "path": "monitoring/README.md",
+        "source": "r2",
+        "bytes": 2639,
+        "sha256": "d013b7af705e09b3e615203a707fa1228bb5a396984fca46ae95fe979037c466",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/monitoring/README.md"
+      },
+      {
+        "path": "monitoring/extended_history_365d.csv",
+        "source": "r2",
+        "bytes": 1974547,
+        "sha256": "795a823c9206efa1c627848d84b54062ebef08531af69d35312838dc0e0b5e5c",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/monitoring/extended_history_365d.csv"
+      },
+      {
+        "path": "monitoring/extended_history_90d.csv",
+        "source": "r2",
+        "bytes": 1960465,
+        "sha256": "81a52073a3ed6f507a9fec7f3491c657b81b28d7e55f590cb5332c2b42ce0e40",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/monitoring/extended_history_90d.csv"
+      },
+      {
+        "path": "monitoring/policy_history_365d.csv",
+        "source": "r2",
+        "bytes": 840863,
+        "sha256": "4cf508d0f2803761bef05f273ff9baaa71bb998ab9ac89c77a78ef3f105be9c9",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/monitoring/policy_history_365d.csv"
+      },
+      {
+        "path": "monitoring/policy_history_90d.csv",
+        "source": "r2",
+        "bytes": 845886,
+        "sha256": "9772e7f23355789b52dc51923b6e571a4aaa2fe0fd5757cfcf808b56eb221a36",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/monitoring/policy_history_90d.csv"
+      },
+      {
+        "path": "provenance/controlled_parity.json",
+        "source": "r2",
+        "bytes": 733,
+        "sha256": "e866fc92e2bd336da922ce472d658f592d96e58e46db994632b6acec835d5a52",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/provenance/controlled_parity.json"
+      },
+      {
+        "path": "provenance/dataset_manifest.json",
+        "source": "r2",
+        "bytes": 8910,
+        "sha256": "2d96ff038f45418781cf1758797881fb590953e4a24caa86ec750f254871f547",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/provenance/dataset_manifest.json"
+      },
+      {
+        "path": "provenance/environment.txt",
+        "source": "r2",
+        "bytes": 4083,
+        "sha256": "995b69c6a7e7a34b8218a8066ce1ea19dc99845604ff2c82edd291cb06a7993b",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/provenance/environment.txt"
+      },
+      {
+        "path": "provenance/executed_runner.py",
+        "source": "r2",
+        "bytes": 26203,
+        "sha256": "89bb0ef8b92524e048238a02406b7ec1610e4c4d65e58bab0703fd3405384630",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/provenance/executed_runner.py"
+      },
+      {
+        "path": "provenance/execution_summary.json",
+        "source": "r2",
+        "bytes": 1259,
+        "sha256": "bdd3eb2a9691bd582a94ba20ecaabcda1ef3f47c0643353c00f11f7c93e4f276",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/provenance/execution_summary.json"
+      },
+      {
+        "path": "provenance/git_start.json",
+        "source": "r2",
+        "bytes": 14519,
+        "sha256": "2863e28cf0cac61fcfce957b8a467fa2307354b2e762f5bead55549e594cbe23",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/provenance/git_start.json"
+      },
+      {
+        "path": "provenance/historical_beijing_full_precision.json",
+        "source": "r2",
+        "bytes": 34857,
+        "sha256": "df38e374300b05c99b13c9a483a96dd0312ddd081e63c81a45bf64842215f744",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/provenance/historical_beijing_full_precision.json"
+      },
+      {
+        "path": "provenance/independent_reconciliation.json",
+        "source": "r2",
+        "bytes": 13167,
+        "sha256": "7280678ab01ed3505aa9f7919899a2f060ec6ecae3e10939b05549c34c92a529",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/provenance/independent_reconciliation.json"
+      },
+      {
+        "path": "provenance/instrumentation.patch",
+        "source": "r2",
+        "bytes": 8054,
+        "sha256": "8f17c32de65181b906e04830c78abb583d44c67cbbe68c210c806ab3f0ba6fa9",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/provenance/instrumentation.patch"
+      },
+      {
+        "path": "provenance/monitoring_contract.json",
+        "source": "r2",
+        "bytes": 1443,
+        "sha256": "907792cf9269807b616ccaeeecec9e3175dd16d8e8c7e90db03425d183e0914d",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/provenance/monitoring_contract.json"
+      },
+      {
+        "path": "provenance/notebook.patch",
+        "source": "r2",
+        "bytes": 2517,
+        "sha256": "05f69aebfccd1f4cb4e8f615267645e3ca036a86b8b85542573d20fc38494159",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/provenance/notebook.patch"
+      },
+      {
+        "path": "provenance/notebook_validation.json",
+        "source": "r2",
+        "bytes": 385,
+        "sha256": "9e9433e238ae9d286cd45e48c301097bad8ac9411f6ae0a8c967071313cbb673",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/provenance/notebook_validation.json"
+      },
+      {
+        "path": "provenance/pip-check.log",
+        "source": "r2",
+        "bytes": 30,
+        "sha256": "9261363b733079a641c2e4cc9bc46ffa1d8336945a87f807b6cf68847dbc9b09",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/provenance/pip-check.log"
+      },
+      {
+        "path": "provenance/prior_checkpoint_verification.json",
+        "source": "r2",
+        "bytes": 334,
+        "sha256": "10ed07cf7465f22c947a4f90da78aad66639b80ac511330ea1870b69729d2792",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/provenance/prior_checkpoint_verification.json"
+      },
+      {
+        "path": "provenance/pytest.log",
+        "source": "r2",
+        "bytes": 1570,
+        "sha256": "c0e40679e1cc0eba1eb7d30286847fa202ff10c21097b23efd3c22cd254b971c",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/provenance/pytest.log"
+      },
+      {
+        "path": "provenance/recovery_audit.json",
+        "source": "r2",
+        "bytes": 9456,
+        "sha256": "06ec904d9ec3986f5f1ee17152bc35459ab6356675cca1eb7346ff13170ec44a",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/provenance/recovery_audit.json"
+      },
+      {
+        "path": "provenance/regression.json",
+        "source": "r2",
+        "bytes": 674,
+        "sha256": "21c09ef66a55a09a3021947551a58d05eafba4011d489fb516f8f74f8113e763",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/provenance/regression.json"
+      },
+      {
+        "path": "provenance/replay.log",
+        "source": "r2",
+        "bytes": 2472,
+        "sha256": "9702f64e533abc465ffdda8ab7f494c3dc5204c650c5b8355e2fc078874a46c6",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/provenance/replay.log"
+      },
+      {
+        "path": "provenance/ruff-format.log",
+        "source": "r2",
+        "bytes": 27,
+        "sha256": "4327c987299d88b4f4a357992babe2c2d610c2ee6ae4106455f5eda8158364cc",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/provenance/ruff-format.log"
+      },
+      {
+        "path": "provenance/ruff-lint.log",
+        "source": "r2",
+        "bytes": 19,
+        "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/provenance/ruff-lint.log"
+      },
+      {
+        "path": "provenance/source_hashes.json",
+        "source": "r2",
+        "bytes": 1255,
+        "sha256": "3b17577ab37303a7ca2da29e9f942bc46a3e576cbe4b872755d0e75157a56e47",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/provenance/source_hashes.json"
+      },
+      {
+        "path": "provenance/validation.json",
+        "source": "r2",
+        "bytes": 2132,
+        "sha256": "557044862694ff10fb07ea2e42ec87e3e3c51a12cb52bde57f99e8a75f99236c",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/provenance/validation.json"
+      },
+      {
+        "path": "provenance/verify_delivery.py",
+        "source": "r2",
+        "bytes": 12483,
+        "sha256": "4fa340502203bdaf76af901d8afdf6ec85df6875513de90d6eacb9c0f4875754",
+        "object_key": "reports/update_policies/v1.1.0-rc.2/provenance/verify_delivery.py"
+      },
+      {
+        "path": "reproduce.py",
+        "source": "git",
+        "bytes": 26422,
+        "sha256": "e313d969e2799b2bf6e4b4c0db32bf055c3ae8739733fd567e19304a4f698d6b",
+        "git_path": "models/reports/update_policies/v1.1.0-rc.2/reproduce.py",
+        "source_commit_sha": "585692022947d6b3721bde0fa5ce2a31d79f24bc"
+      },
+      {
+        "path": "SHA256SUMS",
+        "source": "git",
+        "bytes": 5257,
+        "sha256": "27b22fc02dc4059ff0f63a0a1f0a4ab0f76c6e300ff71cbdf310372e8415100c",
+        "git_path": "models/reports/update_policies/v1.1.0-rc.2/SHA256SUMS",
+        "source_commit_sha": "585692022947d6b3721bde0fa5ce2a31d79f24bc"
+      }
+    ],
+    "source_commit_for_git_payloads": "585692022947d6b3721bde0fa5ce2a31d79f24bc"
+  },
+  "january_2016_dashboard_input": {
+    "status": "BLOCKED_SOURCE_NOT_FOUND",
+    "required_relative_path": "logs/policy-comparison/policy_history.csv",
+    "experiment_id": "jan2016_policy_check",
+    "expected_hourly_timestamps": 744,
+    "expected_input_series": 6,
+    "expected_rows": 4464,
+    "searches": [
+      "repository and all Git objects/history",
+      "local project and backup paths",
+      "complete nhom4-data R2 object inventory",
+      "connected Google Drive search",
+      "connected ClickUp search"
+    ],
+    "result": "No original January 2016 replay export found; no substitute, regeneration, upload, or import performed.",
+    "required_next_input": "Original January 2016 policy history export plus source/provenance and SHA256. Validate contract and 744 timestamps/6 series/4464 rows before any upload or dashboard import.",
+    "impact": "RC2 November package is complete; Phu full dashboard handoff is not complete until this separate January input is recovered."
   }
 }

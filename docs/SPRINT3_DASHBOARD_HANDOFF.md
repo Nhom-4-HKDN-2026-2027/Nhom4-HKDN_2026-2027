@@ -51,9 +51,7 @@ The two dashboards are:
 
 `scripts.build_rc2_persistence` reads the pinned RC2 prediction and policy-history
 objects from Cloudflare R2 using the private `SHARED_S3_*` settings in `.env`;
-it does not fall back to CSVs in Git or elsewhere. These six versioned objects
-were restored and checksum-verified from a clean checkout at
-`6ef9a03aa4dddd9ef36a9dddd40f0161236632e7`:
+it does not fall back to CSVs in Git or elsewhere. The six objects below are the builder/dashboard subset. The complete original November RC2 package was also restored in a clean workspace: 53 manifest entries plus `SHA256SUMS` (54 files), comprising 48 R2 objects and five Git payloads. All entry SHA256 values match the manifest; manifest SHA256 is `27b22fc02dc4059ff0f63a0a1f0a4ab0f76c6e300ff71cbdf310372e8415100c`. The complete per-file inventory is in canonical `run_metadata.json` under `rc2_full_recovery.files`. No RC2 object was uploaded or overwritten.
 
 | R2 key (under `reports/update_policies/v1.1.0-rc.2/`) | Bytes | SHA256 |
 |---|---:|---|
@@ -64,9 +62,24 @@ were restored and checksum-verified from a clean checkout at
 | `monitoring/extended_history_90d.csv` | 1,960,465 | `81a52073a3ed6f507a9fec7f3491c657b81b28d7e55f590cb5332c2b42ce0e40` |
 | `monitoring/extended_history_365d.csv` | 1,974,547 | `795a823c9206efa1c627848d84b54062ebef08531af69d35312838dc0e0b5e5c` |
 
-From a clean checkout, with private `SHARED_S3_*` values set in the local
-environment, pull both extended-history inputs into a new recovery directory,
-then compare each reported digest with the table above before validation:
+From a clean checkout, with private `SHARED_S3_*` values set in the local environment, restore the complete 48-object R2 portion into the RC2 package directory. Five payload files and `SHA256SUMS` are already in Git. The manifest loop is the source of the object list; it skips those five Git payloads and verifies all 53 entries after download:
+
+```bash
+rc2_root=models/reports/update_policies/v1.1.0-rc.2
+prefix=reports/update_policies/v1.1.0-rc.2/
+while read -r expected relative; do
+  case "$relative" in
+    beijing/90d/evaluator/metrics_summary.csv|beijing/90d/run_metadata.json|beijing/365d/evaluator/metrics_summary.csv|beijing/365d/run_metadata.json|reproduce.py) continue ;;
+  esac
+  mkdir -p "$(dirname "$rc2_root/$relative")"
+  python -m scripts.shared_data pull "$prefix$relative" "$rc2_root/$relative"
+done < "$rc2_root/SHA256SUMS"
+(cd "$rc2_root" && sha256sum -c SHA256SUMS)
+```
+
+Clean restore verified 54/54 files. Artifact-only evaluator reproduction matched RC2 `metrics_by_run.csv` and `metrics_summary.csv` exactly for both training windows with zero model fits. No RC2 package object was uploaded or overwritten.
+
+For just the extended-history dashboard inputs, a clean checkout can pull and validate those two objects as follows (their pinned hashes are in the table above):
 
 ```bash
 mkdir -p logs/rc2/recovered
@@ -109,8 +122,9 @@ acceptance is not evidence of Registry promotion or a live Serving reload.
 
 ## January policy comparison
 
-Supply the January 2016 replay export separately. Adjust the path to your
-local copy. The RC2 files above cover November 2015 only.
+**Blocked: the original January 2016 replay export is not present in the verified inputs.** Repository/Git history, local project backups, the full R2 inventory, connected Drive and ClickUp searches did not find `logs/policy-comparison/policy_history.csv` or an equivalent original. The November RC2 package above is a different replay and cannot replace January. Do not import or upload a substitute.
+
+The contract expects experiment `jan2016_policy_check`, 744 hourly timestamps, six input series and 4,464 rows. To unblock the dashboard, provide the original January export with its source/provenance and SHA256; validate it against the contract before upload/import. Until then, the Policy Replay Comparison dashboard handoff is incomplete, even though the November RC2 package is fully recovered.
 
 ```powershell
 $history = 'logs/policy-comparison/policy_history.csv'
