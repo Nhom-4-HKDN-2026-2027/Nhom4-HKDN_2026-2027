@@ -23,7 +23,7 @@ class DriftEvent:
     sample_ids: tuple[str, ...]
     detector: str
     model_version: str
-    error: float
+    error: float | None
     cooldown_active: bool
     trigger_retraining: bool
     reason: str
@@ -262,10 +262,14 @@ def build_beijing_evaluator_tables(
         if result.dataset != "beijing":
             raise ValueError("Beijing evaluator only")
 
-        if result.policy not in BEIJING_POLICY_NAMES:
+        policy_name = {
+            "ExternalDriftPolicy": "DriftTriggeredPolicy",
+            "ExternalHybridPolicy": "HybridPolicy",
+        }.get(result.policy, result.policy)
+        if policy_name not in BEIJING_POLICY_NAMES:
             raise ValueError("Unsupported evaluator policy")
 
-        policy = BEIJING_POLICY_NAMES[result.policy]
+        policy = BEIJING_POLICY_NAMES[policy_name]
         combination = (policy, delay, seed)
 
         if combination in combinations:
