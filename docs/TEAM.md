@@ -124,6 +124,9 @@ Please only modify the checklist under your name to minimize merge conflicts.
 - [X] Verify Redpanda is healthy using `docker compose ps`
 - [X] Create a small Pull Request
 - [X] Get the Pull Request reviewed and merged into `main`
+
+## 11. trinhnd136 — Write
+
 - [X] Install Git
 - [X] Install Docker Desktop
 - [X] Install Python 3.11+
@@ -132,13 +135,13 @@ Please only modify the checklist under your name to minimize merge conflicts.
 - [X] Run `docker compose up` successfully
 - [X] Verify Redpanda is healthy using `docker compose ps`
 - [X] Create a small Pull Request
-- [X] Get the Pull Request reviewed and merged into `main`
+- [ ] Get the Pull Request reviewed and merged into `main`
 
 ---
 
 ## Completion Criteria
 
-- [X] All 10 members are listed in this file.
+- [X] All 11 members are listed in this file.
 - [X] Every member has installed the required development tools.
 - [X] Every member has cloned the repository successfully.
 - [X] Every member can run Docker Compose successfully.

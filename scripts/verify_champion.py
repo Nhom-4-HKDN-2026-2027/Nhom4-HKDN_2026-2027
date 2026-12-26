@@ -15,6 +15,8 @@ import pandas as pd
 from dotenv import load_dotenv
 from mlflow.tracking import MlflowClient
 
+from retraining.mlflow_errors import is_mlflow_not_found_error
+
 REQUIRED_METRICS = ("mae", "rmse", "persistence_mae", "persistence_rmse")
 HANDOFF_ARTIFACT_DIR = "handoff"
 HANDOFF_INPUTS_FILE = "validation_inputs.parquet"
@@ -398,6 +400,16 @@ def verify_and_promote(
             f"(Tạo lúc: {champion_created_str}, Run ID: {champion_run_id or 'N/A'})"
         )
     except Exception as ex:
+        if not is_mlflow_not_found_error(ex):
+            msg = f"Lỗi kết nối/truy vấn MLflow khi kiểm tra @{champion_alias}: {ex}"
+            print(f"[!] FAIL: {msg}")
+            return VerificationResult(
+                passed=False,
+                gate_failed="champion_lookup_error",
+                candidate_version=str(candidate_version) if candidate_version else "Candidate",
+                candidate_run_id=candidate_run_id,
+                reason=msg,
+            )
         print(
             f"[!] Cảnh báo: Chưa tìm thấy model @{champion_alias} hiện tại ({ex}). "
             "Hệ thống sẽ chỉ kiểm chứng Lớp 1 (Baseline Gate) để khởi tạo mốc ban đầu."
