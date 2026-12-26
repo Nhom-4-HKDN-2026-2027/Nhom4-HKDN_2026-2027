@@ -4,9 +4,10 @@ import argparse
 import hashlib
 import itertools
 import math
-import os
 import subprocess
 from pathlib import Path
+
+from scripts.start_sprint4 import REPO_ROOT, compose_prefix
 
 POLICIES = ("No update", "Weekly", "Drift-triggered", "Periodic + drift", "Error-threshold")
 QUARTERS = tuple(f"2016_q{i}" for i in range(1, 5))
@@ -21,7 +22,6 @@ HEADER = (
     "MAE gain vs. Pers.",
     "MAE gain vs. No update",
 )
-PROJECT = "phu-s4-local"
 
 
 def parse_table(text):
@@ -80,9 +80,8 @@ def parse_table(text):
     return rows
 
 
-def load(rows, digest):
-    if os.getenv("COMPOSE_PROJECT_NAME") != PROJECT:
-        raise ValueError("Use the isolated phu-s4-local project")
+def load(rows, digest, project=None):
+    prefix = compose_prefix(project)
     payload = "".join(
         "\t".join(map(str, (*key, *values, digest))) + "\n" for key, values in rows.items()
     )
@@ -96,10 +95,9 @@ CREATE TABLE IF NOT EXISTS monitoring.s4_quarters (
  retrains integer, cpu_seconds numeric, source_sha256 text,
  PRIMARY KEY (quarter,delay_hours,policy)
 );
-SELECT 'CREATE ROLE grafana_monitor LOGIN' WHERE NOT EXISTS
- (SELECT 1 FROM pg_roles WHERE rolname='grafana_monitor') \gexec
 \getenv password REPLAY_DB_PASSWORD
-ALTER ROLE grafana_monitor PASSWORD :'password';
+SELECT format('CREATE ROLE grafana_monitor LOGIN PASSWORD %L', :'password')
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='grafana_monitor') \gexec
 GRANT USAGE ON SCHEMA monitoring TO grafana_monitor;
 GRANT SELECT ON monitoring.s4_quarters TO grafana_monitor;
 DELETE FROM monitoring.s4_quarters;
@@ -110,8 +108,7 @@ COPY monitoring.s4_quarters FROM STDIN;
     )
     subprocess.run(
         [
-            "docker",
-            "compose",
+            *prefix,
             "exec",
             "-T",
             "postgres",
@@ -119,6 +116,7 @@ COPY monitoring.s4_quarters FROM STDIN;
             "-c",
             'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"',
         ],
+        cwd=REPO_ROOT,
         input=sql.encode(),
         check=True,
     )
@@ -127,6 +125,7 @@ COPY monitoring.s4_quarters FROM STDIN;
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
+    parser.add_argument("--project", help="Compose project (default COMPOSE_PROJECT_NAME)")
     parser.add_argument("--load-local", action="store_true")
     args = parser.parse_args()
     data = args.report.read_bytes()
@@ -136,7 +135,7 @@ def main():
         len(rows), "runs,", sum(rows[q, 0, "Weekly"][0] for q in QUARTERS), "station-hours", digest
     )
     if args.load_local:
-        load(rows, digest)
+        load(rows, digest, args.project)
 
 
 if __name__ == "__main__":

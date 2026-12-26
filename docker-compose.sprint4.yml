@@ -9,7 +9,8 @@ services:
       REPLAY_DB_PASSWORD: ${REPLAY_DB_PASSWORD:?Set a private local monitoring password}
       GF_SECURITY_ADMIN_PASSWORD: ${S4_GRAFANA_PASSWORD:?Set a private local Grafana password}
     volumes:
-      - ./infra/observability/sprint4/dashboards:/var/lib/grafana/dashboards:ro
+      - ./infra/observability/sprint4/dashboards:/var/lib/grafana/sprint4:ro
+      - ./infra/observability/sprint4/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
   prometheus:
     ports: !override ["127.0.0.1:19094:9090"]
     volumes:

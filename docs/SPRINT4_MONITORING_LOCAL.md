@@ -1,24 +1,34 @@
 # Sprint 4 monitoring · local integration
 
-This opt-in Compose overlay starts a separate PostgreSQL database, the existing
-OTel collector, Prometheus and Grafana. It provisions only the three Sprint 4
-dashboards in this local project. No main stack configuration is edited.
+Sprint 4 uses the Compose command builder from #95. The opt-in entry point
+starts PostgreSQL, OTel Collector, Prometheus and Grafana with the base,
+history and Sprint 4 files in that order. Existing dashboards remain available
+alongside a separate Sprint 4 folder. Only Sprint 4 data is loaded by this importer.
 Use Docker Compose 2.24.4+ for !override, Python 3.11 and requirements-dev.txt.
-Run from the root of the new worktree in PowerShell.
+Run from the worktree root in PowerShell.
 
 ## Local stack
 
-Set REPLAY_DB_PASSWORD and S4_GRAFANA_PASSWORD to different private values in
-the ignored .env of this worktree. Do not share that file. Keep the same project
-and credentials when reusing its volume. Do not point this at a shared database.
-Only start the named services below.
+Set REPLAY_DB_PASSWORD and S4_GRAFANA_PASSWORD in the ignored .env.
+Choose any unused local Compose project name. Use the same name for each step.
+Pass --project NAME to either Sprint 4 command to override COMPOSE_PROJECT_NAME.
+The four services use fixed host ports. Stop a previous Sprint 4 instance before
+starting another. A different project name gives you a separate database volume.
 
 ~~~powershell
-$env:COMPOSE_PROJECT_NAME = 'phu-s4-local'
-$env:COMPOSE_FILE = 'docker-compose.yml;docker-compose.sprint4.yml'
-docker compose config --quiet
-docker compose up -d --wait postgres grafana
+$env:COMPOSE_PROJECT_NAME = 's4-launcher-check'
+python -m scripts.start_sprint4 --dry-run
+python -m scripts.start_sprint4 up
+python -m scripts.start_sprint4 status
+python scripts/start_stack.py --status --with-history-dashboards
 ~~~
+
+The last command checks shared launcher visibility using the same project name.
+The original launcher passes explicit -f arguments. Its ordinary up command does
+not include Sprint 4 and can recreate services using default ports. Use the
+Sprint 4 entry point for this monitoring project. It leaves the API, MLflow,
+Redpanda and MinIO outside the launch and uses Compose --wait rather than
+the full stack probes. Check the endpoints after Grafana finishes provisioning.
 
 Sign in as admin on http://127.0.0.1:13004 using S4_GRAFANA_PASSWORD.
 Prometheus is at http://127.0.0.1:19094 and OTLP gRPC at 127.0.0.1:14317.
@@ -41,7 +51,9 @@ After the final results land, rerun with docs/quarterly_2016_evaluation_results.
 Check provenance with Nghĩa and Quyên first. A preview is not the final K2 result.
 The importer checks a complete 4 × 3 × 5 grid and paired sample counts, baseline
 and rounded gains. It replaces only monitoring.s4_quarters transactionally in
-phu-s4-local and sets the local grafana_monitor read role password. Reloading
+the selected project. It creates the grafana_monitor login only when absent.
+If that role already exists, use its current password in .env. The importer
+does not rotate existing credentials. Reloading
 the same file must still give 60 rows. Use the snapshot hash in the detail table.
 
 - /d/s4-policy-2016 shows MAE, Persistence and gain on common station-hours.
@@ -173,9 +185,9 @@ VietnamIngestMissing covers missing live source metrics for 2 minutes, including
 when only demo is running. These rules are local; no external notifications.
 
 ~~~powershell
-python -m pytest -q tests/test_sprint4_monitoring.py tests/test_sprint4_parquet.py
+python -m pytest -q tests/test_sprint4_monitoring.py tests/test_sprint4_parquet.py tests/test_start_sprint4.py tests/test_start_stack.py
 docker run --rm --entrypoint /bin/promtool -v "${PWD}/infra/observability/sprint4:/rules:ro" -w /rules prom/prometheus:v3.2.1 test rules alerts.test.yml
-docker compose stop grafana prometheus otel-collector postgres
+python -m scripts.start_sprint4 stop
 ~~~
 
 Before handoff, validate real R2, the approved #89 snapshot and live source
