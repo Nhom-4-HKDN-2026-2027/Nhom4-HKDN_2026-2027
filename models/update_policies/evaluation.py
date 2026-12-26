@@ -265,6 +265,8 @@ def build_beijing_evaluator_tables(
         policy_name = {
             "ExternalDriftPolicy": "DriftTriggeredPolicy",
             "ExternalHybridPolicy": "HybridPolicy",
+            "K2OpportunityPolicy": "DriftTriggeredPolicy",
+            "K2OpportunityHybridPolicy": "HybridPolicy",
         }.get(result.policy, result.policy)
         if policy_name not in BEIJING_POLICY_NAMES:
             raise ValueError("Unsupported evaluator policy")

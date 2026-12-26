@@ -9,7 +9,7 @@ import hashlib
 import json
 import os
 from copy import deepcopy
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -18,11 +18,48 @@ from models.update_policies.evaluation import BEIJING_POLICY_NAMES
 from models.update_policies.policies import (
     ExternalDriftPolicy,
     ExternalHybridPolicy,
+    K2OpportunityHybridPolicy,
+    K2OpportunityPolicy,
     PolicyContext,
     UpdateResult,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_k2_source_artifact_remains_unmodified_and_unready_for_replay():
+    path = ROOT / (
+        "notebooks/label_free_detection_prototype/drift_events_beijing_all12_2016_k2.json"
+    )
+    payload = path.read_bytes()
+    assert hashlib.sha256(payload).hexdigest() == (
+        "4801480857441d490e1f54eab2141d1d17fdeed1021aeeaf96d02ba6f3a57cb5"
+    )
+    events = json.loads(payload)
+    assert len({event["event_id"] for event in events}) == len(events)
+    for event in events:
+        assert event["dataset"] == "Beijing-" + event["station"]
+        assert event["schema_version"] == "drift_event/1.0"
+        assert event["detector"] == "ks_harmonic_neff_k2"
+        assert event["detected_at"]["time"] == event["window"]["end_time"]
+        assert datetime.fromisoformat(event["detected_at"]["time"]).tzinfo is None
+    with pytest.raises(ValueError, match="Expected Beijing ks_harmonic_neff events"):
+        ExternalDriftPolicy(events)
+    assert path.read_bytes() == payload
+
+
+def test_k2_runner_pins_official_global_opportunity_source():
+    from scripts.run_k2_quarterly_benchmark import official_opportunities
+
+    opportunities, digest = official_opportunities()
+    assert digest == "9c03399148ca2bd409ed4f84b0c2d423d68f872f1b7db25506effa45534caca1"
+    assert len(opportunities) == 4
+    assert [event["available_at_utc"] for event in opportunities] == [
+        "2016-01-02T16:00:00Z",
+        "2016-02-06T16:00:00Z",
+        "2016-04-16T16:00:00Z",
+        "2016-07-09T16:00:00Z",
+    ]
 
 
 @pytest.fixture
@@ -47,6 +84,127 @@ def feedback(time):
     return UpdateResult(
         time, True, False, run["retrain_cpu_seconds"] / run["retrain_count"], "test_rejected"
     )
+
+
+def global_opportunity(name, detected, available, support=3, triggers=2):
+    return {
+        "opportunity_id": f"global:{name}",
+        "detected_at_utc": detected,
+        "available_at_utc": available,
+        "n_stations_alarm": support,
+        "n_station_triggers": triggers,
+    }
+
+
+def test_k2_global_opportunity_waits_for_availability_and_keeps_provenance():
+    detected = datetime(2016, 1, 2, 15, tzinfo=UTC)
+    available = datetime(2016, 1, 2, 16, tzinfo=UTC)
+    policy = K2OpportunityPolicy(
+        [global_opportunity("w0144", detected.isoformat(), available.isoformat())]
+    )
+    early = context(detected, 0)
+    policy.observe(early)
+    assert policy.should_update(early).reason == "no_global_opportunity"
+    at = context(available, 1)
+    policy.observe(at)
+    assert policy.should_update(at).reason == "global_opportunity"
+    policy.on_update_result(feedback(available))
+    assert policy.event_audit[0]["detected_at"] == detected
+    assert policy.event_audit[0]["available_at"] == available
+    assert policy.event_audit[0]["observed_at"] == available
+    assert policy.event_audit[0]["opportunity_id"] == "global:w0144"
+
+
+def test_k2_consumer_cooldown_is_24_hours_and_q4_can_have_no_opportunities():
+    first = datetime(2016, 1, 2, 16, tzinfo=UTC)
+    second = first + timedelta(hours=12)
+    policy = K2OpportunityPolicy(
+        [
+            global_opportunity(
+                "w0144", (first - timedelta(hours=1)).isoformat(), first.isoformat()
+            ),
+            global_opportunity(
+                "w0149", (second - timedelta(hours=1)).isoformat(), second.isoformat()
+            ),
+        ]
+    )
+    at = context(first, 0)
+    policy.observe(at)
+    assert policy.should_update(at).should_retrain
+    policy.on_update_result(feedback(first))
+    at = context(second, 1)
+    policy.observe(at)
+    assert policy.should_update(at).reason == "cooldown_active"
+    assert policy.event_audit[-1]["status"] == "cooldown_active"
+    empty = K2OpportunityPolicy([])
+    empty.observe(context(second, 0))
+    assert empty.should_update(context(second, 0)).reason == "no_global_opportunity"
+
+
+def test_k2_weekly_overlap_is_one_attempt_and_reset_replays_schedule():
+    available = datetime(2016, 1, 2, 16, tzinfo=UTC)
+    opportunity = global_opportunity(
+        "w0144", (available - timedelta(hours=1)).isoformat(), available.isoformat()
+    )
+    policy = K2OpportunityHybridPolicy([opportunity], start_at=available - timedelta(days=7))
+    at = context(available, 0)
+    policy.observe(at)
+    assert policy.should_update(at).reason == "periodic_and_global_opportunity"
+    policy.on_update_result(feedback(available))
+    assert policy.state.retrain_attempts == policy.periodic.state.retrain_attempts == 1
+    assert policy.event_audit[0]["status"] == "attempted"
+    policy.reset()
+    at = context(available, 0)
+    policy.observe(at)
+    assert policy.should_update(at).reason == "periodic_and_global_opportunity"
+
+
+@pytest.mark.parametrize(
+    "changes,match",
+    [
+        ({"available_at_utc": "2016-01-02T16:00:00"}, "timezone-aware"),
+        ({"n_stations_alarm": 2}, "3-of-12 quorum"),
+    ],
+)
+def test_k2_opportunity_validation_rejects_naive_time_and_subquorum(changes, match):
+    detected = datetime(2016, 1, 2, 15, tzinfo=UTC)
+    available = datetime(2016, 1, 2, 16, tzinfo=UTC)
+    event = global_opportunity("w0144", detected.isoformat(), available.isoformat())
+    event.update(changes)
+    with pytest.raises(ValueError, match=match):
+        K2OpportunityPolicy([event])
+
+
+def test_simultaneous_distinct_legacy_events_keep_ids_and_make_one_attempt(genuine):
+    # Unit control only; this does not approve station aggregation for K2.
+    first = deepcopy(genuine[0])
+    second = deepcopy(first)
+    second["event_id"] += ":simultaneous-control"
+    policy = ExternalDriftPolicy([first, second, deepcopy(first)])
+    time = policy.event_times[0]
+    at = context(time)
+    policy.observe(at)
+    assert policy.should_update(at).should_retrain
+    policy.on_update_result(feedback(time))
+    assert policy.state.retrain_attempts == 1
+    assert {event["event_id"] for event in policy.event_audit} == {
+        first["event_id"],
+        second["event_id"],
+    }
+    assert all(event["status"] == "attempted" for event in policy.event_audit)
+    again = context(time, 1)
+    policy.observe(again)
+    assert not policy.should_update(again).should_retrain
+
+
+def test_legacy_naive_time_is_rejected_at_timestamp_boundary(genuine):
+    events = deepcopy(genuine)
+    for block, field in [("detected_at", "time"), ("window", "end_time")]:
+        events[0][block][field] = (
+            datetime.fromisoformat(events[0][block][field]).replace(tzinfo=None).isoformat()
+        )
+    with pytest.raises(ValueError, match="timezone-aware"):
+        ExternalDriftPolicy(events)
 
 
 def test_clock_dedup_suppression_and_rejected_attempt(genuine, monkeypatch):

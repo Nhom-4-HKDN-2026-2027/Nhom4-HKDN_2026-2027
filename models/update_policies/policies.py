@@ -515,6 +515,153 @@ class ExternalHybridPolicy(ExternalDriftPolicy):
         self.periodic.reset()
 
 
+class K2OpportunityPolicy(UpdatePolicy):
+    """Consume pre-aggregated K2 global opportunities at label availability."""
+
+    detector_name = "ks_harmonic_neff_k2"
+
+    def __init__(self, opportunities, *, cooldown_hours=24, min_training_samples=720):
+        super().__init__()
+        _validate_count(min_training_samples, "min_training_samples")
+        self.min_training_samples = min_training_samples
+        self.cooldown = CooldownGuard(cooldown_hours)
+        self.opportunities = []
+        self.available_times = []
+        seen = set()
+        previous = None
+        for original in opportunities:
+            opportunity = deepcopy(original)
+            if not isinstance(opportunity, dict):
+                raise ValueError("Expected a global opportunity object")
+            opportunity_id = opportunity.get("opportunity_id")
+            _validate_text(opportunity_id, "opportunity_id")
+            if not opportunity_id.startswith("global:") or opportunity_id in seen:
+                raise ValueError("Expected unique global opportunity IDs")
+            detected_text = opportunity.get("detected_at_utc")
+            available_text = opportunity.get("available_at_utc")
+            _validate_text(detected_text, "detected_at_utc")
+            _validate_text(available_text, "available_at_utc")
+            detected = datetime.fromisoformat(detected_text.replace("Z", "+00:00"))
+            available = datetime.fromisoformat(available_text.replace("Z", "+00:00"))
+            _validate_timestamp(detected)
+            _validate_timestamp(available)
+            if detected.utcoffset() != timedelta(0) or available.utcoffset() != timedelta(0):
+                raise ValueError("Global opportunity timestamps must be UTC")
+            if available < detected or (previous is not None and available < previous):
+                raise ValueError(
+                    "Global opportunities must be ordered and available after detection"
+                )
+            support = opportunity.get("n_stations_alarm")
+            _validate_count(support, "n_stations_alarm")
+            if not 3 <= support <= 12:
+                raise ValueError("Global opportunity must meet the 3-of-12 quorum")
+            triggers = opportunity.get("n_station_triggers")
+            _validate_count(triggers, "n_station_triggers")
+            if triggers > support:
+                raise ValueError("Station trigger count cannot exceed global support")
+            opportunity["_detected_at"] = detected.astimezone(UTC)
+            opportunity["_available_at"] = available.astimezone(UTC)
+            seen.add(opportunity_id)
+            self.opportunities.append(opportunity)
+            self.available_times.append(available.astimezone(UTC))
+            previous = available
+        self._reset_opportunities()
+
+    def _reset_opportunities(self):
+        self.event_audit = []
+        self._position = 0
+        self._due = []
+        self._selected = False
+        self._last_attempt_at = None
+
+    def observe(self, context):
+        super().observe(context)
+        self._due = []
+        self._selected = False
+        now = context.timestamp.astimezone(UTC)
+        while self._position < len(self.opportunities):
+            if self.available_times[self._position] > now:
+                break
+            opportunity = self.opportunities[self._position]
+            record = {
+                "opportunity_id": opportunity["opportunity_id"],
+                "detected_at": opportunity["_detected_at"],
+                "available_at": self.available_times[self._position],
+                "observed_at": now,
+                "stations_alarming": opportunity["n_stations_alarm"],
+                "station_triggers": opportunity["n_station_triggers"],
+                "status": "pending",
+            }
+            self.event_audit.append(record)
+            self._due.append(record)
+            self._position += 1
+
+    def should_update(self, context):
+        _require_observed_context(self, context)
+        if not self._due:
+            return PolicyDecision(False, "no_global_opportunity")
+        if not self.cooldown.allows(context.timestamp, self._last_attempt_at):
+            reason = "cooldown_active"
+        elif context.available_training_samples < self.min_training_samples:
+            reason = "insufficient_training_samples"
+        else:
+            self._selected = True
+            return PolicyDecision(True, "global_opportunity", True)
+        for record in self._due:
+            record["status"] = reason
+        return PolicyDecision(False, reason, True)
+
+    def on_update_result(self, result):
+        super().on_update_result(result)
+        if self._selected:
+            self._last_attempt_at = result.timestamp
+            for record in self._due:
+                record.update(
+                    status="attempted",
+                    accepted=result.accepted,
+                    training_succeeded=result.training_succeeded,
+                )
+        self._due = []
+        self._selected = False
+
+    def reset(self):
+        super().reset()
+        self._reset_opportunities()
+
+
+class K2OpportunityHybridPolicy(K2OpportunityPolicy):
+    """Combine K2 opportunities with the independent weekly schedule."""
+
+    def __init__(self, opportunities, *, start_at, interval_days=7, **kwargs):
+        super().__init__(opportunities, **kwargs)
+        self.periodic = PeriodicPolicy(start_at, interval_days, self.min_training_samples)
+
+    def observe(self, context):
+        super().observe(context)
+        self.periodic.observe(context)
+
+    def should_update(self, context):
+        global_decision = super().should_update(context)
+        if not self.periodic.should_update(context).should_retrain:
+            return global_decision
+        if global_decision.reason == "cooldown_active":
+            reason = "periodic_due_drift_cooldown"
+        elif global_decision.should_retrain:
+            reason = "periodic_and_global_opportunity"
+        else:
+            reason = "periodic_due"
+        return PolicyDecision(True, reason, global_decision.drift_detected)
+
+    def on_update_result(self, result):
+        super().on_update_result(result)
+        if result.timestamp >= self.periodic.next_update_at:
+            self.periodic.on_update_result(result)
+
+    def reset(self):
+        super().reset()
+        self.periodic.reset()
+
+
 def make_adwin(delta: float = 0.002):
     """Create a fresh ADWIN detector."""
     from river import drift

@@ -49,9 +49,13 @@ The two dashboards are:
 - **PM2.5 - AI Policy Quality and Fit CPU (RC2)**: November 2015 replay, both
   training windows, four policies and delays 0/24/72h. It uses the two RC2 tables.
 
-The generated policy CSV contains 10,800 rows per window. The original 8,640 rows
-are extended by 720 hourly Persistence rows per delay. Use the generated file
-even when updating an existing installation. The extended event table is unchanged.
+`scripts.build_rc2_persistence` reads the pinned RC2 prediction and policy-history
+objects from Cloudflare R2 using the private `SHARED_S3_*` settings in `.env`;
+it does not depend on the CSVs being present in Git. The R2 policy-history source
+contains 8,640 rows per window. The generated policy CSV contains 10,800 rows,
+adding 720 hourly Persistence rows per delay. The command refuses to replace an
+existing local output. Use the generated file even when updating an existing
+installation. The extended event table is unchanged.
 Persistence uses the released current-hour forecast column `y_pred_persistence`
 and zero fit CPU. The horizontal reference repeats its MAE at each policy cost
 for comparison. All four policies must agree on prediction IDs, labels, release
