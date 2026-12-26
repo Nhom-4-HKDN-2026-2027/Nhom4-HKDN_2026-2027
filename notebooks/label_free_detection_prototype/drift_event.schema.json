@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "drift_event",
+  "type": "object",
+  "required": [
+    "timestamp",
+    "trigger_retraining",
+    "schema_version",
+    "event_id",
+    "dataset",
+    "detector",
+    "window",
+    "detected_at",
+    "reference",
+    "signal",
+    "drifted_features",
+    "severity",
+    "episode",
+    "retrain"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "drift_event/1.0"
+    },
+    "event_id": {
+      "type": "string"
+    },
+    "dataset": {
+      "type": "string"
+    },
+    "detector": {
+      "type": "string"
+    },
+    "window": {
+      "type": "object",
+      "required": [
+        "index",
+        "start_idx",
+        "end_idx",
+        "start_time",
+        "end_time"
+      ]
+    },
+    "detected_at": {
+      "type": "object",
+      "required": [
+        "idx",
+        "time"
+      ]
+    },
+    "reference": {
+      "type": "object",
+      "required": [
+        "start_idx",
+        "end_idx",
+        "kind"
+      ]
+    },
+    "signal": {
+      "type": "object",
+      "required": [
+        "name",
+        "value",
+        "threshold"
+      ]
+    },
+    "drifted_features": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "feature_details": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "ks_stat",
+          "p_value"
+        ]
+      }
+    },
+    "severity": {
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "episode": {
+      "type": "object",
+      "required": [
+        "id",
+        "is_start"
+      ]
+    },
+    "retrain": {
+      "type": "object",
+      "required": [
+        "trigger",
+        "suppressed_by",
+        "cooldown_windows"
+      ],
+      "properties": {
+        "suppressed_by": {
+          "enum": [
+            null,
+            "same_episode",
+            "cooldown"
+          ]
+        }
+      }
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "trigger_retraining": {
+      "type": "boolean"
+    },
+    "station": {
+      "type": "string"
+    }
+  }
+}
