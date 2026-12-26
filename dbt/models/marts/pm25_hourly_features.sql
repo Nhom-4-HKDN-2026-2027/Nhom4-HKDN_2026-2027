@@ -18,17 +18,43 @@
     )
 }}
 
-{% set tz_override = var('local_timezone', '') %}
-{% set city_timezones = var('city_timezones', {}) %}
-{% set default_tz = var('default_timezone', 'UTC') %}
+{% set tz_override = (var('local_timezone', '') | string | trim) %}
+{% set city_timezones = resolve_city_timezone_map() %}
 
-{% set cal_override = var('holiday_calendar', '') %}
-{% set city_calendars = var('city_holiday_calendars', {}) %}
+{% set cal_override = (var('holiday_calendar', '') | string | trim) %}
+{% set city_calendars = resolve_city_holiday_map() %}
 {% set calendar_seeds = {
     'cn': ref('cn_holidays'),
     'vn': ref('vn_holidays'),
     'th': ref('th_holidays')
 } %}
+
+{% if execute and tz_override == '' %}
+    {% set active_sources = resolve_active_city_sources() %}
+    {% set static_cities = [] %}
+    {% for src in active_sources %}
+        {% if src.city_column == '' %}
+            {% do static_cities.append(src.city) %}
+        {% endif %}
+    {% endfor %}
+    {% if static_cities | length > 0 %}
+        {% do validate_city_timezones(static_cities) %}
+    {% endif %}
+
+    {% set upstream_rel = load_relation(ref('int_pm25_weather_hourly')) %}
+    {% if upstream_rel is not none %}
+        {% set distinct_cities_sql %}
+            SELECT DISTINCT city
+            FROM {{ upstream_rel }}
+            ORDER BY city
+        {% endset %}
+        {% set city_results = run_query(distinct_cities_sql) %}
+        {% if city_results and city_results.rows | length > 0 %}
+            {% set observed_cities = city_results.columns[0].values() | list %}
+            {% do validate_city_timezones(observed_cities) %}
+        {% endif %}
+    {% endif %}
+{% endif %}
 
 WITH base AS (
 
@@ -93,15 +119,17 @@ time_features AS (
     SELECT
         *,
         {% if tz_override != '' %}
-        event_time AT TIME ZONE '{{ tz_override }}' AS local_event_time
-        {% else %}
+        event_time AT TIME ZONE '{{ tz_override | replace("'", "''") }}' AS local_event_time
+        {% elif city_timezones | length > 0 %}
         CASE
             {% for city_name, tz_name in city_timezones.items() %}
-            WHEN city = '{{ city_name }}'
-                THEN event_time AT TIME ZONE '{{ tz_name }}'
+            WHEN city = '{{ city_name | replace("'", "''") }}'
+                THEN event_time AT TIME ZONE '{{ tz_name | replace("'", "''") }}'
             {% endfor %}
-            ELSE event_time AT TIME ZONE '{{ default_tz }}'
+            ELSE CAST(NULL AS TIMESTAMP)
         END AS local_event_time
+        {% else %}
+        CAST(NULL AS TIMESTAMP) AS local_event_time
         {% endif %}
 
     FROM lag_features
@@ -155,7 +183,7 @@ SELECT
     CASE
         {% for city_name, cal_key in city_calendars.items() %}
             {% if cal_key in calendar_seeds %}
-        WHEN f.city = '{{ city_name }}' THEN
+        WHEN f.city = '{{ city_name | replace("'", "''") }}' THEN
             EXISTS (
                 SELECT 1
                 FROM {{ calendar_seeds[cal_key] }} AS h
