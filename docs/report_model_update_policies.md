@@ -41,4 +41,4 @@ Restore using the existing `models/reports/update_policies/sprint3-final/reprodu
 
 **CI run 529 result:** failed only because the PR runner checkout did not contain the unmerged PR #90 commit object needed by `git show`; the exact opportunity source bytes are now preserved in canonical `run_metadata.json`, and the runner uses them only when the pinned commit object is unavailable, verifying both source commit and SHA. A regression test covers that shallow-checkout path.
 
-**Final regression after CI source-pinning fix:** `pip check`, Ruff check/format and canonical Git-package verifier pass; real-fixture full suite **632 passed, 0 skipped, 2 third-party dependency warnings**. CI rerun for the fix is pending.
+**Final regression after CI source-pinning fix:** `pip check`, Ruff check/format and canonical Git-package verifier pass; real-fixture full suite **632 passed, 0 skipped, 2 third-party dependency warnings**. GitHub Actions CI run 531 passed after the fix.
