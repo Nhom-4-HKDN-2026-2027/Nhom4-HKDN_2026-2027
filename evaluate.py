@@ -22,12 +22,16 @@ from scipy.stats import friedmanchisquare, wilcoxon
 DELAYS = (0, 24, 72)
 SEEDS = (42,)
 
-POLICIES = (
+CORE_POLICIES = (
     "No update",
     "Weekly",
     "Drift-triggered",
     "Periodic + drift",
 )
+
+OPTIONAL_POLICIES = ("Error-threshold",)
+
+POLICIES = (*CORE_POLICIES, *OPTIONAL_POLICIES)
 
 PRED_COLS = {
     "run_id",
@@ -303,7 +307,11 @@ def load_inputs(args):
         if not (check[f"{column}_pred"] == check[f"{column}_run"]).all():
             raise ValueError(f"Prediction/run metadata mismatch for {column}.")
 
-    expected = {(policy, delay, seed) for policy in POLICIES for delay in DELAYS for seed in SEEDS}
+    present_policies = [policy for policy in POLICIES if policy in set(runs["policy"])]
+    expected_policies = set(CORE_POLICIES) | set(present_policies)
+    expected = {
+        (policy, delay, seed) for policy in expected_policies for delay in DELAYS for seed in SEEDS
+    }
 
     actual = set(
         zip(
