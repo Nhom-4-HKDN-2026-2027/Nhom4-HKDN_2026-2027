@@ -86,3 +86,25 @@ Read-only recomputation from the clean restored predictions matched the supplied
 ## CASE 09 — Historical incident and final handoff state
 
 All four old final-consolidation keys still return 404 from R2; each expected byte stream matches the local readback and Git commit `0147aa7d4cc9952043879d5cc06ed9dfee1590ae`. Cause is unknown; no key was recreated or overwritten. The incident does not affect the K2 342-object restore or six-object RC2 recovery. **Status: PARTIAL** for old-prefix completeness; current K2 and RC2 handoffs remain independently verified.
+
+## PHASE FINAL — Main integration and PR #88 readiness (2026-12-26)
+
+| Hạng mục | Kết quả | Evidence |
+|---|---|---|
+| Main SHA | `f33ca87cc390eb7554a6dae1245c7cc0b02120ef` | `git fetch origin --prune`; `HEAD..origin/main` rỗng; main là ancestor của feature |
+| Feature validation SHA | `267c2df9de2ca0c15a07021f303e9731e2cc7926` | Pushed PR #88 head; branch đã đồng bộ với origin |
+| Main ahead/behind feature | `0/13` | `git rev-list --left-right --count origin/main...HEAD`; không có merge mới cần tạo |
+| PR #88 mergeability | `MERGEABLE`, `BLOCKED` bởi `REVIEW_REQUIRED` | PR #88; review của `christxhoa` là COMMENTED, chưa có approval |
+| Git objects audited | 160 (13 commit, 83 tree, 64 blob) | Quét object range `origin/main..HEAD`, credential pattern hits = 0 |
+| Credential findings | Không phát hiện | `.env` không được track; không có sensitive key/certificate paths; GitHub Secret Scanning API trả 404, nên alert list không truy cập được |
+| K2 recovery | PASS, 342/342; 2,110,957,014 bytes; 60 runs, zero model fits | Local clean restore SHA root `1ab7ae6f…fe4bb`; metric-only reproduction: 391/22/369/0 |
+| Quyên handoff | Đã đăng | [PR #89 handoff](https://github.com/Nhom-4-HKDN-2026-2027/Nhom4-HKDN_2026-2027/pull/89) |
+| Phú RC2 recovery | PASS, 6/6 object; 90d/365d 8,640 source và 10,800 output rows | Clean recovery và importer dry-run CASE 04; [PR #79 handoff](https://github.com/Nhom-4-HKDN-2026-2027/Nhom4-HKDN_2026-2027/pull/79) |
+| Contract compatibility | PASS; không có main delta kể từ feature integration | `origin/main` đã là ancestor; không có interface mới để hòa giải |
+| Regression | PASS: 636 passed, 0 skipped, 2 dependency warnings | Full local suite với SHA-pinned K2 fixture |
+| GitHub Actions | PASS | [51969238294](https://github.com/Nhom-4-HKDN-2026-2027/Nhom4-HKDN_2026-2027/actions/runs/51969238294), [51969243265](https://github.com/Nhom-4-HKDN-2026-2027/Nhom4-HKDN_2026-2027/actions/runs/51969243265), both at `267c2df9` |
+| Training executions | 0 | Phase Final |
+| Benchmark inference executions | 0 | Phase Final |
+| R2 write operations | 0 | Phase Final |
+
+`git diff` between main and feature showed no missing upstream commits; existing merge commit `8aa5d38` already integrates `f33ca87`. No merge conflict or code integration change was needed. K2 and RC2 sources, metadata and results were not changed in this phase. GitHub branch-protection endpoint also returned 404, so protection rules could not be independently read. Historical four-key R2 404 remains documented with unknown cause and does not affect current K2 or RC2 recovery. **Conclusion: TECHNICALLY READY — AWAITING APPROVAL.** Do not merge PR #88 automatically.
