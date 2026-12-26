@@ -9521,15 +9521,26 @@
       "version_prefix": "reports/update_policies/v1.1.0-rc.2/",
       "bytes": 12483,
       "sha256": "4fa340502203bdaf76af901d8afdf6ec85df6875513de90d6eacb9c0f4875754"
+    },
+    {
+      "bucket": "nhom4-data",
+      "object_key": "reports/update_policies/sprint3-final-k2-all12-20261226T134310Z/SHA256SUMS",
+      "version_prefix": "reports/update_policies/sprint3-final-k2-all12-20261226T134310Z/",
+      "bytes": 43169,
+      "sha256": "1ab7ae6fb971d20d0c0f9dbb1dc4d97f8b4042e696588e6cb26ecd28cfcfe4bb"
     }
   ],
   "cloud_reference_audit": {
     "status": "PASS_GET_SHA_ALL_REFERENCED_OBJECTS",
-    "objects": 569,
+    "objects": 570,
     "Git_sources": 12,
     "R2_bucket": "nhom4-data",
     "CI_cloud_access": "Not required by approved CI workflow;unit tests mock clients. Real restoration verified locally with private environment. No workflow/Secrets changed.",
-    "no_cloud_writes": true
+    "no_cloud_writes": false,
+    "final_K2_package_objects": 342,
+    "final_K2_package_bytes": 2110957014,
+    "final_K2_restore": "PASS: exact inventory and per-file SHA256; metrics reproduced with zero model fits",
+    "writes": "One new versioned K2 package prefix; no existing object overwritten or deleted."
   },
   "original_policy_class_AST_sha256": {
     "PolicyContext": "e34daf0cf75f552667311f612a66b1022023efe74a3a4c46228d2f752a519e58",

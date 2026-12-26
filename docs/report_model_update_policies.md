@@ -34,3 +34,6 @@ The PR #90 schedule implementation/output is reproducible and pinned. The notebo
 ## Reproduction and handoff
 
 Restore using the existing `models/reports/update_policies/sprint3-final/reproduce.py pull` command with the prefix above and the root manifest SHA; then run `verify` and `metrics`. Run PR #89 evaluator separately for each quarter with quarter-end UTC cutoff and `--stat-unit both --bootstrap-resamples 10000 --bootstrap-seed 42`. Full training is not reproduced by these artifact commands. Prediction CSV, runs CSV, full evaluator outputs, per-run K2 diagnostics, source provenance and journal are in the R2 package; canonical Git package contains only `metrics_summary.csv`, `run_metadata.json`, `SHA256SUMS`, and `reproduce.py`.
+
+
+**Final regression after merging latest `origin/main` (including PR #91/#92/#95/#96):** `pip check`, Ruff check/format pass; real-fixture `pytest -v` 631 passed, 0 skipped, 2 third-party dependency warnings. Changed legacy package assertions now read the final evaluator summary schema and pin the new R2 manifest record; no benchmark output was regenerated.

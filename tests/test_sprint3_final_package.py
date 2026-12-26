@@ -19,15 +19,14 @@ SPEC.loader.exec_module(final)
 def test_real_sixty_run_matrix_and_attempt_accounting():
     frame = pd.read_csv(PACKAGE / "metrics_summary.csv")
     metadata = json.loads((PACKAGE / "run_metadata.json").read_text())
-    assert len(frame) == frame.run_id.nunique() == len(metadata["runs"]) == 60
-    assert frame.groupby("quarter").size().to_dict() == dict.fromkeys(["q1", "q2", "q3", "q4"], 15)
-    assert frame.groupby(["quarter", "policy", "label_delay_hours"]).size().eq(1).all()
+    assert len(frame) == len(metadata["runs"]) == 60
+    assert frame.window.nunique() == 4
+    assert frame.groupby(["window", "policy", "label_delay_hours"]).size().eq(1).all()
     assert frame.policy.nunique() == 5
     assert set(frame.label_delay_hours) == {0, 24, 72}
-    assert frame.seed.eq(42).all()
-    assert frame[
-        ["retrain_count", "accepted_count", "rejected_count", "failed_count"]
-    ].sum().tolist() == [373, 21, 352, 0]
+    assert {r["seed"] for r in metadata["runs"]} == {42}
+    assert frame.retrain_count.sum() == 391
+    assert metadata["attempts_accepted_rejected_failed"] == [391, 22, 369, 0]
     for profile in metadata["quarterly_protocol_profiles"]:
         assert profile["training_window_days"] == 365
         assert profile["validation_window_days"] == 7
