@@ -7,27 +7,47 @@ profile: 'pm25_features'
 model-paths: ["models"]
 seed-paths: ["seeds"]
 test-paths: ["tests"]
+macro-paths: ["macros"]
 target-path: "target"
 clean-targets:
   - "target"
   - "dbt_packages"
 
 vars:
+  # Select one or more configured cities via `cities: ['ChiangMai']` (or `city: 'ChiangMai'`).
+  # When empty, falls back to legacy `source_mode` ('beijing_minio', 'chiangmai_minio',
+  # 'beijing_sample', 'vietnam_sample', or 'replay_parquet').
   source_mode: 'beijing_minio'
-  beijing_source_path: 's3://raw/beijing_pm25/year=*/station_id=*/data.parquet'
-  chiangmai_source_path: 's3://raw/chiangmai/chiangmai_30d.parquet'
+  cities: []
+  city: ''
+  beijing_source_path: ''
+  chiangmai_source_path: ''
   replay_batches_path: '../data/raw/replay/beijing_2016_q1_delay24h/hourly_batches.parquet'
   as_of_utc: ''
   default_city: ''
+  include_vietnam: false
   export_features: true
 
+  # Shared multi-city source registry (used by models/staging/stg_city_pm25_weather.sql).
+  # Add a new city here + its IANA timezone in city_timezones (or inline `timezone:`): no new SQL file needed.
+  city_sources:
+    Beijing:
+      format: 'parquet'
+      path: 's3://raw/beijing_pm25/year=*/station_id=*/data.parquet'
+    ChiangMai:
+      format: 'parquet'
+      path: 's3://raw/chiangmai/chiangmai_30d.parquet'
+    BeijingSample:
+      city: 'Beijing'
+      format: 'csv'
+      path: '../data/sample/beijing_multisite_features.csv'
+
   # Configuration-driven timezone & holiday calendar routing.
-  # Override for a single-city run via --vars '{"local_timezone": "Asia/Bangkok", "holiday_calendar": "th"}'.
-  # When empty, per-city lookup uses city_timezones / city_holiday_calendars below,
-  # falling back to default_timezone ('UTC') and is_holiday = FALSE for unconfigured cities.
+  # Override for a single-city run via --vars '{local_timezone: "Asia/Bangkok", holiday_calendar: "th"}'.
+  # Every city in a build MUST have an IANA timezone configured here (or in city_sources.<city>.timezone,
+  # or via local_timezone); otherwise dbt build stops with a clear error message.
   local_timezone: ''
   holiday_calendar: ''
-  default_timezone: 'UTC'
   city_timezones:
     Beijing: 'Asia/Shanghai'
     Hanoi: 'Asia/Ho_Chi_Minh'

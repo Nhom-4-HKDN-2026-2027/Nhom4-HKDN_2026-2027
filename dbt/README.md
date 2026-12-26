@@ -1,8 +1,29 @@
 # dbt Feature Engineering (`dbt/`)
 
 This dbt + DuckDB project produces the hourly PM2.5 feature mart (`pm25_hourly_features`)
-from MinIO Parquet or local CSV/replay inputs and optionally exports partitioned Snappy Parquet
-back to MinIO (`s3://features/pm25_hourly_features/`).
+from MinIO Parquet or local Parquet/CSV/replay inputs and optionally exports partitioned Snappy
+Parquet back to MinIO (`s3://features/pm25_hourly_features/`).
+
+## Shared Multi-City Staging (Config Only — No New SQL File)
+
+All contract-shaped city observation sources use **one shared staging model**:
+`models/staging/stg_city_pm25_weather.sql`.
+
+To onboard a new city (proven with `ChiangMai`), add an entry under `vars.city_sources` and its
+IANA timezone under `vars.city_timezones` (and optional `vars.city_holiday_calendars`) in
+`dbt/dbt_project.yml` — **no new SQL file is required**:
+
+```yaml
+vars:
+  city_sources:
+    ChiangMai:
+      format: 'parquet'
+      path: 's3://raw/chiangmai/chiangmai_30d.parquet'
+  city_timezones:
+    ChiangMai: 'Asia/Bangkok'
+  city_holiday_calendars:
+    ChiangMai: 'th'
+```
 
 ## Timezone & Holiday Configuration Rules
 
@@ -11,9 +32,10 @@ Timezones and holiday calendars are **configuration-driven** via `vars` in `dbt/
 
 | Config Variable | Default | Purpose |
 |---|---|---|
+| `cities` / `city` | `[]` / `''` | One or more keys from `vars.city_sources` to build via `stg_city_pm25_weather.sql` (e.g., `cities: ['ChiangMai']` or `cities: ['Beijing', 'ChiangMai']`). Overrides `source_mode`. |
+| `city_sources` | `Beijing`, `ChiangMai`, `BeijingSample` | Registry mapping each city key to its `format` (`parquet`/`csv`), `path`, optional `city` label / `city_column`, and optional inline `timezone` / `holiday_calendar`. |
 | `local_timezone` | `''` | Explicit IANA timezone override for single-city runs (e.g., `'Asia/Bangkok'`). Takes precedence over `city_timezones`. |
-| `city_timezones` | `Beijing: Asia/Shanghai`, `Hanoi/HCMC: Asia/Ho_Chi_Minh`, `ChiangMai: Asia/Bangkok` | Per-city timezone map used in multi-city runs when `local_timezone` is empty. |
-| `default_timezone` | `'UTC'` | Fallback timezone for unconfigured cities. |
+| `city_timezones` | `Beijing: Asia/Shanghai`, `Hanoi/HCMC: Asia/Ho_Chi_Minh`, `ChiangMai: Asia/Bangkok` | Required per-city IANA timezone map when `local_timezone` is empty. **If any city has no timezone configured, `dbt build` stops immediately with a clear error message** (no silent fallback to UTC). |
 | `holiday_calendar` | `''` | Explicit holiday calendar override (`'cn'`, `'vn'`, `'th'`, or `'none'`). Takes precedence over `city_holiday_calendars`. |
 | `city_holiday_calendars` | `Beijing: cn`, `Hanoi/HCMC: vn`, `ChiangMai: th` | Maps configured cities to their holiday seed (`cn_holidays`, `vn_holidays`, `th_holidays`). |
 | `export_features` | `true` | Controls the Parquet `COPY` `post_hook`. Set `false` in tests/dry-runs to skip exporting to MinIO. |
@@ -39,10 +61,15 @@ cd dbt
 # 1. Default: Full Beijing Multi-Site from MinIO -> s3://features/pm25_hourly_features
 dbt build --full-refresh --profiles-dir .
 
-# 2. Third city: Chiang Mai 30-day data from MinIO (explicit timezone & holiday config)
-$v = '{"source_mode":"chiangmai_minio","local_timezone":"Asia/Bangkok","holiday_calendar":"th","features_output_path":"s3://features/chiangmai_pm25_hourly_features"}'
-dbt build --full-refresh --profiles-dir . --vars $v
+# 2. Chiang Mai via shared staging (config-only, from MinIO)
+dbt build --full-refresh --profiles-dir . --vars '{cities: [ChiangMai], features_output_path: s3://features/chiangmai_pm25_hourly_features}'
 
-# 3. Generate dbt docs catalog
+# 3. Chiang Mai from local R2-pulled Parquet (dry-run without MinIO export)
+dbt build --full-refresh --profiles-dir . --vars '{cities: [ChiangMai], chiangmai_source_path: ../data/raw/chiangmai/chiangmai_30d.parquet, export_features: false}'
+
+# 4. Multi-city build in one run (Beijing + Chiang Mai through the same staging model)
+dbt build --full-refresh --profiles-dir . --vars '{cities: [Beijing, ChiangMai], export_features: false}'
+
+# 5. Generate dbt docs catalog
 dbt docs generate --profiles-dir .
 ```

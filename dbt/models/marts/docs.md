@@ -5,15 +5,22 @@ Hourly PM2.5 feature mart aligned with `docs/CONTRACTS.md` and the AI team's 13 
 `precipitation_mm`), plus rolling means (`pm25_rolling_mean_3h`, `pm25_rolling_mean_24h`),
 `city`, `event_time` (UTC), `is_weekend`, and `is_holiday`.
 
-### Configuration-Driven Timezone Rule
+### Shared Multi-City Staging (Config-Only Onboarding)
+All contract-shaped city observation sources (Beijing, Chiang Mai, and any future city) flow
+through one shared staging model (`models/staging/stg_city_pm25_weather.sql`) driven by
+`vars.city_sources` in `dbt/dbt_project.yml`. Adding a new city requires only a config entry
+(`format`, `path`, and IANA timezone) — **no new SQL file is needed**.
+
+### Strict Configuration-Driven Timezone Rule
 Local calendar features (`hour`, `weekday`, `month`, `is_weekend`, `is_holiday`) never hardcode
-timezone logic by city name in SQL. Instead, timezone resolution is configured in `dbt/dbt_project.yml`
-and can be overridden via `--vars`:
+timezone logic by city name in SQL and **never silently fall back to UTC**:
 1. If `--vars '{"local_timezone": "<IANA_TZ>"}'` is provided (non-empty), that timezone is used directly
    (e.g., `Asia/Bangkok` for Chiang Mai).
-2. Otherwise, the model looks up the timezone in `vars.city_timezones` from `dbt_project.yml`
+2. Otherwise, every city in the build is resolved from `vars.city_timezones` (or inline
+   `vars.city_sources.<city>.timezone`) in `dbt/dbt_project.yml`
    (`Beijing: Asia/Shanghai`, `Hanoi/HCMC: Asia/Ho_Chi_Minh`, `ChiangMai: Asia/Bangkok`).
-3. Any unconfigured city safely falls back to `vars.default_timezone` (`UTC`).
+3. If any configured or observed city has no timezone in config, `dbt build` **stops immediately
+   with a clear error message** naming the missing city and how to configure its IANA timezone.
 
 ### Holiday Rule (`is_holiday`)
 - `is_holiday` is `TRUE` if and only if the observation's **local calendar date**
