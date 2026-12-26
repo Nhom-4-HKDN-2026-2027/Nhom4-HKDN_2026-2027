@@ -37,8 +37,20 @@ def sha(payload):
 
 
 def official_opportunities():
-    payload = subprocess.check_output(["git", "show", f"{SOURCE_COMMIT}:{SOURCE_PATH}"])
-    return json.loads(payload), sha(payload)
+    try:
+        payload = subprocess.check_output(["git", "show", f"{SOURCE_COMMIT}:{SOURCE_PATH}"])
+    except subprocess.CalledProcessError:
+        metadata = Path(__file__).resolve().parents[1] / (
+            "models/reports/update_policies/sprint3-final/run_metadata.json"
+        )
+        record = json.loads(metadata.read_text())["final_k2_all12_handoff"]
+        if record["k2_source_commit"] != SOURCE_COMMIT:
+            raise ValueError("K2 metadata source commit mismatch")
+        payload = record["official_opportunities_json"].encode()
+    digest = sha(payload)
+    if digest != "9c03399148ca2bd409ed4f84b0c2d423d68f872f1b7db25506effa45534caca1":
+        raise ValueError("Official K2 opportunity checksum mismatch")
+    return json.loads(payload), digest
 
 
 def main():

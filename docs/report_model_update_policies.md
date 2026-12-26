@@ -37,3 +37,8 @@ Restore using the existing `models/reports/update_policies/sprint3-final/reprodu
 
 
 **Final regression after merging latest `origin/main` (including PR #91/#92/#95/#96):** `pip check`, Ruff check/format pass; real-fixture `pytest -v` 631 passed, 0 skipped, 2 third-party dependency warnings. Changed legacy package assertions now read the final evaluator summary schema and pin the new R2 manifest record; no benchmark output was regenerated.
+
+
+**CI run 529 result:** failed only because the PR runner checkout did not contain the unmerged PR #90 commit object needed by `git show`; the exact opportunity source bytes are now preserved in canonical `run_metadata.json`, and the runner uses them only when the pinned commit object is unavailable, verifying both source commit and SHA. A regression test covers that shallow-checkout path.
+
+**Final regression after CI source-pinning fix:** `pip check`, Ruff check/format and canonical Git-package verifier pass; real-fixture full suite **632 passed, 0 skipped, 2 third-party dependency warnings**. CI rerun for the fix is pending.

@@ -62,6 +62,20 @@ def test_k2_runner_pins_official_global_opportunity_source():
     ]
 
 
+def test_k2_runner_uses_pinned_metadata_when_source_commit_is_not_fetched(monkeypatch):
+    import subprocess
+
+    from scripts.run_k2_quarterly_benchmark import official_opportunities
+
+    def unavailable(*_args, **_kwargs):
+        raise subprocess.CalledProcessError(128, "git show")
+
+    monkeypatch.setattr(subprocess, "check_output", unavailable)
+    opportunities, digest = official_opportunities()
+    assert digest == "9c03399148ca2bd409ed4f84b0c2d423d68f872f1b7db25506effa45534caca1"
+    assert len(opportunities) == 4
+
+
 @pytest.fixture
 def genuine():
     path = Path(os.environ.get("HKDN_DRIFT_EVENTS_PATH", ""))
