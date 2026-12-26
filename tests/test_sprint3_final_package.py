@@ -108,6 +108,47 @@ def test_all_cloud_references_have_bucket_version_and_pinned_checksum():
             assert record["git_path"] == record["path"]
 
 
+def test_canonical_metadata_points_to_k2_and_preserves_run_origins():
+    metadata = json.loads((PACKAGE / "run_metadata.json").read_text())
+    prefix = "reports/update_policies/sprint3-final-k2-all12-20261226T134310Z/"
+    assert metadata["canonical_evaluation_version"] == "sprint3-final-k2-all12-20261226"
+    assert metadata["R2"]["prefix"] == prefix
+    assert metadata["R2"]["root_manifest_sha256"] == (
+        "1ab7ae6fb971d20d0c0f9dbb1dc4d97f8b4042e696588e6cb26ecd28cfcfe4bb"
+    )
+    assert metadata["R2"]["object_count"] == 342
+    assert len(metadata["R2"]["published_package_snapshot"]["files"]) == 342
+    assert metadata["canonical_package_inventory"]["prefix"] == prefix
+    assert metadata["canonical_package_inventory"]["objects"] == 342
+    assert metadata["prediction_records"] == 1_483_365
+    assert "Historical frozen" in metadata["quarterly_protocol_profiles_scope"]
+    assert metadata["evaluator"]["source_commit"] == "5260593aa54b8635f107fa671e36d3bedfa51d30"
+    assert len(metadata["quarters"]) == 4
+    for quarter in metadata["quarters"]:
+        assert quarter["R2_prefix"].startswith(prefix)
+        assert quarter["handoff_files"]["predictions.csv"]["object_key"].startswith(prefix)
+        assert quarter["handoff_files"]["runs.csv"]["object_key"].startswith(prefix)
+        assert quarter["new_k2_run_count"] == 6
+        assert quarter["reused_compatible_run_count"] == 9
+
+    origins = [run["provenance_class"] for run in metadata["runs"]]
+    assert origins.count("new_k2_training") == 24
+    assert origins.count("reused_compatible_historical") == 36
+    reused = [
+        run for run in metadata["runs"] if run["provenance_class"] == "reused_compatible_historical"
+    ]
+    assert all(run.get("source_base_checkpoint") and run.get("source_hashes") for run in reused)
+    assert metadata["cloud_reference_audit"]["historical_missing_object_keys"] == [
+        "reports/update_policies/sprint3-final/final-consolidation-20261221T160104Z/SHA256SUMS",
+        "reports/update_policies/sprint3-final/final-consolidation-20261221T160104Z/metrics_summary.csv",
+        "reports/update_policies/sprint3-final/final-consolidation-20261221T160104Z/reproduce.py",
+        "reports/update_policies/sprint3-final/final-consolidation-20261221T160104Z/run_metadata.json",
+    ]
+    assert metadata["historical_package_versions"][
+        "sprint3-final-final-consolidation-20261221T160104Z"
+    ]["root_cause"].startswith("unknown")
+
+
 def test_cloud_factory_delegates_to_approved_shared_storage(monkeypatch, tmp_path):
     import scripts.shared_data as shared
 

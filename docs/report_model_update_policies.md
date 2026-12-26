@@ -42,3 +42,47 @@ Restore using the existing `models/reports/update_policies/sprint3-final/reprodu
 **CI run 529 result:** failed only because the PR runner checkout did not contain the unmerged PR #90 commit object needed by `git show`; the exact opportunity source bytes are now preserved in canonical `run_metadata.json`, and the runner uses them only when the pinned commit object is unavailable, verifying both source commit and SHA. A regression test covers that shallow-checkout path.
 
 **Final regression after CI source-pinning fix:** `pip check`, Ruff check/format and canonical Git-package verifier pass; real-fixture full suite **632 passed, 0 skipped, 2 third-party dependency warnings**. GitHub Actions CI run 531 passed after the fix.
+
+## CASE 00 — Metadata/recovery finalization preflight (2026-12-26)
+
+**Goal/input/source:** Preserve checkpoint `6ef9a03aa4dddd9ef36a9dddd40f0161236632e7` and establish clean state before metadata or recovery edits. **Method:** Fetch origin; inspect branch, worktrees, recent history, contracts, storage rules and Python dependency state. Search for `AGENTS.md`. **Result:** Current branch is `feat/task2-sprint3-quarterly-handoff`, HEAD matches checkpoint and origin task branch, working tree clean, `pip check` passes. `origin/main` is `f33ca87cc390eb7554a6dae1245c7cc0b02120ef`. No `AGENTS.md` is present in the repo. Existing worktrees were inventoried and left unchanged. `adaptive-ml-thesis` instructions were read earlier in this execution thread. **Risk/limit:** Existing canonical metadata contains stale current pointers to the Sentinel-era evaluation; no mutation has occurred yet. **Status: PASS.**
+
+## CASE 01 — Canonical metadata audit, before edits
+
+**Goal/input/source:** Map every metadata pointer and consumer in the four-file `sprint3-final` Git package, while preserving historical package records. **Method:** Read `run_metadata.json`, package reproducer, tests and repository references. **Finding:** Top-level `version` says K2 but `canonical_evaluation_version`, `R2.prefix`, `R2.root_*`, all four quarter `R2_prefix` and evaluator block still identify the earlier evaluation/PR #86 contract. `final_k2_all12_handoff` identifies the current 342-object K2 prefix and manifest. `cloud_objects` has the legacy catalog plus the K2 manifest; historical missing-key snapshot is nested under the old published package record. Current in-repo consumers are the K2 quarterly runner (`final_k2_all12_handoff`), final-package tests (`runs`, `cloud_objects`, `cloud_reference_audit`, `historical_recovery`) and `reproduce.py` (`historical_recovery`; its `pull` uses explicit CLI prefix and manifest, not metadata). **Compatibility constraint:** Do not remove/rename `runs`, `historical_recovery`, `cloud_objects` or historical snapshot fields; update canonical pointers and add versioned K2 inventory without changing historical values. **Status: PASS.** Canonical aliases now resolve to K2; prior evaluation pointers and per-run history remain captured in normalization history and the historical package catalog.
+
+## CASE 02 — Canonical metadata normalization plan
+
+**Goal/input/source:** Make the verified K2 package the single current evaluation pointer while retaining legacy metadata, 60 per-run records and all historical manifests. **Dependency map:** In-repo readers are limited to `scripts/run_k2_quarterly_benchmark.py` (K2 source payload), `models/reports/update_policies/sprint3-final/reproduce.py` (historical recovery graph and explicit pull CLI), and `tests/test_sprint3_final_package.py` (run matrix, cloud catalog, historical graph). The evaluator consumes quarterly R2 CSVs, not this root metadata. **Method:** Preserve existing fields and data; replace current aliases (`canonical_evaluation_version`, `R2`, quarter pointers, evaluator/reproduction current fields) with the K2 version; move legacy R2/PR86 values into a clearly named historical section; add all current 342 objects to the catalog from the verified root manifest. Keep per-run source lineage unchanged. **Result:** Canonical version, root prefix/manifest, four quarter handoff references and evaluator now point consistently to K2/PR #89. The 342-object package snapshot and 911-entry current/historical/RC2 catalog are present. Run provenance remains 24 measured K2 runs plus 36 historical reuses; reused source checkpoints and hashes remain intact. **Status: PASS.**
+
+## CASE 03 — K2 clean restore plan
+
+**Status: PASS.** See CASE 03 result above: clean pull, exact 342-object inventory and checksums, and metric reproduction passed with zero model fits.
+
+## CASE 04 — RC2 clean recovery plan
+
+**Status: PASS** for clean artifact recovery and importer validation. Missing-object and checksum-mismatch fail-closed unit tests are included; no database or Grafana writes occurred.
+
+## CASE 03 — K2 restore result
+
+Detached checkpoint `6ef9a03` with no local artifacts pulled the published K2 prefix to a new empty directory via the existing reproducer. LIST and restored inventory both contained 342 objects / 2,110,957,014 bytes; root manifest hash remained `1ab7ae6fb971d20d0c0f9dbb1dc4d97f8b4042e696588e6cb26ecd28cfcfe4bb`. Per-file SHA and exact inventory passed. Artifact metrics reported 60 runs, 391/22/369/0 attempts/accepted/rejected/failed and zero model fits. The four quarter matrices have 15 runs each; prediction IDs, run linkage and fingerprints match the restored snapshot. Full-precision pooled MAE/RMSE/CPU exactly match the approved table. **Status: PASS; no training or inference run.**
+
+## CASE 04 — RC2 clean recovery result
+
+From the detached clean checkout (no RC2 source CSVs), the current builder GET/size/SHA-verified all four pinned R2 inputs. The 90d and 365d commands each validated 8,640 source history rows and produced 10,800 output rows; strict `validate_history` passed. The two extended-history R2 objects were also restored at their manifest-pinned SHA values (1,960,465 and 1,974,547 bytes); `scripts.import_ai_extended_history --dry-run` validated 8,640 rows / 12 runs for each window. No database, Docker or Grafana mutation occurred. The policy importer uses the same strict history validator invoked by the builder; its DB import was deliberately not run. **Status: PASS for clean artifact recovery and importer validation; production dashboard import not performed.**
+
+## CASE 05 — Historical four-key 404 result
+
+HEAD on all four old final-consolidation keys still returns HTTP 404. Each exact expected SHA matched both local `final-package-readback` and Git commit `0147aa7d4cc9952043879d5cc06ed9dfee1590ae`. Root cause remains unknown. The old prefix remains incomplete, but exact bytes are recoverable; the published K2 package is unaffected. No upload or overwrite was attempted. **Status: PARTIAL, incident isolated and historical lineage retained.**
+
+## CASE 07 — Result invariance
+
+Read-only recomputation from the clean restored predictions matched the supplied pooled metrics to six decimal places: No update 9.080418/17.363820; Weekly 9.076778/17.347175; Error-threshold 9.083168/17.368587; Drift-triggered 9.083003/17.364703; Periodic + drift 9.078777/17.360242 (MAE/RMSE). Persistence is 9.558231/18.472867. Retrain CPU totals also match: 0 / 946.807816 / 421.741748 / 71.034150 / 961.228172 seconds in the same policy order. **Status: PASS; no prediction, metric or benchmark result changed.**
+
+## CASE 08 — Canonical pointer, recovery and regression tests
+
+**Goal/input:** Keep the current K2 package authoritative while preserving older evaluation/RC2 lineage; guard clean recovery and failure paths. **Changes:** Added regression assertions for current K2 canonical/version/quarter handoff pointers, 342-object package inventory, evaluator SHA/source, 24+36 provenance split, and preserved historical 404 references. Added RC2 tests that fail closed on missing R2 object and checksum mismatch; no local fallback. Updated Phú dashboard handoff with six RC2 object keys, sizes, SHA256 values, recovery commands and expected rows. **Commands/results:** `.venv/bin/python -m ruff check .` PASS; `.venv/bin/python -m ruff format --check .` PASS (131 files); `.venv/bin/python -m pip check` PASS; full `pytest -v` with verified K2 event fixture: 636 passed, 0 skipped, 2 dependency warnings. `git diff --check` and staged diff check PASS before final metadata refresh. **Limit:** R2 clean recovery is evidenced separately in CASE 03/04; no model training, benchmark inference, database import or Grafana mutation. **Status: PASS.**
+
+## CASE 09 — Historical incident and final handoff state
+
+All four old final-consolidation keys still return 404 from R2; each expected byte stream matches the local readback and Git commit `0147aa7d4cc9952043879d5cc06ed9dfee1590ae`. Cause is unknown; no key was recreated or overwritten. The incident does not affect the K2 342-object restore or six-object RC2 recovery. **Status: PARTIAL** for old-prefix completeness; current K2 and RC2 handoffs remain independently verified.

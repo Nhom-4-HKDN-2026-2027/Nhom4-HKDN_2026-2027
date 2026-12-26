@@ -1,8 +1,9 @@
 import pandas as pd
 import pytest
+from botocore.exceptions import ClientError
 
 from retraining.policy_history_validation import COLUMNS
-from scripts.build_rc2_persistence import POLICIES, with_persistence
+from scripts.build_rc2_persistence import POLICIES, R2_OBJECTS, load_rc2_inputs, with_persistence
 
 
 def inputs():
@@ -48,3 +49,36 @@ def test_misaligned_data_rejected(column, value):
     p.loc[0, column] = value
     with pytest.raises(ValueError):
         with_persistence(h, p)
+
+
+def test_rc2_recovery_rejects_missing_cloud_object_without_local_fallback(monkeypatch):
+    import scripts.shared_data as shared
+
+    class MissingObjectClient:
+        def get_object(self, **kwargs):
+            raise ClientError({"Error": {"Code": "NoSuchKey", "Message": "missing"}}, "GetObject")
+
+    monkeypatch.setenv("SHARED_S3_BUCKET", "nhom4-data")
+    monkeypatch.setattr(shared, "create_s3_client", MissingObjectClient)
+    with pytest.raises(ClientError):
+        load_rc2_inputs(90)
+
+
+def test_rc2_recovery_rejects_checksum_mismatch(monkeypatch):
+    import scripts.shared_data as shared
+
+    class WrongBytesClient:
+        def get_object(self, **kwargs):
+            return {"Body": type("Body", (), {"read": lambda self: b"wrong object"})()}
+
+    monkeypatch.setenv("SHARED_S3_BUCKET", "nhom4-data")
+    monkeypatch.setattr(shared, "create_s3_client", WrongBytesClient)
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        load_rc2_inputs(90)
+
+
+def test_rc2_sources_are_pinned_for_both_windows():
+    assert set(R2_OBJECTS) == {90, 365}
+    assert all(set(objects) == {"history", "predictions"} for objects in R2_OBJECTS.values())
+    for objects in R2_OBJECTS.values():
+        assert all(len(record[2]) == 64 and record[1] > 0 for record in objects.values())

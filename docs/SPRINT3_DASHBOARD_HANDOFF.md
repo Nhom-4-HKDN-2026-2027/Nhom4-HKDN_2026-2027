@@ -51,11 +51,44 @@ The two dashboards are:
 
 `scripts.build_rc2_persistence` reads the pinned RC2 prediction and policy-history
 objects from Cloudflare R2 using the private `SHARED_S3_*` settings in `.env`;
-it does not depend on the CSVs being present in Git. The R2 policy-history source
-contains 8,640 rows per window. The generated policy CSV contains 10,800 rows,
-adding 720 hourly Persistence rows per delay. The command refuses to replace an
-existing local output. Use the generated file even when updating an existing
-installation. The extended event table is unchanged.
+it does not fall back to CSVs in Git or elsewhere. These six versioned objects
+were restored and checksum-verified from a clean checkout at
+`6ef9a03aa4dddd9ef36a9dddd40f0161236632e7`:
+
+| R2 key (under `reports/update_policies/v1.1.0-rc.2/`) | Bytes | SHA256 |
+|---|---:|---|
+| `monitoring/policy_history_90d.csv` | 845,886 | `9772e7f23355789b52dc51923b6e571a4aaa2fe0fd5757cfcf808b56eb221a36` |
+| `monitoring/policy_history_365d.csv` | 840,863 | `4cf508d0f2803761bef05f273ff9baaa71bb998ab9ac89c77a78ef3f105be9c9` |
+| `beijing/90d/development_predictions.csv` | 17,029,441 | `59973313d914ce495e90db18c28a0cb656d5cd0039c86f81d7ab08b688e5810b` |
+| `beijing/365d/development_predictions.csv` | 17,005,937 | `fda80eb8354143c245f533397c9a38bea355b76045bf3f2888265ef8d1ba93a3` |
+| `monitoring/extended_history_90d.csv` | 1,960,465 | `81a52073a3ed6f507a9fec7f3491c657b81b28d7e55f590cb5332c2b42ce0e40` |
+| `monitoring/extended_history_365d.csv` | 1,974,547 | `795a823c9206efa1c627848d84b54062ebef08531af69d35312838dc0e0b5e5c` |
+
+From a clean checkout, with private `SHARED_S3_*` values set in the local
+environment, pull both extended-history inputs into a new recovery directory,
+then compare each reported digest with the table above before validation:
+
+```bash
+mkdir -p logs/rc2/recovered
+python -m scripts.shared_data pull reports/update_policies/v1.1.0-rc.2/monitoring/extended_history_90d.csv logs/rc2/recovered/extended_history_90d.csv
+python -m scripts.shared_data pull reports/update_policies/v1.1.0-rc.2/monitoring/extended_history_365d.csv logs/rc2/recovered/extended_history_365d.csv
+sha256sum logs/rc2/recovered/extended_history_90d.csv logs/rc2/recovered/extended_history_365d.csv
+python -m scripts.import_ai_extended_history --input logs/rc2/recovered/extended_history_90d.csv --experiment-id nov2015_ai_rc2_90d --training-window-days 90 --dry-run
+python -m scripts.import_ai_extended_history --input logs/rc2/recovered/extended_history_365d.csv --experiment-id nov2015_ai_rc2_365d --training-window-days 365 --dry-run
+python -m scripts.build_rc2_persistence --window 90
+python -m scripts.build_rc2_persistence --window 365
+```
+
+The builder downloads and checks the two source files for each window directly
+from R2. For recovery, obtain the extended-history objects at the keys above
+and verify their listed SHA256 values before running the dry-run commands. The
+R2 policy-history source contains 8,640 rows per window. The generated policy
+CSV contains 10,800 rows, adding 720 hourly Persistence rows per delay. The
+command refuses to replace an existing local output. Outputs are
+`logs/rc2/policy_history_90d.csv` and `logs/rc2/policy_history_365d.csv`.
+Extended-history dry-run validation passed for 8,640 rows and 12 runs per
+window. No database import or Grafana changes are part of cloud recovery. The
+extended event table is unchanged.
 Persistence uses the released current-hour forecast column `y_pred_persistence`
 and zero fit CPU. The horizontal reference repeats its MAE at each policy cost
 for comparison. All four policies must agree on prediction IDs, labels, release
