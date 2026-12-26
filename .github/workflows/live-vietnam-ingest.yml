@@ -27,10 +27,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
 
       - name: Set up Python 3.11
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.11"
           cache: pip
@@ -49,19 +49,19 @@ jobs:
           SHARED_S3_REGION: ${{ secrets.SHARED_S3_REGION }}
           SHARED_S3_ACCESS_KEY: ${{ secrets.SHARED_S3_ACCESS_KEY }}
           SHARED_S3_SECRET_KEY: ${{ secrets.SHARED_S3_SECRET_KEY }}
+          LOOKBACK_HOURS: ${{ inputs.lookback_hours || '6' }}
         run: |
           python -m ingest.live_vietnam_ingest \
             --once \
-            --lookback-hours "${{ inputs.lookback_hours || '6' }}" \
+            --lookback-hours "$LOOKBACK_HOURS" \
             --max-requests-per-minute 50 \
             --upload-r2
 
       - name: Upload run audit log artifact
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: vietnam-live-ingest-log-${{ github.run_id }}
           path: data/raw/vietnam_live/ingest_runs.jsonl
           if-no-files-found: ignore
           retention-days: 7
-
