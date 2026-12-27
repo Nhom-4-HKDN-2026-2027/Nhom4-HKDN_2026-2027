@@ -105,3 +105,60 @@ Model tệ (+10 µg/m³)     |   72h | ROLLBACK   |                86h |        
 - **Nhận xét giới hạn phát hiện:** Ở mức lệch `+10 µg/m³`, `Rolling 24h MAE` đạt `~12.08 µg/m³` (chưa vượt ngưỡng MAE `22.55 µg/m³`), nhưng luật **`|Rolling 24h Bias| > 8.00 µg/m³ (≥ 3h)`** vẫn kích hoạt tại `|Bias| = 10.86 µg/m³` và rollback thành công **`3 / 3`** sau `14h / 38h / 86h` (`Bake elapsed = 13.0h`). Như vậy, với lỗi lệch hệ thống (bias), giới hạn phát hiện của Watchdog nằm ở ngưỡng **`> 8.00 µg/m³`**.
 
 ---
+
+## 3. Mở rộng kiểm chứng Q4 2016 (Mùa khói mù) & Độ nhạy `+5 µg/m³` — So sánh Q1 vs Q4 2016
+
+Thực nghiệm bổ sung ngày `2026-12-25` trên dữ liệu Beijing Replay **Q4 2016** (`beijing_2016_q4_delay{0,24,72}h`, gồm 2 mốc deploy: đầu tháng 11 `2016-11-01T00:00:00Z` và đỉnh khói mù tháng 12 `2016-12-15T00:00:00Z`) cùng mức lệch nhỏ **`+5 µg/m³`** (`--max-hours 150`, log gốc tại `logs/watchdog_replay_q4_bias5_evidence.txt`).
+
+### 3.1. Bảng so sánh trực tiếp Q1 2016 vs Q4 2016 (`0h / 24h / 72h`)
+
+| Quý / Mốc Deploy | Kịch bản | Delay `0h` | Delay `24h` | Delay `72h` | Bake elapsed | Kết luận & Nguyên nhân kích hoạt |
+| :--- | :--- | :---: | :---: | :---: | :---: | :--- |
+| **Q1 2016** (`2016-02-01`) | Control (Model tốt) | `NO_ACTION` | `NO_ACTION` | `NO_ACTION` | N/A | **0/3 báo nhầm** (giữ `v2`, MAE đỉnh `16.46 < 22.55`) |
+| **Q1 2016** (`2016-02-01`) | Model tệ (`+5 µg/m³`) | `EMIT_DRIFT` (`139h`) | `NO_ACTION` | `NO_ACTION` | `138.0h` (ngoài Bake) | **0/3 rollback** trong Bake `72h` (dưới ngưỡng \|Bias\| `> 8.00`) |
+| **Q1 2016** (`2016-02-01`) | Model tệ (`+10 µg/m³`) | `ROLLBACK` (`14h`) | `ROLLBACK` (`38h`) | `ROLLBACK` (`86h`) | `13.0h` | **3/3 rollback** (\|Bias\| `= 10.86 > 8.00`) |
+| **Q1 2016** (`2016-02-01`) | Model tệ (`+25 µg/m³`) | `ROLLBACK` (`14h`) | `ROLLBACK` (`38h`) | `ROLLBACK` (`86h`) | `13.0h` | **3/3 rollback** (`MAE = 25.86 > 22.55` & \|Bias\| `= 25.86 > 8.00`) |
+| **Q4 2016** (`2016-11-01`) | **Control (Model tốt)** | **ROLLBACK** (`55h`) | **ROLLBACK** (`79h`) | **ROLLBACK** (`127h`) | **`54.0h`** | **3/3 BÁO NHẦM** (`MAE ≤ 18.29 < 22.55`, nhưng \|Bias\| `= 8.17 > 8.00`) |
+| **Q4 2016** (`2016-11-01`) | Model tệ (`+5 µg/m³`) | `EMIT_DRIFT` (`76h`) | `EMIT_DRIFT` (`100h`) | `EMIT_DRIFT` (`148h`) | `75.0h` | **0/3 rollback** (`+5` bù ngược trễ pha tăng PM2.5 nên qua Bake `72h`) |
+| **Q4 2016** (`2016-11-01`) | Model tệ (`+10 µg/m³`) | `ROLLBACK` (`19h`) | `ROLLBACK` (`43h`) | `ROLLBACK` (`91h`) | `18.0h` | **3/3 rollback** (\|Bias\| `= 8.58 > 8.00`) |
+| **Q4 2016** (`2016-12-15`, khói mù) | **Control (Model tốt)** | **ROLLBACK** (`18h`) | **ROLLBACK** (`42h`) | **ROLLBACK** (`90h`) | **`17.0h`** | **3/3 BÁO NHẦM** (`MAE ≤ 13.47 < 22.55`, nhưng \|Bias\| `= 11.17 > 8.00`) |
+| **Q4 2016** (`2016-12-15`, khói mù) | Model tệ (`+5 µg/m³`) | `ROLLBACK` (`16h`) | `ROLLBACK` (`40h`) | `ROLLBACK` (`88h`) | `15.0h` | **3/3 rollback** (\|Bias\| `= 10.36 > 8.00`) |
+| **Q4 2016** (`2016-12-15`, khói mù) | Model tệ (`+10 µg/m³`) | `ROLLBACK` (`14h`) | `ROLLBACK` (`38h`) | `ROLLBACK` (`86h`) | `13.0h` | **3/3 rollback** (\|Bias\| `= 10.71 > 8.00`) |
+| **Q4 2016** (`2016-12-15`, khói mù) | Model tệ (`+25 µg/m³`) | `ROLLBACK` (`14h`) | `ROLLBACK` (`38h`) | `ROLLBACK` (`86h`) | `13.0h` | **3/3 rollback** (vượt cả MAE & \|Bias\|) |
+
+### 3.2. Phân tích nguyên nhân & So sánh 2 quý (Q1 vs Q4)
+- **Giới hạn phát hiện lỗi nhỏ (`+5 µg/m³`):** Trên Q1 2016, mức lệch `+5 µg/m³` cho **0/3 rollback** trong Bake Window `72h` (chỉ ghi nhận `EMIT_DRIFT_EVENT` tại `139h` ở `0h` delay). Trong khi đó `+10 µg/m³` đều rollback **`3/3`** trên cả Q1 (`14/38/86h`) lẫn Q4 (`19/43/91h` ở T11 và `14/38/86h` ở T12). Xác nhận ranh giới phát hiện lỗi lệch hệ thống nằm giữa **`+5`** và **`+10 µg/m³`** (ngưỡng `|Bias| > 8.00 µg/m³`).
+- **Khác biệt lớn giữa Q1 và mùa khói mù Q4 (Control):**
+  - **Q1 2016:** Model tốt giữ an toàn tuyệt đối (**`0/3` báo nhầm**).
+  - **Q4 2016:** Model tốt bị **rollback nhầm `3/3`** ở cả đầu tháng 11 (`55h / 79h / 127h`, `Bake 54h`) lẫn đỉnh khói mù tháng 12 (`18h / 42h / 90h`, `Bake 17h`).
+- **Nguyên nhân gốc rễ:** **Không phải do ngưỡng MAE `22.55`** (MAE của Control ở Q4 chỉ đạt `≤ 18.29` ở T11 và `≤ 13.47` ở T12), mà do **ngưỡng tuyệt đối cố định `|Rolling 24h Bias| > 8.00 µg/m³`**. Trong mùa khói mù Q4, PM2.5 tăng dốc liên tục suốt nhiều giờ khiến dự báo 1h-ahead bị trễ pha về một phía, đẩy `|Rolling 24h Bias|` tự nhiên vượt `8.00` (`8.17` và `11.17 µg/m³`).
+- **Giải pháp đề xuất:** Chuyển luật Bias từ ngưỡng tuyệt đối cố định sang **so sánh trực tiếp `|Bias|` của `@champion` với `Persistence` trên cùng cửa sổ 24h** (chỉ rollback khi `|Bias_champion| > |Bias_persistence| + 8.00 µg/m³` trong `≥ 3h` liên tiếp). Cách này khớp với Tier 1 Persistence Gate của toàn dự án, tận dụng `pm25_lag_1h` có sẵn (không tốn thêm CPU), triệt tiêu đúng trễ pha mùa khói mù Q4 mà vẫn bắt nhạy lỗi hệ thống ngay cả khi nền PM2.5 cao đi ngang.
+
+---
+
+## 4. Kiểm chứng sau khi sửa luật Bias tương đối theo Persistence (`2026-12-27`)
+
+Đã triển khai luật mới trong `watchdog/evaluators.py` (`|Bias_champion| > |Bias_persistence| + 8.00 µg/m³` liên tiếp `≥ 3h`, tự đọc cột `pm25_lag_1h` / `y_pred_persistence` sẵn có và giữ tương thích ngược khi thiếu cột baseline) kèm unit tests trong `tests/test_rollback_watchdog.py`, sau đó chạy lại trọn bộ Q1 & Q4 (`0h / 24h / 72h`, log gốc tại `logs/watchdog_replay_q1_q4_relative_bias_evidence.txt`).
+
+### 4.1. Bảng đối chiếu Trước vs Sau khi sửa luật Bias (`0h / 24h / 72h`)
+
+| Quý / Mốc Deploy | Kịch bản | Trước sửa (Bias tuyệt đối `> 8.00`) | Sau sửa (\|Bias\| > \|Bias_pers\| + 8.00) | Đánh giá thay đổi |
+| :--- | :--- | :---: | :---: | :--- |
+| **Q1 2016** (`2016-02-01`) | Control (Model tốt) | `NO_ACTION` (`0/3`) | **`NO_ACTION` (`0/3`)** | Giữ nguyên `0/3` báo nhầm |
+| **Q1 2016** (`2016-02-01`) | Model tệ (`+5 µg/m³`) | `EMIT_DRIFT` (`139h`, `0h`) / `NO_ACTION` | `EMIT_DRIFT` (`139h`, `0h`) / `NO_ACTION` | Giữ nguyên ranh giới phát hiện `> +5` |
+| **Q1 2016** (`2016-02-01`) | Model tệ (`+10 µg/m³`) | `ROLLBACK` (`14/38/86h`, `3/3`) | **`ROLLBACK` (`14/38/86h`, `3/3`)** | Vẫn bắt chuẩn (`10.86 > 0.86 + 8.00`) |
+| **Q1 2016** (`2016-02-01`) | Model tệ (`+25 µg/m³`) | `ROLLBACK` (`14/38/86h`, `3/3`) | **`ROLLBACK` (`14/38/86h`, `3/3`)** | Vẫn bắt chuẩn (vượt cả MAE & relative Bias) |
+| **Q4 2016** (`2016-11-01`) | **Control (Model tốt)** | **ROLLBACK (`55/79/127h`, `3/3` báo nhầm)** | **`NO_ACTION` (`0/3` báo nhầm)** | **Triệt tiêu hoàn toàn báo nhầm T11 (`3/3 → 0/3`)** |
+| **Q4 2016** (`2016-11-01`) | Model tệ (`+5 µg/m³`) | `EMIT_DRIFT` (`76/100/148h`) | `EMIT_DRIFT` (`76/100/148h`, `MAE=24.67`) | Giữ nguyên (ngoài Bake `72h`) |
+| **Q4 2016** (`2016-11-01`) | Model tệ (`+10 µg/m³`) | `ROLLBACK` (`19/43/91h`, `3/3`) | **`ROLLBACK` (`32/56/104h`, `3/3`)** | Vẫn bắt `3/3` trong Bake (`31.0h`, `10.79 > 0.79 + 8.00`) |
+| **Q4 2016** (`2016-11-01`) | Model tệ (`+25 µg/m³`) | `ROLLBACK` (`14/38/86h`, `3/3`) | **`ROLLBACK` (`14/38/86h`, `3/3`)** | Vẫn bắt tức thì (`Bake 13.0h`) |
+| **Q4 2016** (`2016-12-15`, khói mù) | **Control (Model tốt)** | ROLLBACK (`18/42/90h`, do **Bias `11.17`**) | ROLLBACK (`23/47/95h`, do **RMSE `43.21 > 38.25`**) | **Hết sạch báo nhầm do Bias**; để lộ ngưỡng cố định thứ 2 (`RMSE > 38.25`) khi PM2.5 sốc đỉnh |
+| **Q4 2016** (`2016-12-15`, khói mù) | Model tệ (`+5 µg/m³`) | ROLLBACK (`16/40/88h`, do Bias) | ROLLBACK (`23/47/95h`, do RMSE `43.41`) | Không còn kích hoạt Bias giả |
+| **Q4 2016** (`2016-12-15`, khói mù) | Model tệ (`+10 µg/m³`) | `ROLLBACK` (`14/38/86h`, `3/3`) | **`ROLLBACK` (`14/38/86h`, `3/3`)** | Vẫn bắt tức thì (`10.57 > 0.57 + 8.00`) |
+| **Q4 2016** (`2016-12-15`, khói mù) | Model tệ (`+25 µg/m³`) | `ROLLBACK` (`14/38/86h`, `3/3`) | **`ROLLBACK` (`14/38/86h`, `3/3`)** | Vẫn bắt tức thì (`Bake 13.0h`) |
+
+### 4.2. Kết luận sau khi sửa luật Bias
+- **Thành công rõ rệt với lỗi Bias:** Triệt tiêu **100% báo nhầm do Bias** ở cả Q4 đầu tháng 11 (`3/3 → 0/3`) lẫn đỉnh khói mù tháng 12 (không còn nổ Bias tại `18h`), đồng thời **giữ nguyên `3/3` rollback** cho mọi kịch bản lỗi thật `+10` và `+25 µg/m³` trên cả Q1 lẫn Q4.
+- **Phát hiện kế tiếp (đỉnh khói mù cực đoan `2016-12-15`):** Sau khi gỡ xong báo nhầm do Bias, đợt báo động đỏ tháng 12 để lộ ra ngưỡng cố định thứ hai là **`Rolling 24h RMSE = 43.21 > 38.25 µg/m³`** (trước đây bị che khuất vì luật Bias cũ nổ sớm hơn 5 giờ). Nếu tiếp tục áp dụng cùng nguyên tắc tương đối theo Persistence cho MAE/RMSE (ví dụ `RMSE_champion > RMSE_persistence * factor` hoặc chỉ kích hoạt khi model kém hơn Persistence), Watchdog sẽ miễn nhiễm hoàn toàn với các đợt sốc khói mù cực đoan ở mức `0/3` báo nhầm trên toàn bộ Q4.
+
+---

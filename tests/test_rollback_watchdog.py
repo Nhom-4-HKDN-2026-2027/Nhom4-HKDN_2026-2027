@@ -514,3 +514,66 @@ def test_build_drift_event_coerces_naive_timestamp_to_utc():
     )
     assert datetime.fromisoformat(ev["timestamp"]).tzinfo == timezone.utc
     assert ev["event_id"] == "pm25_serving|mae_threshold|drift_detected|42"
+
+
+# ---------------------------------------------------------------------------
+# 8. Slow Path Relative Bias vs Persistence (Q4 Haze Ramp False-Rollback Fix)
+# ---------------------------------------------------------------------------
+def test_slow_path_relative_bias_prevents_q4_haze_false_rollback():
+    # Mùa khói mù Q4: PM2.5 tăng dốc khiến cả Persistence lẫn Champion cùng trễ pha -11 µg/m³
+    # (|Bias_champion| = 11.0 == |Bias_persistence| = 11.0 < 11.0 + 8.0, MAE = 11.0 < 22.55) -> không báo nhầm.
+    cfg = SlowPathConfig(mae_threshold=22.55, rmse_threshold=38.25, abs_bias_threshold=8.0)
+    t0 = datetime(2016, 12, 15, 0, 0, 0, tzinfo=timezone.utc)
+    rows = []
+    for idx in range(30):
+        actual = 100.0 + 11.0 * (idx + 1)
+        lag_1h = 100.0 + 11.0 * idx
+        rows.append(
+            {
+                "station_id": "beijing_Aotizhongxin",
+                "event_time": (t0 + timedelta(hours=idx)).isoformat(),
+                "actual": actual,
+                "prediction": lag_1h,
+                "pm25_lag_1h": lag_1h,
+            }
+        )
+    res = evaluate_slow_path_df(pd.DataFrame(rows), cfg)
+    assert res.breached is False
+    assert res.max_rolling_abs_bias == pytest.approx(11.0)
+
+
+def test_slow_path_relative_bias_still_catches_systematic_degradation():
+    # Nền PM2.5 đi ngang (|Bias_persistence| = 0.0), model tệ lệch +10 µg/m³ (> 0 + 8.0 liên tiếp >= 3h) -> BREACH.
+    cfg = SlowPathConfig(mae_threshold=22.55, rmse_threshold=38.25, abs_bias_threshold=8.0)
+    t0 = datetime(2016, 2, 1, 0, 0, 0, tzinfo=timezone.utc)
+    rows_plateau = [
+        {
+            "station_id": "beijing_Aotizhongxin",
+            "event_time": (t0 + timedelta(hours=idx)).isoformat(),
+            "actual": 50.0,
+            "prediction": 60.0,
+            "pm25_lag_1h": 50.0,
+        }
+        for idx in range(30)
+    ]
+    res_plateau = evaluate_slow_path_df(pd.DataFrame(rows_plateau), cfg)
+    assert res_plateau.breached is True
+    assert any("|Bias_persistence|" in r for r in res_plateau.reasons)
+
+    # Trong mùa khói mù (|Bias_persistence| = 11.0), model tệ lệch thêm -9.0 (|Bias_champion| = 20.0 > 11.0 + 8.0) -> BREACH.
+    rows_haze_bad = []
+    for idx in range(30):
+        actual = 100.0 + 11.0 * (idx + 1)
+        lag_1h = 100.0 + 11.0 * idx
+        rows_haze_bad.append(
+            {
+                "station_id": "beijing_Aotizhongxin",
+                "event_time": (t0 + timedelta(hours=idx)).isoformat(),
+                "actual": actual,
+                "prediction": lag_1h - 9.0,
+                "pm25_lag_1h": lag_1h,
+            }
+        )
+    res_haze_bad = evaluate_slow_path_df(pd.DataFrame(rows_haze_bad), cfg)
+    assert res_haze_bad.breached is True
+    assert any("|Bias_persistence|" in r for r in res_haze_bad.reasons)
