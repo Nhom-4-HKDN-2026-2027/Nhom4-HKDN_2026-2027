@@ -310,6 +310,7 @@ def evaluate_slow_path_df(
         "persistence_signed_error" in work.columns
         and work["persistence_signed_error"].notna().any()
     )
+    pers_mult = max(1.0, float(config.persistence_margin_multiplier))
     if has_persistence:
         work["persistence_abs_error"] = work["persistence_signed_error"].abs()
         work["persistence_sq_error"] = work["persistence_signed_error"] ** 2
@@ -335,11 +336,11 @@ def evaluate_slow_path_df(
         )
         work["mae_limit"] = np.maximum(
             thresholds["mae"],
-            work["rolling_persistence_mae"].fillna(0.0),
+            work["rolling_persistence_mae"].fillna(0.0) * pers_mult,
         )
         work["rmse_limit"] = np.maximum(
             thresholds["rmse"],
-            work["rolling_persistence_rmse"].fillna(0.0),
+            work["rolling_persistence_rmse"].fillna(0.0) * pers_mult,
         )
         work["bias_limit"] = (
             work["rolling_persistence_abs_bias"].fillna(0.0) + thresholds["abs_bias"]
@@ -403,7 +404,7 @@ def evaluate_slow_path_df(
             pers_mae = float(worst_row["rolling_persistence_mae"])
             reasons.append(
                 f"Rolling {win}h MAE={float(worst_row['rolling_mae']):.2f} "
-                f"> max({thresholds['mae']:.2f}, MAE_persistence={pers_mae:.2f}) "
+                f"> max({thresholds['mae']:.2f}, {pers_mult:.2f}*MAE_persistence={pers_mae * pers_mult:.2f}) "
                 f"µg/m³ (>={sus}h)"
             )
         else:
@@ -420,7 +421,7 @@ def evaluate_slow_path_df(
             pers_rmse = float(worst_row["rolling_persistence_rmse"])
             reasons.append(
                 f"Rolling {win}h RMSE={float(worst_row['rolling_rmse']):.2f} "
-                f"> max({thresholds['rmse']:.2f}, RMSE_persistence={pers_rmse:.2f}) "
+                f"> max({thresholds['rmse']:.2f}, {pers_mult:.2f}*RMSE_persistence={pers_rmse * pers_mult:.2f}) "
                 f"µg/m³ (>={sus}h)"
             )
         else:

@@ -634,7 +634,19 @@ def test_slow_path_relative_mae_prevents_extreme_smog_false_rollback_and_catches
     assert res_good.max_rolling_mae == pytest.approx(30.0)
     assert res_good.breached is False
 
-    # Model tệ hơn Persistence trong khói mù (MAE = 40 > max(22.55, MAE_persistence=30)) -> BREACH.
+    # Nhiễu nhỏ +1% trên Persistence (MAE = 30.3 <= 1.05 * 30.0 = 31.5) -> không rollback oan LightGBM thật.
+    rows_tiny_excess = [
+        {
+            **r,
+            "prediction": 100.0 + (-0.3 if i % 2 == 0 else 0.3),
+        }
+        for i, r in enumerate(rows_good)
+    ]
+    res_tiny = evaluate_slow_path_df(pd.DataFrame(rows_tiny_excess), cfg)
+    assert res_tiny.max_rolling_mae == pytest.approx(30.3)
+    assert res_tiny.breached is False
+
+    # Model tệ hơn Persistence vượt biên đệm 5% (MAE = 40 > max(22.55, 1.05*30=31.5)) -> BREACH.
     rows_bad = [
         {
             **r,

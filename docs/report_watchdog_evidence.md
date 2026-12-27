@@ -138,33 +138,37 @@ Thực nghiệm bổ sung ngày `2026-12-25` trên dữ liệu Beijing Replay **
 
 ## 4. Kiểm chứng sau khi áp nguyên tắc tương đối theo Persistence cho Slow Path (`2026-12-27`)
 
-Đã triển khai bộ 3 luật Slow Path đối chiếu trực tiếp với `Persistence` trên cùng cửa sổ 24h trong `watchdog/evaluators.py` (tận dụng cột `pm25_lag_1h` / `y_pred_persistence` sẵn có, không tốn thêm CPU và giữ tương thích ngược khi thiếu cột baseline):
+Đã triển khai bộ 3 luật Slow Path đối chiếu trực tiếp với `Persistence` trên cùng cửa sổ 24h trong `watchdog/evaluators.py` & `watchdog/models.py` (tận dụng cột `pm25_lag_1h` / `y_pred_persistence` sẵn có, 0 CPU thêm, giữ tương thích ngược khi thiếu cột baseline; biên đệm mặc định `persistence_margin_multiplier = 1.05`):
 - **Bias:** `|Rolling 24h Bias| > |Bias_persistence| + 8.00 µg/m³` (`≥ 3h` liên tiếp).
-- **RMSE:** `Rolling 24h RMSE > max(38.25, RMSE_persistence)` (`≥ 3h` liên tiếp).
-- **MAE:** `Rolling 24h MAE > max(22.55, MAE_persistence)` (`≥ 3h` liên tiếp).
+- **RMSE:** `Rolling 24h RMSE > max(38.25, 1.05 * RMSE_persistence)` (`≥ 3h` liên tiếp).
+- **MAE:** `Rolling 24h MAE > max(22.55, 1.05 * MAE_persistence)` (`≥ 3h` liên tiếp).
 
-Kèm 21/21 unit tests PASS trong `tests/test_rollback_watchdog.py` và chạy lại trọn bộ **36 kịch bản** Q1 & Q4 (`0h / 24h / 72h`, log gốc tại `logs/watchdog_replay_q1_q4_relative_bias_rmse_evidence.txt`).
+Kèm 21/21 unit tests PASS trong `tests/test_rollback_watchdog.py`, chạy lại trọn bộ **36 kịch bản replay** Q1 & Q4 (`0h / 24h / 72h`, log gốc tại `logs/watchdog_replay_q1_q4_relative_bias_rmse_evidence.txt`) và kiểm chứng trực tiếp trên **model LightGBM thật** (`BeijingTrainer`, cửa sổ train 365 ngày).
 
 ### 4.1. Bảng đối chiếu Trước vs Sau khi áp Persistence-Relative Slow Path (`0h / 24h / 72h`)
 
-| Quý / Mốc Deploy | Kịch bản | Trước sửa (Ngưỡng cứng tuyệt đối) | Bước 1: Chỉ sửa Bias | Bước 2: Sửa đủ Bias + RMSE + MAE | Đánh giá thay đổi |
+| Quý / Mốc Deploy | Kịch bản | Trước sửa (Ngưỡng cứng tuyệt đối) | Bước 1: Chỉ sửa Bias | Bước 2: Đủ 3 luật (`1.05×` Persistence) | Đánh giá thay đổi |
 | :--- | :--- | :---: | :---: | :---: | :--- |
 | **Q1 2016** (`2016-02-01`) | Control (Model tốt) | `NO_ACTION` (`0/3`) | `NO_ACTION` (`0/3`) | **`NO_ACTION` (`0/3`)** | Giữ nguyên `0/3` báo nhầm |
-| **Q1 2016** (`2016-02-01`) | Model tệ (`+5 µg/m³`) | `EMIT_DRIFT` (`139h`, `0h`) | `EMIT_DRIFT` (`139h`, `0h`) | `EMIT_DRIFT` (`139h`, `0h`) | Giữ nguyên ranh giới phát hiện `> +5` |
+| **Q1 2016** (`2016-02-01`) | Model tệ (`+5 µg/m³`) | `EMIT_DRIFT` (`139h`, `0h`) | `EMIT_DRIFT` (`139h`, `0h`) | `EMIT_DRIFT` (`141h`, `0h`) | Ranh giới nhất quán `> +5` trong Bake `72h` |
 | **Q1 2016** (`2016-02-01`) | Model tệ (`+10 µg/m³`) | `ROLLBACK` (`14/38/86h`, `3/3`) | `ROLLBACK` (`14/38/86h`, `3/3`) | **`ROLLBACK` (`14/38/86h`, `3/3`)** | Giữ nguyên độ nhạy (`10.86 > 0.86 + 8.00`) |
 | **Q1 2016** (`2016-02-01`) | Model tệ (`+25 µg/m³`) | `ROLLBACK` (`14/38/86h`, `3/3`) | `ROLLBACK` (`14/38/86h`, `3/3`) | **`ROLLBACK` (`14/38/86h`, `3/3`)** | Vượt cả relative MAE (`25.86 > 22.55`) & Bias |
 | **Q4 2016** (`2016-11-01`) | **Control (Model tốt)** | **ROLLBACK (`55/79/127h`, `3/3` FP)** | **`NO_ACTION` (`0/3` FP)** | **`NO_ACTION` (`0/3` FP)** | **Triệt tiêu hoàn toàn báo nhầm T11 (`3/3 → 0/3`)** |
-| **Q4 2016** (`2016-11-01`) | Model tệ (`+5 µg/m³`) | `EMIT_DRIFT` (`76/100/148h`) | `EMIT_DRIFT` (`76/100/148h`) | `EMIT_DRIFT` (`78/102/150h`) | Giữ nguyên (ngoài Bake `72h`) |
+| **Q4 2016** (`2016-11-01`) | Model tệ (`+5 µg/m³`) | `EMIT_DRIFT` (`76/100/148h`) | `EMIT_DRIFT` (`76/100/148h`) | `EMIT_DRIFT` (`78/102/150h`) | Nhất quán (ngoài Bake `72h`) |
 | **Q4 2016** (`2016-11-01`) | Model tệ (`+10 µg/m³`) | `ROLLBACK` (`19/43/91h`, `3/3`) | `ROLLBACK` (`32/56/104h`, `3/3`) | **`ROLLBACK` (`32/56/104h`, `3/3`)** | Bắt đủ `3/3` trong Bake (`31.0h`, `10.79 > 0.79 + 8.00`) |
 | **Q4 2016** (`2016-11-01`) | Model tệ (`+25 µg/m³`) | `ROLLBACK` (`14/38/86h`, `3/3`) | `ROLLBACK` (`14/38/86h`, `3/3`) | **`ROLLBACK` (`14/38/86h`, `3/3`)** | Bắt tức thì (`Bake 13.0h`) |
 | **Q4 2016** (`2016-12-15`, khói mù) | **Control (Model tốt)** | **ROLLBACK (`18/42/90h`, Bias `11.17`)** | ROLLBACK (`23/47/95h`, RMSE `43.21`) | **`NO_ACTION` (`0/3` FP trọn `72/96/144h`)** | **Triệt tiêu hoàn toàn báo nhầm đỉnh khói mù (`3/3 → 0/3`)** |
-| **Q4 2016** (`2016-12-15`, khói mù) | Model tệ (`+5 µg/m³`) | ROLLBACK (`16/40/88h`, Bias) | ROLLBACK (`23/47/95h`, RMSE) | **`ROLLBACK` (`24/48/96h`, `3/3`)** | Bắt đúng vì `RMSE 42.52 > max(38.25, 42.30)` |
+| **Q4 2016** (`2016-12-15`, khói mù) | Model tệ (`+5 µg/m³`) | ROLLBACK (`16/40/88h`, Bias) | ROLLBACK (`23/47/95h`, RMSE) | `EMIT_DRIFT` (`80/104h`, `0h/24h`) | Nhất quán ranh giới `> +5` trong Bake `72h` |
 | **Q4 2016** (`2016-12-15`, khói mù) | Model tệ (`+10 µg/m³`) | `ROLLBACK` (`14/38/86h`, `3/3`) | `ROLLBACK` (`14/38/86h`, `3/3`) | **`ROLLBACK` (`14/38/86h`, `3/3`)** | Bắt tức thì (`10.57 > 0.57 + 8.00`) |
 | **Q4 2016** (`2016-12-15`, khói mù) | Model tệ (`+25 µg/m³`) | `ROLLBACK` (`14/38/86h`, `3/3`) | `ROLLBACK` (`14/38/86h`, `3/3`) | **`ROLLBACK` (`14/38/86h`, `3/3`)** | Bắt tức thì (`Bake 13.0h`) |
 
-### 4.2. Kết luận tổng hợp sau kiểm chứng Q1 & Q4
-- **Loại bỏ 100% báo nhầm theo mùa:** Khi mở rộng nguyên tắc tương đối theo Persistence cho đủ cả 3 chỉ số (giữ nguyên sàn hiệu chuẩn PR #40: `MAE 22.55`, `RMSE 38.25`, `Bias +8.00`), mô hình tốt đạt **`0 / 9` báo nhầm** trên toàn bộ Q1 (`02-01`), Q4 đầu tháng 11 (`11-01`) và cả đỉnh khói mù đỏ tháng 12 (`12-15`, trọn `72/96/144h`).
-- **Giữ nguyên 100% độ nhạy với lỗi thật:** Mọi kịch bản lệch hệ thống **`+10 µg/m³`** và **`+25 µg/m³`** đều rollback **`9 / 9`** trong Bake Window `72h` (nhanh nhất `14h / 38h / 86h`, Q4 T11 `+10`: `32h / 56h / 104h`); riêng đợt khói mù đỏ `12-15` còn bắt được cả `+5 µg/m³` (`24/48/96h`) khi RMSE vượt Persistence.
-- **Lý do cần đồng bộ cả RMSE lẫn MAE ở mốc `12-15`:** Trong đợt báo động đỏ 15–16/12/2016, sau khi gỡ lỗi Bias (`18h`), lần lượt `RMSE` (`43.21 > 38.25` tại `23h`) và `MAE` (`29.25 > 22.55` tại `30h`) của cả Persistence đều vượt ngưỡng cứng trung bình năm. Dùng `max(ngưỡng_PR40, metric_persistence)` vừa bảo vệ ngày trời sạch (giữ sàn `22.55 / 38.25`), vừa không phạt oan model tốt khi thời tiết sốc cực đoan.
+### 4.2. Kiểm chứng bổ sung trên Model LightGBM thật (`BeijingTrainer`, 365 ngày)
+- **Control (LightGBM tốt, `bias = 0`):** **`0 / 3` báo nhầm** trên cả `Q1 02-01` (peak MAE `16.52`), `Q4 11-01` (peak MAE `19.33`) và **đỉnh khói mù đỏ `Q4 12-15`** (peak MAE `43.89`, RMSE `65.38` — trước khi thêm biên đệm `+5%` từng bị báo nhầm tại `44h` khi chỉ kém Persistence đúng `+0.25 µg/m³` MAE).
+- **Bắt lỗi thật trên LightGBM:** `+10 µg/m³` và `+25 µg/m³` đều bắt **`100%` ngay tại `14h`** trên cả 3 mốc; `+5 µg/m³` bắt ngay tại `14h` ở Q1 và Q4 T12.
+- **Giữ nguyên cơ chế phát `EMIT_DRIFT_EVENT` ngoài `72h`:** Chạy trọn **92 ngày Q4 2016** (`2,208h`) không retrain, luật mới vẫn phát drift trên đủ **`12 / 12` trạm** (`MAE 41.91 > 26.86`, `RMSE 54.51 > 37.29`, `|Bias| 31.53 > 10.67`).
+
+### 4.3. Kết luận & Kiến trúc phòng vệ 2 lớp
+- **Kết quả:** Đạt **`0 / 9` báo nhầm** trên toàn bộ replay Q1 + Q4 và **`0 / 3` báo nhầm trên LightGBM thật** (kể cả đỉnh khói mù đỏ `15/12`), đồng thời giữ **`9 / 9` rollback** cho `+10 / +25 µg/m³` và **`12 / 12` trạm** phát drift suốt Q4.
+- **Phối hợp 2 lớp chống rủi ro:** Lớp **Validation Gate 2–4 tuần** chặn model yếu hơn `v1` hoặc lệch nhẹ `≤ +5 µg/m³` từ trước khi deploy; lớp **Watchdog (`1.05×` Persistence + sàn PR #40)** làm lưới an toàn cuối cùng (0 CPU thêm, không tăng độ trễ Fast Path).
 
 ---
