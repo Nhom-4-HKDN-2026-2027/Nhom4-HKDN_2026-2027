@@ -277,6 +277,9 @@ class BeijingTrainer(TrainerAdapter):
         if now.floor("h") != now:
             raise ValueError("Beijing decision time must align with hourly data")
 
+        if type(validation_window_days) is not int or validation_window_days <= 0:
+            raise ValueError("validation_window_days must be a positive integer")
+
         if len(training) < min_training_samples or not validation:
             raise ValueError("Insufficient trainer populations")
 

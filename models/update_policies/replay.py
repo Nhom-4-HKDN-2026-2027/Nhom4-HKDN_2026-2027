@@ -33,19 +33,39 @@ from models.update_policies.policies import (
     UpdateResult,
 )
 
+SUPPORTED_VALIDATION_WINDOW_WEEKS = (1, 2, 4)
+
 
 @dataclass(frozen=True, slots=True)
 class ReplayConfig:
     training_window_days: int = 90
-    validation_window_days: int = 7
+    validation_window_days: int | None = None
     min_training_samples: int = 720
     min_validation_samples: int = 24
     elec2_min_accuracy_gain: float = 0.0
     require_elec2_baseline: bool = True
     beijing_label_delay_hours: int = 0
     elec2_label_delay_hours: int | None = None
+    validation_window_weeks: int | None = None
 
     def __post_init__(self) -> None:
+        if self.validation_window_weeks is not None:
+            if (
+                type(self.validation_window_weeks) is not int
+                or self.validation_window_weeks not in SUPPORTED_VALIDATION_WINDOW_WEEKS
+            ):
+                raise ValueError("Unsupported validation window weeks; expected one of (1, 2, 4)")
+            derived_days = self.validation_window_weeks * 7
+            if self.validation_window_days is None:
+                object.__setattr__(self, "validation_window_days", derived_days)
+            elif (
+                type(self.validation_window_days) is not int
+                or self.validation_window_days != derived_days
+            ):
+                raise ValueError("Conflicting validation_window_weeks and validation_window_days")
+        elif self.validation_window_days is None:
+            object.__setattr__(self, "validation_window_days", 7)
+
         for value in (
             self.training_window_days,
             self.validation_window_days,

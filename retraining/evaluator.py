@@ -40,6 +40,8 @@ class VerifyChampionEvaluator:
             "--model-name",
             config.model_name,
             "--require-same-week",
+            "--expected-validation-days",
+            str(config.validation_window_days),
         ]
         if candidate.version:
             cmd.extend(["--candidate-version", str(candidate.version)])

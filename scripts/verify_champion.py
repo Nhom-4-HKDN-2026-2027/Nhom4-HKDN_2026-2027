@@ -18,10 +18,17 @@ from mlflow.tracking import MlflowClient
 from retraining.mlflow_errors import is_mlflow_not_found_error
 
 REQUIRED_METRICS = ("mae", "rmse", "persistence_mae", "persistence_rmse")
+SUPPORTED_VALIDATION_WINDOW_WEEKS = (1, 2, 4)
 HANDOFF_ARTIFACT_DIR = "handoff"
 HANDOFF_INPUTS_FILE = "validation_inputs.parquet"
 HANDOFF_PREDICTIONS_FILE = "validation_predictions.csv"
 DEFAULT_PREVIOUS_ALIAS = "previous_champion"
+
+
+class ValidationWindowMismatchError(ValueError):
+    """Raised when handoff validation timestamps do not match the expected window."""
+
+
 # CỜ gắn metadata để đánh dấu rollback/rejected
 TAG_ROLLBACK_REJECTED = "rollback_rejected"
 TAG_PROMOTED_AT = "promoted_at"
@@ -101,6 +108,31 @@ def _has_handoff_artifacts(client: MlflowClient, run_id: str) -> bool:
     )
 
 
+def _resolve_expected_validation_days(
+    expected_validation_days: int | None,
+    expected_validation_weeks: int | None,
+) -> int | None:
+    if expected_validation_weeks is not None:
+        if (
+            type(expected_validation_weeks) is not int
+            or expected_validation_weeks not in SUPPORTED_VALIDATION_WINDOW_WEEKS
+        ):
+            raise ValueError("expected_validation_weeks phải thuộc (1, 2, 4).")
+        derived_days = expected_validation_weeks * 7
+        if expected_validation_days is not None and (
+            type(expected_validation_days) is not int or expected_validation_days != derived_days
+        ):
+            raise ValueError("Xung đột giữa expected_validation_weeks và expected_validation_days.")
+        return derived_days
+
+    if expected_validation_days is not None:
+        if type(expected_validation_days) is not int or expected_validation_days <= 0:
+            raise ValueError("expected_validation_days phải là số nguyên dương.")
+        return expected_validation_days
+
+    return None
+
+
 def evaluate_champion_on_candidate_week(
     client: MlflowClient,
     model_name: str,
@@ -108,8 +140,9 @@ def evaluate_champion_on_candidate_week(
     champion_version: str | None = None,
     champion_alias: str = "champion",
     model_loader: Callable[[str], Any] | None = None,
+    expected_validation_days: int | None = None,
 ) -> dict[str, Any]:
-    """Re-score the current Champion model on the Candidate's exact validation week."""
+    """Re-score the current Champion model on the Candidate's exact validation window."""
     loader = model_loader or mlflow.pyfunc.load_model
     model_uri = (
         f"models:/{model_name}/{champion_version}"
@@ -140,6 +173,36 @@ def evaluate_champion_on_candidate_week(
     if "target" not in val_eval.columns:
         raise ValueError("Thiếu cột 'target' trong handoff/validation_predictions.csv.")
 
+    window_str = "N/A"
+    validation_span_hours: float | None = None
+    validation_min_time: str | None = None
+    validation_max_time: str | None = None
+    if "target_time" in val_eval.columns:
+        timestamps = pd.to_datetime(val_eval["target_time"], utc=True, errors="raise")
+        min_ts = timestamps.min()
+        max_ts = timestamps.max()
+        window_str = f"{val_eval['target_time'].min()} -> {val_eval['target_time'].max()}"
+        validation_min_time = min_ts.isoformat()
+        validation_max_time = max_ts.isoformat()
+        validation_span_hours = (max_ts - min_ts).total_seconds() / 3600.0 + 1.0
+        if expected_validation_days is not None:
+            expected_hours = float(expected_validation_days * 24)
+            min_allowed_hours = max(1.0, expected_hours - 24.0)
+            if (
+                validation_span_hours > expected_hours + 1e-6
+                or validation_span_hours < min_allowed_hours - 1e-6
+            ):
+                raise ValidationWindowMismatchError(
+                    f"Cửa sổ validation trong handoff dài {validation_span_hours:.1f}h "
+                    f"({window_str}), không khớp kỳ vọng {expected_validation_days} ngày "
+                    f"({expected_hours:.0f}h)."
+                )
+    elif expected_validation_days is not None:
+        raise ValidationWindowMismatchError(
+            "Thiếu cột 'target_time' trong handoff/validation_predictions.csv "
+            f"để xác minh cửa sổ validation {expected_validation_days} ngày."
+        )
+
     actual = pd.to_numeric(val_eval["target"], errors="raise").to_numpy(dtype=float)
     if not np.isfinite(actual).all():
         raise ValueError("Cột 'target' trong handoff chứa giá trị không hữu hạn.")
@@ -149,17 +212,13 @@ def evaluate_champion_on_candidate_week(
     if len(predictions) != len(actual):
         raise ValueError(f"Số dự đoán Champion không khớp ({len(predictions)} vs {len(actual)}).")
     if not np.isfinite(predictions).all():
-        raise ValueError("Champion trả dự đoán NaN hoặc vô cực trên tuần validation.")
+        raise ValueError("Champion trả dự đoán NaN hoặc vô cực trên cửa sổ validation.")
 
     errors = predictions - actual
     mae = float(np.abs(errors).mean())
     rmse = float(np.sqrt(np.square(errors).mean()))
 
-    window_str = "N/A"
-    if "target_time" in val_eval.columns:
-        window_str = f"{val_eval['target_time'].min()} -> {val_eval['target_time'].max()}"
-
-    return {
+    result: dict[str, Any] = {
         "mae": mae,
         "rmse": rmse,
         "validation_samples": int(len(actual)),
@@ -167,6 +226,13 @@ def evaluate_champion_on_candidate_week(
         "model_uri": model_uri,
         "evaluation_mode": "same_week_handoff",
     }
+    if validation_span_hours is not None:
+        result["validation_span_hours"] = validation_span_hours
+    if validation_min_time is not None:
+        result["validation_min_time"] = validation_min_time
+    if validation_max_time is not None:
+        result["validation_max_time"] = validation_max_time
+    return result
 
 
 # đánh giá 2 lớp: Lớp 1 (Baseline Gate) và Lớp 2 (Champion Gate)
@@ -363,9 +429,19 @@ def verify_and_promote(
     audit_file: Path | None = None,
     model_loader: Callable[[str], Any] | None = None,
     require_same_week: bool = True,
+    expected_validation_days: int | None = None,
+    expected_validation_weeks: int | None = None,
 ) -> VerificationResult:
     """Thực thi trọn gói quy trình kiểm chứng 2 lớp và (tùy chọn) thăng hạng."""
     print(f"[*] Kiểm chứng Model: {model_name}")
+
+    try:
+        resolved_expected_days = _resolve_expected_validation_days(
+            expected_validation_days, expected_validation_weeks
+        )
+    except ValueError as val_ex:
+        print(f"[!] LỖI ĐẦU VÀO: {val_ex}")
+        return VerificationResult(passed=False, gate_failed="input_error", reason=str(val_ex))
 
     # 1. Kiểm tra đầu vào bắt buộc
     if not candidate_version and not candidate_run_id:
@@ -570,7 +646,8 @@ def verify_and_promote(
     print("-" * 85)
     print("[*] ĐANG XÉT LỚP 2: So sánh Candidate với Champion hiện tại...")
 
-    # 4b. Chấm lại Champion trên chính tuần validation của Candidate (nếu có handoff/)
+    # 4b. Chấm lại Champion trên chính cửa sổ validation của Candidate (nếu có handoff/)
+    champion_train_overlap_detected: bool | None = None
     if has_active_champion:
         if _has_handoff_artifacts(client, resolved_run_id):
             try:
@@ -581,15 +658,55 @@ def verify_and_promote(
                     champion_version=champion_ver_str,
                     champion_alias=champion_alias,
                     model_loader=model_loader,
+                    expected_validation_days=resolved_expected_days,
                 )
                 print(
-                    f"[*] Đã chấm lại Champion Version {champion_ver_str} trên cùng tuần validation "
+                    f"[*] Đã chấm lại Champion Version {champion_ver_str} trên cùng cửa sổ validation "
                     f"({champion_metrics['validation_samples']} mẫu, "
                     f"{champion_metrics['validation_window']}): "
                     f"MAE={champion_metrics['mae']:.4f}, RMSE={champion_metrics['rmse']:.4f}"
                 )
+                if champion_run_id and "validation_min_time" in champion_metrics:
+                    try:
+                        champ_run = client.get_run(champion_run_id)
+                        champ_val_start_raw = (
+                            getattr(getattr(champ_run, "data", None), "params", None) or {}
+                        ).get("validation_start")
+                        if champ_val_start_raw:
+                            champ_val_start = pd.Timestamp(champ_val_start_raw)
+                            if champ_val_start.tzinfo is None:
+                                champ_val_start = champ_val_start.tz_localize("UTC")
+                            else:
+                                champ_val_start = champ_val_start.tz_convert("UTC")
+                            cand_val_min = pd.Timestamp(
+                                champion_metrics["validation_min_time"]
+                            ).tz_convert("UTC")
+                            champion_train_overlap_detected = bool(cand_val_min < champ_val_start)
+                            if champion_train_overlap_detected:
+                                print(
+                                    f"[!] Cảnh báo: Champion Version {champion_ver_str} có tập train "
+                                    f"(trước {champ_val_start.isoformat()}) chồng lấn với đầu cửa sổ "
+                                    f"validation của Candidate ({cand_val_min.isoformat()}). "
+                                    "Kết quả Gate 2 có thể thiên vị Champion."
+                                )
+                    except Exception:
+                        pass
+            except ValidationWindowMismatchError as ex:
+                msg = str(ex)
+                print(f"[!] FAIL: {msg}")
+                return VerificationResult(
+                    passed=False,
+                    gate_failed="validation_window_mismatch",
+                    candidate_version=resolved_ver_str,
+                    candidate_run_id=resolved_run_id,
+                    champion_version=champion_ver_str,
+                    reason=msg,
+                )
             except Exception as ex:
-                msg = f"Không thể chấm lại Champion Version {champion_ver_str} trên tuần của Candidate: {ex}"
+                msg = (
+                    f"Không thể chấm lại Champion Version {champion_ver_str} "
+                    f"trên cửa sổ validation của Candidate: {ex}"
+                )
                 print(f"[!] FAIL: {msg}")
                 return VerificationResult(
                     passed=False,
@@ -652,6 +769,12 @@ def verify_and_promote(
             eval_res["champion_validation_window"] = champion_metrics["validation_window"]
         if "validation_samples" in champion_metrics:
             eval_res["champion_validation_samples"] = champion_metrics["validation_samples"]
+        if "validation_span_hours" in champion_metrics:
+            eval_res["champion_validation_span_hours"] = champion_metrics["validation_span_hours"]
+        if resolved_expected_days is not None:
+            eval_res["expected_validation_days"] = resolved_expected_days
+        if champion_train_overlap_detected is not None:
+            eval_res["champion_train_overlap_detected"] = champion_train_overlap_detected
 
     if not eval_res["g2_evaluated"]:
         print(
@@ -819,9 +942,23 @@ def build_parser() -> argparse.ArgumentParser:
         default=True,
         help=(
             "Bắt buộc Candidate run phải có handoff artifacts để chấm lại Champion trên "
-            "cùng tuần validation (mặc định bật; dùng --no-require-same-week khi chạy tay "
+            "cùng cửa sổ validation (mặc định bật; dùng --no-require-same-week khi chạy tay "
             "nếu muốn fallback về metric cũ của Champion)"
         ),
+    )
+    window_group = parser.add_mutually_exclusive_group()
+    window_group.add_argument(
+        "--expected-validation-weeks",
+        type=int,
+        choices=[1, 2, 4],
+        default=None,
+        help="Xác minh cửa sổ validation trong handoff khớp N tuần (1, 2, hoặc 4)",
+    )
+    window_group.add_argument(
+        "--expected-validation-days",
+        type=int,
+        default=None,
+        help="Xác minh cửa sổ validation trong handoff khớp số ngày kỳ vọng",
     )
     return parser
 
@@ -850,6 +987,8 @@ def main(argv: list[str] | None = None) -> int:
         allow_rejected=args.allow_rejected,
         dry_run=args.dry_run,
         require_same_week=args.require_same_week,
+        expected_validation_days=args.expected_validation_days,
+        expected_validation_weeks=args.expected_validation_weeks,
     )
     return 0 if result.passed else 1
 
