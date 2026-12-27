@@ -15557,7 +15557,7 @@
     "source_commit_for_git_payloads": "585692022947d6b3721bde0fa5ce2a31d79f24bc"
   },
   "january_2016_dashboard_input": {
-    "status": "BLOCKED_SOURCE_NOT_FOUND",
+    "status": "REPRODUCED_LOCAL_PENDING_OWNER_ACCEPTANCE",
     "required_relative_path": "logs/policy-comparison/policy_history.csv",
     "experiment_id": "jan2016_policy_check",
     "expected_hourly_timestamps": 744,
@@ -15570,8 +15570,55 @@
       "connected Google Drive search",
       "connected ClickUp search"
     ],
-    "result": "No original January 2016 replay export found; no substitute, regeneration, upload, or import performed.",
-    "required_next_input": "Original January 2016 policy history export plus source/provenance and SHA256. Validate contract and 744 timestamps/6 series/4464 rows before any upload or dashboard import.",
-    "impact": "RC2 November package is complete; Phu full dashboard handoff is not complete until this separate January input is recovered."
+    "result": "The original January output and initial MLflow receipt remain absent. A new, separately identified reproduction was generated from checksum-pinned MinIO raw/features using the historical source implementation; it is not claimed as the original export.",
+    "source_commit": "e0bfb82f65a1a3952ff8c012dc2c6dc4de25b180",
+    "source_paths": [
+      "scripts/compare_policy_replay.py",
+      "scripts/train_shared_initial.py",
+      "models/train.py",
+      "retraining/replay_data.py",
+      "retraining/policy_gate.py"
+    ],
+    "input_provenance": {
+      "raw_manifest_sha256": "2d96ff038f45418781cf1758797881fb590953e4a24caa86ec750f254871f547",
+      "source_archive_sha256": "6b76e63af227a131612f4e6acb3b11cf346a0c18f504547681c4787135d0b422",
+      "raw_rows": 420768,
+      "stations": 12,
+      "feature_object_count": 60,
+      "feature_bytes": 12948531,
+      "feature_inventory_sha256": "a649c66ce09dd0a2ab94bee725582b76583dec43c328cac7a283bcf721affe4d",
+      "replay_input_window_start_utc": "2015-09-22T23:00:00Z",
+      "replay_input_window_end_utc_exclusive": "2016-02-01T00:00:00Z",
+      "generated_input_inventory_sha256": "9a832751eb5178ba5a46063e35911588ccd8f9b8ec7944e21b7b40850841c47e"
+    },
+    "reproduction": {
+      "local_package": "/home/trggonos/project/HKDN_Task2_Sprint3_work/jan2016-reproduction/package/",
+      "file_count_including_SHA256SUMS": 8,
+      "bytes": 1597316,
+      "sha256sums_file_sha256": "6ea21e6fbaafd4de6f7d635373a6a7e0f29f7d7d650a2eb57577db1b11035ee0",
+      "history_rows": 4464,
+      "series": 6,
+      "hourly_timestamps_per_series": 744,
+      "common_prediction_ids": 7942,
+      "initial_fit_training_samples": 24992,
+      "initial_fit_validation_samples": 1963,
+      "weekly_attempts": 9,
+      "accepted": 4,
+      "rejected": 5,
+      "failed": 0,
+      "metrics": [
+        {"delay_hours": 0, "no_update_mae": 10.248840654683223, "weekly_mae": 9.999472972944686, "no_update_rmse": 18.43068970852261, "weekly_rmse": 18.02935771591001, "weekly_fit_cpu_seconds": 2.022044294999997},
+        {"delay_hours": 24, "no_update_mae": 10.248840654683223, "weekly_mae": 10.21799921018231, "no_update_rmse": 18.43068970852261, "weekly_rmse": 18.413661513215903, "weekly_fit_cpu_seconds": 1.9979599360000009},
+        {"delay_hours": 72, "no_update_mae": 10.248840654683223, "weekly_mae": 10.155106367311456, "no_update_rmse": 18.43068970852261, "weekly_rmse": 18.172509573243094, "weekly_fit_cpu_seconds": 1.999528053000006}
+      ]
+    },
+    "validation": {
+      "strict_policy_history_validator": "PASS",
+      "isolated_postgresql_import": "PASS; 4464 rows",
+      "grafana_mae_and_cpu_query_shapes": "PASS; 744 timestamps and six series",
+      "production_import": "NOT RUN",
+      "r2_upload": "NOT PERFORMED; pending owner acceptance"
+    },
+    "impact": "RC2 November and K2 packages remain unchanged. Phu can use the new January reproduction only after owner acceptance and immutable R2 upload/restore verification."
   }
 }

@@ -122,16 +122,33 @@ acceptance is not evidence of Registry promotion or a live Serving reload.
 
 ## January policy comparison
 
-**Blocked: the original January 2016 replay export is not present in the verified inputs.** Repository/Git history, local project backups, the full R2 inventory, connected Drive and ClickUp searches did not find `logs/policy-comparison/policy_history.csv` or an equivalent original. The November RC2 package above is a different replay and cannot replace January. Do not import or upload a substitute.
+**Status: reproduction verified locally; cloud handoff pending owner acceptance.** The original `policy_history.csv` and initial MLflow receipt remain absent. A separately identified reproduction was run from historical protocol source commit `e0bfb82f65a1a3952ff8c012dc2c6dc4de25b180` and checksum-verified MinIO raw/features. It is not represented as the original export. Package workspace: `/home/trggonos/project/HKDN_Task2_Sprint3_work/jan2016-reproduction/package/` (8 files, 1,597,316 bytes; SHA256 of its `SHA256SUMS`: `6ea21e6fbaafd4de6f7d635373a6a7e0f29f7d7d650a2eb57577db1b11035ee0`). No R2 upload or production dashboard import has occurred.
 
-The contract expects experiment `jan2016_policy_check`, 744 hourly timestamps, six input series and 4,464 rows. To unblock the dashboard, provide the original January export with its source/provenance and SHA256; validate it against the contract before upload/import. Until then, the Policy Replay Comparison dashboard handoff is incomplete, even though the November RC2 package is fully recovered.
+The recoverable protocol is:
 
-```powershell
-$history = 'logs/policy-comparison/policy_history.csv'
-if (-not (Test-Path -LiteralPath $history)) { throw "Missing replay export $history" }
-& $pythonExe -m scripts.import_policy_history --input $history --experiment-id jan2016_policy_check
-if ($LASTEXITCODE -ne 0) { throw "January policy import failed" }
-```
+- UTC interval `[2016-01-01T00:00:00Z, 2016-02-01T00:00:00Z)`; scoring cutoff `2016-01-29T00:00:00Z` (72-hour tail).
+- Six independent scenarios: `no_update` and `weekly` × label delays 0, 24 and 72 hours. Each scenario starts from the same shared initial model; no model or policy state carries between scenarios.
+- Feature columns, in source order: `station_id`, `pm25_ug_m3`, `pm25_lag_1h`, `pm25_lag_3h`, `pm25_lag_24h`, `hour`, `weekday`, `month`, `temperature_c`, `relative_humidity_pct`, `wind_speed_m_s`, `wind_direction_deg`, `precipitation_mm`.
+- Shared initial fit: delay-72 labels matured as of 2016-01-01; validation `[2015-12-22T00:00:00Z, 2015-12-29T00:00:00Z)`; 90-day training window; minimum 720 samples. The source calls `train_model` without overriding its LightGBM defaults: 300 estimators, learning rate 0.05, 31 leaves, seed 42, 2 jobs, verbosity -1.
+- Weekly candidate fits: first at Jan 8 00:00 UTC, then every seven days while the next one-hour forecast is before the scoring cutoff. Training uses only labels available at that clock; validation ends at `now - delay` and spans the preceding seven days; training window 90 days; minimum 720 samples.
+- Acceptance gate: candidate MAE and RMSE must each beat persistence; candidate MAE must beat current champion and be at most 98% of champion MAE; candidate RMSE must be at most 101% of champion RMSE.
+- Predictions are queued by station and target hour and scored only when `label_available_at == now`; all six scenarios must have identical scored keys. Hourly history records cumulative matched count, MAE, RMSE, retraining CPU, attempts and accepted updates.
+- CPU is estimator-fit process CPU for weekly candidates only. It excludes the shared initial fit and evaluation/prediction work. The historical source does not assert station coverage itself.
+- The dashboard contract expects 744 hourly timestamps × 6 series = 4,464 history records; these are output checks, not sufficient training inputs.
+
+The verified source input set is MinIO raw Beijing (manifest SHA256 `2d96ff038f45418781cf1758797881fb590953e4a24caa86ec750f254871f547`; source archive SHA256 `6b76e63af227a131612f4e6acb3b11cf346a0c18f504547681c4787135d0b422`; 420,768 rows, 12 stations) and MinIO feature prefix (60 objects, 12,948,531 bytes; object-inventory SHA256 `a649c66ce09dd0a2ab94bee725582b76583dec43c328cac7a283bcf721affe4d`). Raw and feature core values matched; all three lag columns matched past-only shifts with zero mismatches. Existing Q1 replay batches and emitted labels matched the verified raw data exactly. The new replay inputs use `[2015-09-22T23:00:00Z, 2016-02-01T00:00:00Z)`, enough for the source-derived 90-day train interval beginning Sep 23, the Dec 22–29 validation, and January delayed-label scoring. Their file SHA256 values are recorded in `source/reproduction_inputs.json` alongside the workspace package.
+
+The reproduction produced 744 hourly ticks in each of six series (4,464 rows), 7,942 common scored station-target IDs, and passed the strict policy-history validator. The temporary isolated PostgreSQL import and the two Grafana panel query shapes returned 4,464 rows / 744 timestamps / six series; that test database and volume were removed. The source file's import key remains `jan2016_policy_check`; the artifact metadata keeps the distinct `jan2016_policy_check_reproduction` identity until accepted.
+
+| Delay | No update MAE | Weekly MAE | No update RMSE | Weekly RMSE | Weekly fit CPU (s) | Attempts | Accepted |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0h | 10.248841 | 9.999473 | 18.430690 | 18.029358 | 2.022044 | 3 | 2 |
+| 24h | 10.248841 | 10.217999 | 18.430690 | 18.413662 | 1.997960 | 3 | 1 |
+| 72h | 10.248841 | 10.155106 | 18.430690 | 18.172510 | 1.999528 | 3 | 1 |
+
+Across weekly scenarios: 9 attempts, 4 accepted, 5 rejected, 0 failed. The single shared initial fit had 24,992 training and 1,963 validation samples; its fit CPU is recorded separately and excluded from dashboard retraining CPU. The result is locally verified and ready for owner review. Upload to a new immutable R2 prefix and import to the real dashboard only after the owner accepts this new reproduction as the replacement source.
+
+The local verified package is not yet a Phú handoff. After owner acceptance and immutable R2 publication, Phú should restore the accepted version to a clean checkout and run the repository's `scripts.import_policy_history` command with experiment ID `jan2016_policy_check`; do not use this agent-local workspace path or import before acceptance.
 
 Policy Replay Comparison defaults to UTC from 2016-01-01 00:00 to
 2016-02-01 00:00. Open the dashboard without time overrides in the URL.
