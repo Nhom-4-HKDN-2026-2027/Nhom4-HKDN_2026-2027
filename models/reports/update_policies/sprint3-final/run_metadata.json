@@ -11364,6 +11364,83 @@
     },
     {
       "bucket": "nhom4-data",
+      "object_key": "reports/update_policies/jan2016-policy-check-reproduction-20261227T153750Z/SHA256SUMS",
+      "version_prefix": "reports/update_policies/jan2016-policy-check-reproduction-20261227T153750Z/",
+      "bytes": 622,
+      "sha256": "6ea21e6fbaafd4de6f7d635373a6a7e0f29f7d7d650a2eb57577db1b11035ee0"
+    },
+    {
+      "bucket": "nhom4-data",
+      "object_key": "reports/update_policies/jan2016-policy-check-reproduction-20261227T153750Z/common_prediction_ids.csv",
+      "version_prefix": "reports/update_policies/jan2016-policy-check-reproduction-20261227T153750Z/",
+      "bytes": 344805,
+      "sha256": "c49d9ad0695da354481e88c28fa81a3da5f518aad02c7a10803fc84a6fac9cb3"
+    },
+    {
+      "bucket": "nhom4-data",
+      "object_key": "reports/update_policies/jan2016-policy-check-reproduction-20261227T153750Z/policy_history.csv",
+      "version_prefix": "reports/update_policies/jan2016-policy-check-reproduction-20261227T153750Z/",
+      "bytes": 407264,
+      "sha256": "f1efb8066b3e7f6ea7ee7ea47e5107e78addf8cc26f9aef4537e8bdf9aae4cbe"
+    },
+    {
+      "bucket": "nhom4-data",
+      "object_key": "reports/update_policies/jan2016-policy-check-reproduction-20261227T153750Z/policy_summary.csv",
+      "version_prefix": "reports/update_policies/jan2016-policy-check-reproduction-20261227T153750Z/",
+      "bytes": 666,
+      "sha256": "02776781d7524a5ac214f0bdccab896539fdd8626995aac36f8ed0f8a49fb6b1"
+    },
+    {
+      "bucket": "nhom4-data",
+      "object_key": "reports/update_policies/jan2016-policy-check-reproduction-20261227T153750Z/provenance/SHA256SUMS",
+      "version_prefix": "reports/update_policies/jan2016-policy-check-reproduction-20261227T153750Z/",
+      "bytes": 189,
+      "sha256": "bf041f198204d1f6502dce928dc31549d94ed938022e7a8e1cb452f1819a925a"
+    },
+    {
+      "bucket": "nhom4-data",
+      "object_key": "reports/update_policies/jan2016-policy-check-reproduction-20261227T153750Z/provenance/feature_snapshot_inventory.json",
+      "version_prefix": "reports/update_policies/jan2016-policy-check-reproduction-20261227T153750Z/",
+      "bytes": 13026,
+      "sha256": "09b3d3f69b7f2de29ac90ba7dfa0b55a13ebafc673445b616fe196fd9f21e512"
+    },
+    {
+      "bucket": "nhom4-data",
+      "object_key": "reports/update_policies/jan2016-policy-check-reproduction-20261227T153750Z/provenance/reproduction_inputs.json",
+      "version_prefix": "reports/update_policies/jan2016-policy-check-reproduction-20261227T153750Z/",
+      "bytes": 2336,
+      "sha256": "9a832751eb5178ba5a46063e35911588ccd8f9b8ec7944e21b7b40850841c47e"
+    },
+    {
+      "bucket": "nhom4-data",
+      "object_key": "reports/update_policies/jan2016-policy-check-reproduction-20261227T153750Z/reproduction_metadata.json",
+      "version_prefix": "reports/update_policies/jan2016-policy-check-reproduction-20261227T153750Z/",
+      "bytes": 4819,
+      "sha256": "91fabca1e39dc180a1e6bd0fc165f70f3f9a11b6695c6669a50d4ec439dfcab7"
+    },
+    {
+      "bucket": "nhom4-data",
+      "object_key": "reports/update_policies/jan2016-policy-check-reproduction-20261227T153750Z/shared_initial_fit.json",
+      "version_prefix": "reports/update_policies/jan2016-policy-check-reproduction-20261227T153750Z/",
+      "bytes": 839,
+      "sha256": "833aeaeb48c705ae8e16499a05bb3e144e123ab022bdcc86ece904792b57962d"
+    },
+    {
+      "bucket": "nhom4-data",
+      "object_key": "reports/update_policies/jan2016-policy-check-reproduction-20261227T153750Z/shared_initial_model.pkl",
+      "version_prefix": "reports/update_policies/jan2016-policy-check-reproduction-20261227T153750Z/",
+      "bytes": 837350,
+      "sha256": "623592ec56671022d10cf6b2efc62a9e912172d26073058900f762a8d6ba669f"
+    },
+    {
+      "bucket": "nhom4-data",
+      "object_key": "reports/update_policies/jan2016-policy-check-reproduction-20261227T153750Z/training_events.csv",
+      "version_prefix": "reports/update_policies/jan2016-policy-check-reproduction-20261227T153750Z/",
+      "bytes": 951,
+      "sha256": "7cd245cb6a12318f1cda4aab30b4452c03b501f08a376570bc68202827530721"
+    },
+    {
+      "bucket": "nhom4-data",
       "object_key": "reports/update_policies/sprint3-annual/postmerge-20261221T022644Z/handoff-r2/git-packages/sprint3-annual/SHA256SUMS",
       "version_prefix": "reports/update_policies/sprint3-annual/postmerge-20261221T022644Z/",
       "bytes": 249,
@@ -14535,13 +14612,13 @@
     }
   ],
   "cloud_reference_audit": {
-    "status": "CURRENT_K2_PASS; RC2_SIX_OBJECTS_VERIFIED; HISTORICAL_4_KEY_404",
-    "objects": 911,
+    "status": "K2_PASS; RC2_48_R2_OBJECTS_RESTORED_AND_SHA_VERIFIED; JANUARY_11_OBJECTS_CLEAN_RESTORE_PASS; HISTORICAL_4_KEY_404",
+    "objects": 922,
     "R2_bucket": "nhom4-data",
     "current_K2_package_objects": 342,
     "current_K2_package_bytes": 2110957014,
     "current_K2_clean_restore": "PASS: LIST/size inventory, clean pull and all file SHA256; 60-run metric reproduction, zero model fits.",
-    "rc2_objects_verified": 6,
+    "rc2_objects_verified": 48,
     "historical_package_catalog_objects": 570,
     "historical_package_objects_previously_GET_SHA_verified": 565,
     "historical_missing_object_keys": [
@@ -14551,7 +14628,9 @@
       "reports/update_policies/sprint3-final/final-consolidation-20261221T160104Z/run_metadata.json"
     ],
     "no_overwrite_or_delete": true,
-    "writes": "Only the previously published new K2 version prefix exists; no objects written in this metadata pass."
+    "writes": "January 2016 accepted reproduction uploaded to a new immutable version prefix (11 objects); no existing object overwritten or deleted.",
+    "january_objects_verified": 11,
+    "january_package_bytes": 1612867
   },
   "original_policy_class_AST_sha256": {
     "PolicyContext": "e34daf0cf75f552667311f612a66b1022023efe74a3a4c46228d2f752a519e58",
@@ -15557,7 +15636,7 @@
     "source_commit_for_git_payloads": "585692022947d6b3721bde0fa5ce2a31d79f24bc"
   },
   "january_2016_dashboard_input": {
-    "status": "REPRODUCED_LOCAL_PENDING_OWNER_ACCEPTANCE",
+    "status": "REPRODUCED_AND_R2_RESTORED",
     "required_relative_path": "logs/policy-comparison/policy_history.csv",
     "experiment_id": "jan2016_policy_check",
     "expected_hourly_timestamps": 744,
@@ -15570,7 +15649,7 @@
       "connected Google Drive search",
       "connected ClickUp search"
     ],
-    "result": "The original January output and initial MLflow receipt remain absent. A new, separately identified reproduction was generated from checksum-pinned MinIO raw/features using the historical source implementation; it is not claimed as the original export.",
+    "result": "Owner accepted the historical-protocol reproduction as the January dashboard handoff. Original January export and initial MLflow receipt remain unrecovered; this package is not represented as the original.",
     "source_commit": "e0bfb82f65a1a3952ff8c012dc2c6dc4de25b180",
     "source_paths": [
       "scripts/compare_policy_replay.py",
@@ -15592,7 +15671,6 @@
       "generated_input_inventory_sha256": "9a832751eb5178ba5a46063e35911588ccd8f9b8ec7944e21b7b40850841c47e"
     },
     "reproduction": {
-      "local_package": "/home/trggonos/project/HKDN_Task2_Sprint3_work/jan2016-reproduction/package/",
       "file_count_including_SHA256SUMS": 8,
       "bytes": 1597316,
       "sha256sums_file_sha256": "6ea21e6fbaafd4de6f7d635373a6a7e0f29f7d7d650a2eb57577db1b11035ee0",
@@ -15607,18 +15685,51 @@
       "rejected": 5,
       "failed": 0,
       "metrics": [
-        {"delay_hours": 0, "no_update_mae": 10.248840654683223, "weekly_mae": 9.999472972944686, "no_update_rmse": 18.43068970852261, "weekly_rmse": 18.02935771591001, "weekly_fit_cpu_seconds": 2.022044294999997},
-        {"delay_hours": 24, "no_update_mae": 10.248840654683223, "weekly_mae": 10.21799921018231, "no_update_rmse": 18.43068970852261, "weekly_rmse": 18.413661513215903, "weekly_fit_cpu_seconds": 1.9979599360000009},
-        {"delay_hours": 72, "no_update_mae": 10.248840654683223, "weekly_mae": 10.155106367311456, "no_update_rmse": 18.43068970852261, "weekly_rmse": 18.172509573243094, "weekly_fit_cpu_seconds": 1.999528053000006}
+        {
+          "delay_hours": 0,
+          "no_update_mae": 10.248840654683223,
+          "weekly_mae": 9.999472972944686,
+          "no_update_rmse": 18.43068970852261,
+          "weekly_rmse": 18.02935771591001,
+          "weekly_fit_cpu_seconds": 2.022044294999997
+        },
+        {
+          "delay_hours": 24,
+          "no_update_mae": 10.248840654683223,
+          "weekly_mae": 10.21799921018231,
+          "no_update_rmse": 18.43068970852261,
+          "weekly_rmse": 18.413661513215903,
+          "weekly_fit_cpu_seconds": 1.9979599360000009
+        },
+        {
+          "delay_hours": 72,
+          "no_update_mae": 10.248840654683223,
+          "weekly_mae": 10.155106367311456,
+          "no_update_rmse": 18.43068970852261,
+          "weekly_rmse": 18.172509573243094,
+          "weekly_fit_cpu_seconds": 1.999528053000006
+        }
       ]
     },
     "validation": {
       "strict_policy_history_validator": "PASS",
       "isolated_postgresql_import": "PASS; 4464 rows",
       "grafana_mae_and_cpu_query_shapes": "PASS; 744 timestamps and six series",
-      "production_import": "NOT RUN",
-      "r2_upload": "NOT PERFORMED; pending owner acceptance"
+      "production_import": "NOT RUN; Phu handoff",
+      "r2_upload": "PASS; immutable version prefix created after owner acceptance",
+      "clean_r2_restore": "PASS; 11/11 objects and both manifests verified"
     },
-    "impact": "RC2 November and K2 packages remain unchanged. Phu can use the new January reproduction only after owner acceptance and immutable R2 upload/restore verification."
+    "impact": "January replacement package is immutable in R2 and passed clean restore plus strict history validation. Production dashboard import remains Phu-owned and was not performed here.",
+    "r2_handoff": {
+      "bucket": "nhom4-data",
+      "prefix": "reports/update_policies/jan2016-policy-check-reproduction-20261227T153750Z/",
+      "object_count": 11,
+      "bytes": 1612867,
+      "package_sha256sums_sha256": "6ea21e6fbaafd4de6f7d635373a6a7e0f29f7d7d650a2eb57577db1b11035ee0",
+      "provenance_sha256sums_sha256": "bf041f198204d1f6502dce928dc31549d94ed938022e7a8e1cb452f1819a925a",
+      "clean_restore": "PASS; 11/11 objects, all package and provenance checksums verified",
+      "strict_history_validation": "PASS; 4464 rows, 744 ticks x 6 series",
+      "production_dashboard_import": "NOT PERFORMED"
+    }
   }
 }
