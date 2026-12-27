@@ -306,28 +306,55 @@ def evaluate_slow_path_df(
         .abs()
         .reset_index(level=0, drop=True)
     )
-    has_persistence_bias = (
+    has_persistence = (
         "persistence_signed_error" in work.columns
         and work["persistence_signed_error"].notna().any()
     )
-    if has_persistence_bias:
+    if has_persistence:
+        work["persistence_abs_error"] = work["persistence_signed_error"].abs()
+        work["persistence_sq_error"] = work["persistence_signed_error"] ** 2
+        by_st_pers = work.groupby("station_id")
+        work["rolling_persistence_mae"] = (
+            by_st_pers["persistence_abs_error"]
+            .rolling(win, min_periods=min_p)
+            .mean()
+            .reset_index(level=0, drop=True)
+        )
+        work["rolling_persistence_rmse"] = np.sqrt(
+            by_st_pers["persistence_sq_error"]
+            .rolling(win, min_periods=min_p)
+            .mean()
+            .reset_index(level=0, drop=True)
+        )
         work["rolling_persistence_abs_bias"] = (
-            by_st["persistence_signed_error"]
+            by_st_pers["persistence_signed_error"]
             .rolling(win, min_periods=min_p)
             .mean()
             .abs()
             .reset_index(level=0, drop=True)
         )
+        work["mae_limit"] = np.maximum(
+            thresholds["mae"],
+            work["rolling_persistence_mae"].fillna(0.0),
+        )
+        work["rmse_limit"] = np.maximum(
+            thresholds["rmse"],
+            work["rolling_persistence_rmse"].fillna(0.0),
+        )
         work["bias_limit"] = (
             work["rolling_persistence_abs_bias"].fillna(0.0) + thresholds["abs_bias"]
         )
     else:
+        work["rolling_persistence_mae"] = np.nan
+        work["rolling_persistence_rmse"] = np.nan
         work["rolling_persistence_abs_bias"] = np.nan
+        work["mae_limit"] = thresholds["mae"]
+        work["rmse_limit"] = thresholds["rmse"]
         work["bias_limit"] = thresholds["abs_bias"]
 
     tol = 1e-9
-    work["mae_breach"] = work["rolling_mae"] > thresholds["mae"] + tol
-    work["rmse_breach"] = work["rolling_rmse"] > thresholds["rmse"] + tol
+    work["mae_breach"] = work["rolling_mae"] > work["mae_limit"] + tol
+    work["rmse_breach"] = work["rolling_rmse"] > work["rmse_limit"] + tol
     work["bias_breach"] = work["rolling_abs_bias"] > work["bias_limit"] + tol
     work["hour_breach"] = (work["mae_breach"] | work["rmse_breach"] | work["bias_breach"]).astype(
         int
@@ -368,19 +395,43 @@ def evaluate_slow_path_df(
         )
 
     reasons: list[str] = []
-    for flag_col, val_col, thr_key, label in (
-        ("mae_breach", "rolling_mae", "mae", f"Rolling {win}h MAE"),
-        ("rmse_breach", "rolling_rmse", "rmse", f"Rolling {win}h RMSE"),
-    ):
-        if bool(breached_rows[flag_col].any()):
+    if bool(breached_rows["mae_breach"].any()):
+        mae_rows = breached_rows[breached_rows["mae_breach"]]
+        if has_persistence and mae_rows["rolling_persistence_mae"].notna().any():
+            excess = mae_rows["rolling_mae"] - mae_rows["mae_limit"]
+            worst_row = mae_rows.loc[excess.idxmax()]
+            pers_mae = float(worst_row["rolling_persistence_mae"])
             reasons.append(
-                f"{label}={float(breached_rows[val_col].max()):.2f} "
-                f"> {thresholds[thr_key]:.2f} µg/m³ (>={sus}h)"
+                f"Rolling {win}h MAE={float(worst_row['rolling_mae']):.2f} "
+                f"> max({thresholds['mae']:.2f}, MAE_persistence={pers_mae:.2f}) "
+                f"µg/m³ (>={sus}h)"
+            )
+        else:
+            reasons.append(
+                f"Rolling {win}h MAE={float(mae_rows['rolling_mae'].max()):.2f} "
+                f"> {thresholds['mae']:.2f} µg/m³ (>={sus}h)"
+            )
+
+    if bool(breached_rows["rmse_breach"].any()):
+        rmse_rows = breached_rows[breached_rows["rmse_breach"]]
+        if has_persistence and rmse_rows["rolling_persistence_rmse"].notna().any():
+            excess = rmse_rows["rolling_rmse"] - rmse_rows["rmse_limit"]
+            worst_row = rmse_rows.loc[excess.idxmax()]
+            pers_rmse = float(worst_row["rolling_persistence_rmse"])
+            reasons.append(
+                f"Rolling {win}h RMSE={float(worst_row['rolling_rmse']):.2f} "
+                f"> max({thresholds['rmse']:.2f}, RMSE_persistence={pers_rmse:.2f}) "
+                f"µg/m³ (>={sus}h)"
+            )
+        else:
+            reasons.append(
+                f"Rolling {win}h RMSE={float(rmse_rows['rolling_rmse'].max()):.2f} "
+                f"> {thresholds['rmse']:.2f} µg/m³ (>={sus}h)"
             )
 
     if bool(breached_rows["bias_breach"].any()):
         bias_rows = breached_rows[breached_rows["bias_breach"]]
-        if has_persistence_bias and bias_rows["rolling_persistence_abs_bias"].notna().any():
+        if has_persistence and bias_rows["rolling_persistence_abs_bias"].notna().any():
             excess = bias_rows["rolling_abs_bias"] - bias_rows[
                 "rolling_persistence_abs_bias"
             ].fillna(0.0)

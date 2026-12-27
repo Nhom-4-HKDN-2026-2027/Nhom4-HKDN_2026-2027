@@ -577,3 +577,71 @@ def test_slow_path_relative_bias_still_catches_systematic_degradation():
     res_haze_bad = evaluate_slow_path_df(pd.DataFrame(rows_haze_bad), cfg)
     assert res_haze_bad.breached is True
     assert any("|Bias_persistence|" in r for r in res_haze_bad.reasons)
+
+
+def test_slow_path_relative_rmse_prevents_q4_smog_spike_false_rollback_and_catches_worse_model():
+    # Đỉnh khói mù đỏ 15/12: PM2.5 nhảy sốc khiến cả Persistence và Champion đều có RMSE = 45 > 38.25
+    # (nhưng MAE < 22.55 và Champion không tệ hơn Persistence) -> không rollback nhầm.
+    cfg = SlowPathConfig(mae_threshold=22.55, rmse_threshold=38.25, abs_bias_threshold=8.0)
+    t0 = datetime(2016, 12, 15, 0, 0, 0, tzinfo=timezone.utc)
+    rows_good = []
+    for idx in range(30):
+        # 2 giờ sốc +150/-150 trong cửa sổ 24h đẩy RMSE = 43.30 (> 38.25) nhưng MAE = 12.5 (< 22.55) và Bias = 0
+        jump = 150.0 if idx % 24 == 5 else (-150.0 if idx % 24 == 6 else 0.0)
+        lag_1h = 100.0
+        actual = lag_1h + jump
+        rows_good.append(
+            {
+                "station_id": "beijing_Aotizhongxin",
+                "event_time": (t0 + timedelta(hours=idx)).isoformat(),
+                "actual": actual,
+                "prediction": lag_1h,
+                "pm25_lag_1h": lag_1h,
+            }
+        )
+    res_good = evaluate_slow_path_df(pd.DataFrame(rows_good), cfg)
+    assert res_good.max_rolling_rmse is not None and res_good.max_rolling_rmse > 38.25
+    assert res_good.breached is False
+
+    # Nếu model tệ hơn Persistence (RMSE > max(38.25, RMSE_persistence)) -> vẫn bắt và báo RMSE_persistence.
+    rows_bad = []
+    for r in rows_good:
+        bad_r = dict(r)
+        if r["actual"] != r["pm25_lag_1h"]:
+            bad_r["prediction"] = r["pm25_lag_1h"] - (r["actual"] - r["pm25_lag_1h"]) * 0.25
+        rows_bad.append(bad_r)
+    res_bad = evaluate_slow_path_df(pd.DataFrame(rows_bad), cfg)
+    assert res_bad.breached is True
+    assert any("RMSE_persistence" in reason for reason in res_bad.reasons)
+
+
+def test_slow_path_relative_mae_prevents_extreme_smog_false_rollback_and_catches_worse_model():
+    # Đỉnh khói mù đỏ 16/12: dao động lớn khiến cả Persistence và Champion đều có MAE = 30 > 22.55
+    # nhưng Champion không tệ hơn Persistence -> không rollback nhầm.
+    cfg = SlowPathConfig(mae_threshold=22.55, rmse_threshold=38.25, abs_bias_threshold=8.0)
+    t0 = datetime(2016, 12, 16, 0, 0, 0, tzinfo=timezone.utc)
+    rows_good = [
+        {
+            "station_id": "beijing_Aotizhongxin",
+            "event_time": (t0 + timedelta(hours=idx)).isoformat(),
+            "actual": 100.0 + (30.0 if idx % 2 == 0 else -30.0),
+            "prediction": 100.0,
+            "pm25_lag_1h": 100.0,
+        }
+        for idx in range(30)
+    ]
+    res_good = evaluate_slow_path_df(pd.DataFrame(rows_good), cfg)
+    assert res_good.max_rolling_mae == pytest.approx(30.0)
+    assert res_good.breached is False
+
+    # Model tệ hơn Persistence trong khói mù (MAE = 40 > max(22.55, MAE_persistence=30)) -> BREACH.
+    rows_bad = [
+        {
+            **r,
+            "prediction": 100.0 + (-10.0 if i % 2 == 0 else 10.0),
+        }
+        for i, r in enumerate(rows_good)
+    ]
+    res_bad = evaluate_slow_path_df(pd.DataFrame(rows_bad), cfg)
+    assert res_bad.breached is True
+    assert any("MAE_persistence" in reason for reason in res_bad.reasons)
