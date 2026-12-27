@@ -6,6 +6,8 @@ Quarterly Independent Replay, 2016 Beijing PM2.5, 12 stations, four independent 
 
 K2 source: PR #90 commit `ae0d61eb8eab003c6b415e89503492a2d201142d`; event JSON SHA256 `4801480857441d490e1f54eab2141d1d17fdeed1021aeeaf96d02ba6f3a57cb5`. Detector `ks_harmonic_neff_k2`, K=2, alpha=.005/feature, feature fraction=.30, 30-day window, seven-day step. The accepted global experiment uses quorum 3/12, consecutive quorum ticks, first-tick trigger, four-tick/28-day global cooldown and a separate 24-hour consumer cooldown.
 
+Quorum 3/12 was selected as the team-approved aggregation rule for one shared model: requiring corroboration from multiple stations reduces sensitivity to isolated station alerts, while avoiding the stronger requirement of a majority or all stations drifting simultaneously. This is a design rationale, not evidence that 3/12 is statistically optimal.
+
 ## K2 matrix and results
 
 The immutable package is `s3://nhom4-data/reports/update_policies/sprint3-final-k2-all12-20261226T134310Z/`: 342 objects, 2,110,957,014 bytes; root SHA256 `1ab7ae6fb971d20d0c0f9dbb1dc4d97f8b4042e696588e6cb26ecd28cfcfe4bb`. It contains 60 runs (24 K2 plus 36 compatible historical runs) and 1,483,365 predictions; common IDs by quarter: 24,785 / 24,319 / 24,629 / 25,158. Run/prediction evidence and statistical outputs are in R2. No K2 result was changed during this handoff.

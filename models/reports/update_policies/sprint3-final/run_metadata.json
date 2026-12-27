@@ -15221,7 +15221,7 @@
     "root_manifest_sha256": "1ab7ae6fb971d20d0c0f9dbb1dc4d97f8b4042e696588e6cb26ecd28cfcfe4bb"
   },
   "rc2_full_recovery": {
-    "status": "PASS_FOR_NOVEMBER_PACKAGE; JANUARY_DASHBOARD_INPUT_BLOCKED",
+    "status": "PASS_FOR_NOVEMBER_PACKAGE; JANUARY_REPRODUCED_AND_R2_RESTORED",
     "bucket": "nhom4-data",
     "prefix": "reports/update_policies/v1.1.0-rc.2/",
     "manifest_entries": 53,
