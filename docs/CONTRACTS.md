@@ -97,6 +97,32 @@ See [How to add a new data source](ingest_setup.md#how-to-add-a-new-data-source)
 - **Update frequency:** Hourly.
 - **Confirmation:** Data Pipeline: Nguyễn Quốc Tường (`@ngynqt` – Confirmed) | AI: Pending - Sprint 2 | MLOps: Nguyệt
 
+#### 1.5. Calendar Events Contract
+
+- **Table / Seed:** `calendar_events` (`dbt/seeds/calendar_events.csv`), loaded via config-only source `[sources.calendar]` in `ingest/sources.toml` (`ingest.sources.load_calendar`).
+- **Grain / Primary Key:** Exactly **one row per `(date, city)`**. Duplicate `(date, city)` rows are rejected at admission (`ValueError` + `data_quality_alert`) and by the dbt singular test `dbt/tests/assert_calendar_events_unique_date_city.sql`.
+- **Static seed coverage:** Beijing `2014–2017` (`108` rows, `seed:cn_holidays`), Vietnam `Hanoi` & `HCMC` `2026–2027` (`52` rows, `seed:vn_holidays`), Thailand `ChiangMai` `2026–2027` (`45` rows, `seed:th_holidays`) — `205` rows total. Existing seeds (`cn_holidays.csv`, `vn_holidays.csv`, `th_holidays.csv`) remain untouched for backward compatibility.
+
+| No. | Column name | Data type (Python / DuckDB) | Required? | Rules / Allowed values |
+| :-: | :--- | :--- | :-: | :--- |
+| 1 | `date` | `STRING` / `DATE` | Yes | Local calendar date in strict ISO `YYYY-MM-DD` format (no time component) |
+| 2 | `city` | `STRING` / `VARCHAR` | Yes | Canonical PascalCase name: `Beijing`, `Hanoi`, `HCMC`, `ChiangMai` |
+| 3 | `type` | `STRING` / `VARCHAR` | Yes | Enum: `holiday`, `event`, `weather_alert` |
+| 4 | `name` | `STRING` / `VARCHAR` | Yes | Non-empty short label/description |
+| 5 | `source` | `STRING` / `VARCHAR` | Yes | Provenance tag, e.g., `seed:cn_holidays`, `seed:vn_holidays`, `seed:th_holidays`, `rss:vnexpress` |
+| 6 | `source_url` | `STRING` / `VARCHAR` | Agent: Yes / Seed: Optional | Source article URL (empty/null for static seeds) |
+| 7 | `fetched_at_utc` | `STRING` / `VARCHAR` | Agent: Yes / Seed: Optional | Timezone-aware ISO-8601 UTC timestamp ending in `Z` (e.g., `2026-12-28T03:00:00Z`; empty/null for static seeds) |
+
+- **News/event agent R2 path (immutable keys, no overwrite):**
+  - Daily single run: `raw/calendar/news_agent/dt=YYYY-MM-DD/events.parquet`
+  - Multiple runs per day: `raw/calendar/news_agent/dt=YYYY-MM-DD/events_HHMMZ.parquet`
+  - Preferred format: `.parquet` (UTF-8 `.csv` with the same 7-column header is also accepted).
+- **3-tier deduplication rules for `(date, city)`:**
+  1. **Single file:** Must contain at most one row per `(date, city)`; duplicates fail validation immediately.
+  2. **Across multiple agent files:** Priority order `weather_alert` > `event` > `holiday`; ties break by latest `fetched_at_utc`, then later sorted file path.
+  3. **Seed + agent merge:** Static `holiday` rows from `seed_csv` always take precedence over agent rows on the same `(date, city)`.
+- **Reference:** See [Calendar source setup](ingest_setup.md#calendar-source).
+
 ---
 
 ## PART 2. AI → MLOPS
