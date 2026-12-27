@@ -48,3 +48,29 @@ seeds:
       - name: is_day_off
         data_tests:
           - not_null
+
+  - name: calendar_events
+    description: "Unified holiday, event, and weather alert calendar (one row per date and city)."
+    columns:
+      - name: date
+        data_tests:
+          - not_null
+
+      - name: city
+        data_tests:
+          - not_null
+
+      - name: type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['holiday', 'event', 'weather_alert']
+
+      - name: name
+        data_tests:
+          - not_null
+
+      - name: source
+        data_tests:
+          - not_null
