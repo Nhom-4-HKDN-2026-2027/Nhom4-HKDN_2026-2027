@@ -1,9 +1,11 @@
-"""Replay the repository's Vietnam sample. Never call Serving or export as live."""
+"""Verify sample partitions offline or with an opt-in local Serving fixture."""
 
+import argparse
 import json
 import math
 import subprocess
 import sys
+import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -17,8 +19,8 @@ from scripts.export_sprint4_live import StationFeed
 from scripts.sprint4_vietnam_source import VietnamPartitions
 
 
-def prepare(root):
-    """Construct test captures from a trailing two-hour mean, never using future labels."""
+def write_sample(root):
+    """Write Vietnam sample observations using the ingest partition writer."""
     frame = build_vietnam_features(
         *(
             pd.read_csv(
@@ -28,6 +30,11 @@ def prepare(root):
         )
     )
     write_idempotent_partitions(frame, root)
+    return frame
+
+
+def prepare(root):
+    frame = write_sample(root)
     hour = pd.Timedelta(hours=1)
     pm = frame.set_index(["station_id", "event_time"]).pm25_ug_m3
     with (root / "captures.jsonl").open("w", encoding="utf8") as f:
@@ -57,13 +64,15 @@ def prepare(root):
     return frame, actual
 
 
-def expected(frame, actual):
+def expected(frame, actual, totals=None):
     values = {}
     for source in ("openaq", "openmeteo"):
         values["last_ingest_timestamp_seconds", source, None] = frame.event_time.max().timestamp()
     for station, observations in frame.groupby("station_id"):
         times = set(observations.event_time)
         total = sum(t - pd.Timedelta(hours=1) in times for t in times)
+        if totals is not None:
+            total = totals.get(station, 0)
         if total:
             matched = int((actual.station_id == station).sum())
             values["pending_hours", station, None] = total - matched
@@ -107,6 +116,10 @@ def check_sample(root):
     return reference
 
 
+class SampleMismatch(ValueError):
+    """The collector may still expose the previous sample."""
+
+
 def check_grafana(reference):
     result = {}
     for panel in panels("s4-vietnam"):
@@ -126,15 +139,67 @@ def check_grafana(reference):
             result[
                 metric, labels.get("source") or labels.get("station_id"), labels.get("series")
             ] = value
-    compare(result, reference)
+    try:
+        compare(result, reference)
+    except ValueError as exc:
+        raise SampleMismatch(str(exc)) from exc
     print(f"Grafana sample: {len(result)} series match the source")
 
 
+def check_serving(root, port, legacy=False):
+    from scripts.capture_sprint4_serving import Capture, read_window
+
+    frame = write_sample(root)
+    path = root / "captures.jsonl"
+    client = Capture(path, f"http://127.0.0.1:{port}/predict")
+    issued = frame.sort_values("event_time").groupby("station_id").tail(6)
+    for hour, subset in issued.groupby("event_time"):
+        batch = read_window(root, hour)
+        batch = batch.loc[batch.station_id.isin(subset.station_id)]
+        if client.run(batch, hour, replay=True, legacy=legacy):
+            raise RuntimeError("Sample Serving failed")
+    records = [json.loads(line) for line in path.read_text(encoding="utf8").splitlines()]
+    forecasts = pd.DataFrame(
+        [
+            (
+                r["request"]["features"][0]["station_id"],
+                pd.Timestamp(r["request"]["timestamp"]),
+                r["response"]["predictions"][0],
+            )
+            for r in records
+        ],
+        columns=["station_id", "event_time", "model"],
+    )
+    keys = ["station_id", "event_time"]
+    issued = issued[keys + ["pm25_ug_m3"]]
+    joined = issued.merge(forecasts, on=keys, validate="one_to_one")
+    if len(joined) != len(issued) or len(joined) != len(records):
+        raise ValueError("Missing or extra station-hour forecasts")
+    joined["event_time"] += pd.Timedelta(hours=1)
+    actual = joined.rename(columns={"pm25_ug_m3": "persistence"}).merge(
+        frame[keys + ["pm25_ug_m3"]].rename(columns={"pm25_ug_m3": "label"}),
+        on=keys,
+        validate="one_to_one",
+    )
+    print(
+        f"Sample HTTP: {len(joined)} predictions, {len(actual)} matched, {len(joined) - len(actual)} pending"
+    )
+    return expected(frame, actual, forecasts.groupby("station_id").size())
+
+
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--serving-port", type=int)
+    parser.add_argument("--legacy-calendar", action="store_true")
+    args = parser.parse_args()
     load_dotenv(Path(".env"))
     with TemporaryDirectory() as temp:
         root = Path(temp)
-        ref = check_sample(root)
+        ref = (
+            check_serving(root, args.serving_port, args.legacy_calendar)
+            if args.serving_port
+            else check_sample(root)
+        )
         subprocess.run(
             [
                 sys.executable,
@@ -149,4 +214,13 @@ if __name__ == "__main__":
             ],
             check=True,
         )
-        check_grafana(ref)
+        # Let Prometheus scrape the new gauges before comparing with a prior sample.
+        deadline = time.monotonic() + 45
+        while True:
+            time.sleep(3)
+            try:
+                check_grafana(ref)
+                break
+            except SampleMismatch:
+                if time.monotonic() >= deadline:
+                    raise

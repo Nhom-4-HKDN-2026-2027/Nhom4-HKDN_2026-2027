@@ -191,23 +191,35 @@ nhãn thiếu, đến muộn, ghi lặp và hiệu chỉnh. Với dữ liệu th
 của ingest. Nếu job có --output-dir riêng, truyền đường dẫn sau --partitions.
 Thêm --captures để đối chiếu dự báo. Chế độ --sample cần thư mục riêng.
 Khi kiểm tra Grafana, mỗi truy vấn Prometheus chưa có dữ liệu được thử lại
-sau 3 giây trong tối đa 45 giây. Lỗi truy vấn và số liệu sai vẫn báo ngay.
+sau 3 giây trong tối đa 45 giây. Lỗi truy vấn báo ngay. Khi chuyển mẫu, bộ kiểm tra cho phép tối đa 45 giây chờ thay số liệu cũ, sau đó báo sai lệch.
 Không cần copy code ingest vào branch monitoring.
 
 ~~~powershell
 $partitions = 'data/raw/vietnam_live'
 # Chỉ kiểm tra freshness khi chưa có log dự báo
 python -m scripts.export_sprint4_live --partitions $partitions --once
-# Chạy liên tục khi có log dự báo thật, thay đường dẫn bằng file do nhóm cung cấp
+# Terminal 1 khi đã có dữ liệu giờ hiện tại và Serving thật đang chạy
+python -m scripts.capture_sprint4_serving --partitions $partitions --captures logs/vietnam/predict-captures.jsonl --url http://127.0.0.1:8000/predict
+# Terminal 2 tại thư mục repo sau khi có capture đầu tiên
 $captures = 'logs/vietnam/predict-captures.jsonl'
 python -m scripts.export_sprint4_live --partitions $partitions --captures $captures
 ~~~
 
 Chỉ dùng các lệnh trên cho dữ liệu thật. Thêm `--sample` khi thử bằng bản sao lịch sử.
 Không chạy hai exporter cùng nhãn môi trường trên cùng Collector. Chỉ dùng một
-luồng model cho mỗi file. Adapter đọc cặp JSON sau từ log bên ngoài, mỗi dòng
-kết thúc bằng newline. Đây là định dạng tích hợp đề xuất, chưa xác nhận Serving
-đang lưu sẵn cặp request/response. Không lưu token hay HTTP headers.
+luồng model và một tiến trình ghi cho mỗi file. Capture kiểm tra mỗi 30 giây
+(hoặc một lượt với --once), chỉ gửi PM2.5 của giờ UTC hiện tại. Lấy lag theo
+đúng trạm và giờ 1, 3, 24 giờ trước, dùng null nếu thiếu. Lịch theo giờ Việt Nam.
+Nếu ingest chỉ cung cấp giờ đã kết thúc, sẽ không tạo dự báo hồi tố. Khi API lỗi,
+thử lại trong cùng giờ. Khi khởi động lại, bỏ qua trạm–giờ đã ghi thành công.
+Capture lưu cặp request/response dưới dạng JSONL, không lưu HTTP headers.
+
+Để kiểm tra riêng bằng Serving cục bộ cấu hình môi trường sample, chạy
+`python -m scripts.check_sprint4_parquet --serving-port 18041` với stack đang hoạt động.
+Chỉ thêm `--legacy-calendar` khi model thử nghiệm cũ yêu cầu hour, weekday,
+month kiểu double. Chế độ này phát lại 6 quan trắc cuối mỗi trạm qua HTTP,
+ghép nhãn tại t+1 và so sánh độc lập với Grafana. Không truyền cổng sẽ dùng
+trung bình hai giờ làm dự báo mẫu. Ví dụ một dòng capture rút gọn bên dưới.
 
 ~~~json
 {"request":{"timestamp":"2026-01-02T06:00:00+07:00","features":[{"station_id":"HN","pm25_ug_m3":16}]},"response":{"status":"success","target_time":"2026-01-02T00:00:00Z","predictions":[18]}}
