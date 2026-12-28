@@ -8,7 +8,11 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from ingest.calendar_contract import CALENDAR_COLUMNS
+from ingest.calendar_contract import (
+    CALENDAR_COLUMNS,
+    join_calendar_events,
+    utc_to_local_date,
+)
 from ingest.sources import load_calendar
 
 CONFIG = Path("ingest/sources.toml")
@@ -456,3 +460,44 @@ def test_calendar_config_only_custom_adapter(tmp_path, monkeypatch):
 
     with pytest.raises(ValueError, match="does not implement read_calendar"):
         load_calendar("vietnam_sample", CONFIG)
+
+
+def test_beijing_utc_16_to_2359_maps_to_next_local_date():
+    calendar = load_calendar("calendar", CONFIG)
+    observations = pd.DataFrame(
+        {
+            "city": ["Beijing"] * 6,
+            "event_time": [
+                "2015-12-31T15:59:00Z",  # 23:59 CST on 2015-12-31 (not holiday)
+                "2015-12-31T16:00:00Z",  # 00:00 CST on 2016-01-01 (holiday)
+                "2015-12-31T20:30:00Z",  # 04:30 CST on 2016-01-01 (holiday)
+                "2015-12-31T23:59:00Z",  # 07:59 CST on 2016-01-01 (holiday)
+                "2016-01-03T15:59:00Z",  # 23:59 CST on 2016-01-03 (holiday)
+                "2016-01-03T16:00:00Z",  # 00:00 CST on 2016-01-04 (not holiday)
+            ],
+        }
+    )
+
+    joined = join_calendar_events(observations, calendar)
+    assert len(joined) == 6
+    assert joined["local_date"].tolist() == [
+        "2015-12-31",
+        "2016-01-01",
+        "2016-01-01",
+        "2016-01-01",
+        "2016-01-03",
+        "2016-01-04",
+    ]
+    assert pd.isna(joined.loc[0, "type"])
+    assert joined.loc[1:4, "type"].tolist() == ["holiday"] * 4
+    assert joined.loc[1:4, "name"].tolist() == ["Tết Dương lịch"] * 4
+    assert pd.isna(joined.loc[5, "type"])
+
+    with pytest.raises(ValueError, match="timezone-aware"):
+        utc_to_local_date(pd.Series(["2015-12-31T16:00:00"]), "Asia/Shanghai")
+
+    with pytest.raises(ValueError, match="Missing timezone configuration"):
+        join_calendar_events(
+            pd.DataFrame({"city": ["UnknownCity"], "event_time": ["2015-12-31T16:00:00Z"]}),
+            calendar,
+        )

@@ -113,6 +113,12 @@ See [How to add a new data source](ingest_setup.md#how-to-add-a-new-data-source)
 | 6 | `source_url` | `STRING` / `VARCHAR` | Agent: Yes / Seed: Optional | Source article URL (empty/null for static seeds) |
 | 7 | `fetched_at_utc` | `STRING` / `VARCHAR` | Agent: Yes / Seed: Optional | Timezone-aware ISO-8601 UTC timestamp ending in `Z` (e.g., `2026-12-28T03:00:00Z`; empty/null for static seeds) |
 
+- **Timezone conversion rule when joining with UTC observations (`event_time`):**
+  - Observation timestamps (`event_time`) are stored in **UTC**, whereas `calendar_events.date` is a **local calendar date** (`YYYY-MM-DD`).
+  - Consumers **must convert `event_time` from UTC to the city's configured IANA local timezone before extracting the join date** (`CAST(event_time AT TIME ZONE <city_timezone> AS DATE)` in DuckDB/dbt, or `ingest.calendar_contract.utc_to_local_date()` / `join_calendar_events()` in Python). Never join directly on UTC date and never silently fall back to UTC for an unconfigured city.
+  - Configured city timezones (`dbt/dbt_project.yml` & `ingest.calendar_contract.CITY_TIMEZONES`): `Beijing` → `Asia/Shanghai` (UTC+8), `Hanoi` & `HCMC` → `Asia/Ho_Chi_Minh` (UTC+7), `ChiangMai` → `Asia/Bangkok` (UTC+7).
+  - **Beijing boundary example (UTC+8):** UTC hours `16:00Z–23:59Z` on UTC date `D` correspond to `00:00–07:59` local Beijing time on **`D + 1`** (e.g., `2015-12-31T16:00:00Z` through `2015-12-31T23:59:00Z` map to local date `2016-01-01`, matching the `2016-01-01` New Year holiday in Beijing; joining on raw UTC date would shift Beijing holidays by 8 hours every day).
+
 - **News/event agent R2 path (immutable keys, no overwrite):**
   - Daily single run: `raw/calendar/news_agent/dt=YYYY-MM-DD/events.parquet`
   - Multiple runs per day: `raw/calendar/news_agent/dt=YYYY-MM-DD/events_HHMMZ.parquet`

@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import datetime
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import pandas as pd
 
@@ -13,6 +14,12 @@ OPTIONAL_CALENDAR_COLUMNS = ["source_url", "fetched_at_utc"]
 CALENDAR_COLUMNS = [*REQUIRED_CALENDAR_COLUMNS, *OPTIONAL_CALENDAR_COLUMNS]
 VALID_CALENDAR_TYPES = ("holiday", "event", "weather_alert")
 AGENT_TYPE_PRIORITY = {"weather_alert": 0, "event": 1, "holiday": 2}
+CITY_TIMEZONES: dict[str, str] = {
+    "Beijing": "Asia/Shanghai",
+    "Hanoi": "Asia/Ho_Chi_Minh",
+    "HCMC": "Asia/Ho_Chi_Minh",
+    "ChiangMai": "Asia/Bangkok",
+}
 _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -283,3 +290,74 @@ def filter_calendar(
     if city_set is not None:
         mask &= frame["city"].isin(city_set)
     return frame.loc[mask].reset_index(drop=True)
+
+
+def utc_to_local_date(event_times: pd.Series, timezone: str) -> pd.Series:
+    """Convert timezone-aware timestamps to local ISO YYYY-MM-DD dates in ``timezone``."""
+    try:
+        zone = ZoneInfo(timezone)
+    except (ZoneInfoNotFoundError, TypeError, ValueError) as error:
+        raise ValueError(f"Invalid IANA timezone: {timezone!r}") from error
+
+    if event_times.empty:
+        return pd.Series(dtype="string", index=event_times.index)
+
+    if isinstance(event_times.dtype, pd.DatetimeTZDtype):
+        if event_times.isna().any():
+            raise ValueError("event_time must contain timezone-aware timestamps")
+        utc_times = event_times.dt.tz_convert("UTC")
+    elif pd.api.types.is_datetime64_any_dtype(event_times):
+        raise ValueError("event_time must contain timezone-aware timestamps")
+    else:
+        for item in event_times:
+            if _is_scalar_na(item):
+                raise ValueError("event_time must contain timezone-aware timestamps")
+            try:
+                ts = pd.Timestamp(item)
+            except (TypeError, ValueError) as error:
+                raise ValueError(f"Invalid event_time timestamp {item!r}: {error}") from error
+            if pd.isna(ts) or ts.tzinfo is None:
+                raise ValueError("event_time must contain timezone-aware timestamps")
+        utc_times = pd.to_datetime(event_times, utc=True, format="mixed", errors="raise")
+
+    local_times = utc_times.dt.tz_convert(zone)
+    return local_times.dt.strftime("%Y-%m-%d").astype("string")
+
+
+def join_calendar_events(
+    observations: pd.DataFrame,
+    calendar: pd.DataFrame,
+    *,
+    city_timezones: Mapping[str, str] = CITY_TIMEZONES,
+) -> pd.DataFrame:
+    """Left-join calendar rows to UTC observations using each city's local calendar date."""
+    missing = [col for col in ("event_time", "city") if col not in observations.columns]
+    if missing:
+        raise ValueError(f"Missing required observation columns for calendar join: {missing}")
+
+    calendar_clean = validate_calendar_table(calendar, allow_empty=True).rename(
+        columns={"date": "local_date"}
+    )
+
+    obs = observations.copy()
+    obs["city"] = _normalize_string_series(obs["city"])
+    if obs["city"].isna().any():
+        raise ValueError("observation column 'city' contains null/empty values")
+
+    distinct_cities = sorted(set(obs["city"].tolist()))
+    missing_tz = [city for city in distinct_cities if city not in city_timezones]
+    if missing_tz:
+        raise ValueError(f"Missing timezone configuration for city/cities: {missing_tz}")
+
+    local_dates = pd.Series(pd.NA, index=obs.index, dtype="string")
+    for city in distinct_cities:
+        mask = obs["city"] == city
+        local_dates.loc[mask] = utc_to_local_date(obs.loc[mask, "event_time"], city_timezones[city])
+    obs["local_date"] = local_dates
+
+    return obs.merge(
+        calendar_clean,
+        on=["local_date", "city"],
+        how="left",
+        validate="many_to_one",
+    )
