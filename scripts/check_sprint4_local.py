@@ -67,7 +67,7 @@ def check_quarters(report):
 
 
 def check_demo():
-    expected = [None, None, [20, 22, 23], [1, 3], [1], [3.5], [1], [3]]
+    expected = [None, None, [20, 22, 23], [1, 3], [1], [3.5], [1], [3], [1], [0]]
     for p, demo in zip(panels("s4-vietnam"), expected, strict=True):
         target = p["targets"][0]
         expr = target["expr"].replace("$environment", "demo")

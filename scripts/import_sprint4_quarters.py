@@ -1,6 +1,7 @@
 """Validate #89's combined table and optionally load one isolated local snapshot."""
 
 import argparse
+import csv
 import hashlib
 import itertools
 import math
@@ -80,6 +81,44 @@ def parse_table(text):
     return rows
 
 
+def check_summary(rows, summary):
+    fields = (
+        "n_scored",
+        "mae",
+        "persistence_mae",
+        "mae_gain_vs_persistence",
+        "mae_gain_vs_no_update",
+        "retrain_count",
+        "total_cpu_seconds",
+    )
+    seen = set()
+    mismatches = []
+    reader = csv.DictReader(summary, strict=True)
+    header = reader.fieldnames or []
+    required = {"window", "label_delay_hours", "policy", *fields}
+    if len(set(header)) != len(header) or not required.issubset(header):
+        raise ValueError("Missing or duplicate summary columns")
+    for record in reader:
+        if None in record or None in record.values():
+            raise ValueError(f"Malformed summary row {reader.line_num}")
+        key = (record["window"], int(record["label_delay_hours"]), record["policy"])
+        if key in seen or key not in rows:
+            raise ValueError(f"Duplicate or unexpected summary row: {key}")
+        seen.add(key)
+        for field, expected, tolerance in zip(
+            fields, rows[key], (0, 0.00005, 0.00005, 0.00005, 0.00005, 0, 0.005), strict=True
+        ):
+            value = float(record[field])
+            if not math.isfinite(value) or ("gain" not in field and value < 0):
+                raise ValueError(f"Invalid summary metric: {key} {field}")
+            if not math.isclose(value, expected, rel_tol=0, abs_tol=tolerance):
+                mismatches.append(f"{key} {field}: summary={record[field]}, report={expected}")
+    if seen != rows.keys():
+        raise ValueError(f"Missing summary rows: {len(rows.keys() - seen)}")
+    if mismatches:
+        raise ValueError(f"{len(mismatches)} conflicting metrics. First mismatch: {mismatches[0]}")
+
+
 def load(rows, digest, project=None):
     prefix = compose_prefix(project)
     payload = "".join(
@@ -125,11 +164,19 @@ COPY monitoring.s4_quarters FROM STDIN;
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
+    parser.add_argument(
+        "--summary", type=Path, help="Cross-check metrics_summary.csv before loading"
+    )
     parser.add_argument("--project", help="Compose project (default COMPOSE_PROJECT_NAME)")
     parser.add_argument("--load-local", action="store_true")
     args = parser.parse_args()
+    if args.load_local and not args.summary:
+        parser.error("--load-local requires --summary from the matching policy run")
     data = args.report.read_bytes()
     rows = parse_table(data.decode("utf-8-sig"))
+    if args.summary:
+        with args.summary.open(encoding="utf-8-sig", newline="") as summary:
+            check_summary(rows, summary)
     digest = hashlib.sha256(data).hexdigest()
     print(
         len(rows), "runs,", sum(rows[q, 0, "Weekly"][0] for q in QUARTERS), "station-hours", digest

@@ -64,6 +64,13 @@ def expected(frame, actual):
     values = {}
     for source in ("openaq", "openmeteo"):
         values["last_ingest_timestamp_seconds", source, None] = frame.event_time.max().timestamp()
+    for station, observations in frame.groupby("station_id"):
+        times = set(observations.event_time)
+        total = sum(t - pd.Timedelta(hours=1) in times for t in times)
+        if total:
+            matched = int((actual.station_id == station).sum())
+            values["pending_hours", station, None] = total - matched
+            values["label_coverage_ratio", station, None] = matched / total
     for station, group in actual.groupby("station_id"):
         last = group.sort_values("event_time").iloc[-1]
         values["matched_target_seconds", station, None] = last.event_time.timestamp()

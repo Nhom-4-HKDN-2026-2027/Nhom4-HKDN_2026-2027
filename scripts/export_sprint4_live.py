@@ -42,6 +42,7 @@ class StationFeed:
         self.clock = clock
         self.ingest = {}
         self.pairs = {}
+        self.forecasts = {}
         self.latest = {}
         self.stats = {}
 
@@ -84,6 +85,8 @@ class StationFeed:
                     err - abs(pred - pair[kind]),
                     ref - abs(base - pair[kind]),
                 )
+        if kind == "prediction":
+            self.forecasts[station] = self.forecasts.get(station, 0) + 1
         pair[kind] = value
         if len(pair) == 2:
             pred, base = pair["prediction"]
@@ -96,6 +99,11 @@ class StationFeed:
     def snapshot(self):
         for source, ts in self.ingest.items():
             yield "last_ingest_timestamp_seconds", ts, {"source": source}
+        for station, total in self.forecasts.items():
+            labels = {"station_id": station}
+            matched = self.stats.get(station, (0, 0, 0))[0]
+            yield "pending_hours", total - matched, labels
+            yield "label_coverage_ratio", matched / total, labels
         for station, (ts, pred, base, actual) in self.latest.items():
             labels = {"station_id": station}
             count, err, ref = self.stats[station]

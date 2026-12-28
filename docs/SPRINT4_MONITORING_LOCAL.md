@@ -41,10 +41,28 @@ merge, export the exact Git blob without checking out another contributor's code
 ~~~powershell
 $report = Join-Path $env:TEMP 's4-quarters.md'
 git fetch origin refs/pull/89/head
+if ($LASTEXITCODE) { throw 'Failed to fetch #89' }
 git log -1 --oneline FETCH_HEAD
 python -c "import pathlib,subprocess,sys; pathlib.Path(sys.argv[1]).write_bytes(subprocess.check_output(['git','show',sys.argv[2]+':docs/quarterly_2016_evaluation_results.md']))" $report FETCH_HEAD
+if ($LASTEXITCODE) { throw 'Failed to export report' }
 python -m scripts.import_sprint4_quarters $report
-python -m scripts.import_sprint4_quarters $report --load-local
+if ($LASTEXITCODE) { throw 'Invalid report' }
+$summary = Join-Path $env:TEMP 's4-metrics-summary.csv'
+git fetch origin refs/pull/88/head
+if ($LASTEXITCODE) { throw 'Failed to fetch #88' }
+git log -1 --oneline FETCH_HEAD
+python -c "import pathlib,subprocess,sys; pathlib.Path(sys.argv[1]).write_bytes(subprocess.check_output(['git','show','FETCH_HEAD:models/reports/update_policies/sprint3-final/metrics_summary.csv']))" $summary
+if ($LASTEXITCODE) { throw 'Failed to export summary' }
+python -m scripts.import_sprint4_quarters $report --summary $summary
+~~~
+
+Report-only preview is read-only. A load requires both sources. Counts must
+match exactly. Tolerances are 0.00005 for MAE and gains and 0.005 seconds for
+CPU. On any mismatch, retain the prior snapshot and send the two commit IDs
+and the first conflict to the owners. Once the pair matches and is approved:
+
+~~~powershell
+python -m scripts.import_sprint4_quarters $report --summary $summary --load-local
 ~~~
 
 After the final results land, rerun with docs/quarterly_2016_evaluation_results.md.
@@ -65,6 +83,71 @@ the same file must still give 60 rows. Use the snapshot hash in the detail table
   for 90d and 365d with the six manifest hashes, 8,640 base rows and 2,160 extra
   Persistence rows per window. Do not insert these into the 2016 results.
 
+## January 2016 · Policy Replay Comparison
+
+Use the [accepted reproduction](https://github.com/Nhom-4-HKDN-2026-2027/Nhom4-HKDN_2026-2027/pull/79#issuecomment-8124184460).
+Keep its provenance separate from RC2 and the quarterly results. Follow the
+January download loop in the [handoff guide](https://github.com/Nhom-4-HKDN-2026-2027/Nhom4-HKDN_2026-2027/blob/85bdbb01ba384a0c17958bccb83dd62d9e816ebc/docs/SPRINT3_DASHBOARD_HANDOFF.md)
+in Git Bash with a fresh directory outside Git and private read-only R2
+credentials per [STORAGE_LAYOUT.md](STORAGE_LAYOUT.md). Expect 11 objects
+totaling 1,612,867 bytes. Preserve original line endings. Verify the two
+manifests against the handoff before checking their entries.
+
+~~~bash
+(
+  set -e
+  cd "$jan_root"
+  echo '6ea21e6fbaafd4de6f7d635373a6a7e0f29f7d7d650a2eb57577db1b11035ee0  SHA256SUMS' | sha256sum -c -
+  echo 'bf041f198204d1f6502dce928dc31549d94ed938022e7a8e1cb452f1819a925a  provenance/SHA256SUMS' | sha256sum -c -
+  sha256sum -c SHA256SUMS
+  (cd provenance && sha256sum -c SHA256SUMS)
+)
+~~~
+
+Stop on any error. From the repo root validate the CSV before importing.
+Check for 744 distinct UTC hours in January 2016 for each combination of
+no_update and weekly with delays 0, 24 and 72 hours.
+
+~~~bash
+python - "$jan_root/policy_history.csv" <<'PY'
+import csv, sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from retraining.policy_history_validation import validate_history
+path = Path(sys.argv[1])
+start = datetime(2016, 1, 1, tzinfo=timezone.utc)
+expected = {(start + timedelta(hours=h), p, d) for h in range(744)
+            for p in ("no_update", "weekly") for d in (0, 24, 72)}
+with path.open(encoding="utf-8-sig", newline="") as fp:
+    keys = {(datetime.fromisoformat(r["sim_time"]), r["policy"], int(r["delay_hours"]))
+            for r in csv.DictReader(fp)}
+if validate_history(path) != 4464 or keys != expected:
+    raise SystemExit("Unexpected January series")
+print("January validated: 6 x 744")
+PY
+~~~
+
+After validation, export COMPOSE_PROJECT_NAME in Git Bash for the intended
+local stack. Confirm docker compose ps postgres lists the correct container.
+The importer updates matching keys, so check the existing experiment first.
+
+~~~bash
+python -m scripts.import_policy_history --input "$jan_root/policy_history.csv" --experiment-id jan2016_policy_check
+~~~
+
+Confirm six groups of 744 rows. Inspect both MAE and CPU in Policy Replay
+Comparison for January 2016 UTC. No retraining or R2 writes are needed.
+
+## Vietnam · độ phủ nhãn
+
+Mỗi trạm tính riêng từ lúc exporter khởi động. Grafana hiển thị
+`vn_label_coverage_ratio` là tỷ lệ dự báo đã ghép được nhãn trên tổng số
+dự báo duy nhất theo giờ đích. Trạm chưa có dự báo không có tỷ lệ.
+`vn_pending_hours` đếm dự báo chưa có nhãn, kể cả giờ đích chưa đến.
+Chỉ số này không phân biệt nhãn đến trễ với dữ liệu bị mất. Gửi lại cùng
+dự báo hoặc hiệu chỉnh nhãn không làm tăng số cặp. Cảnh báo ingest quá
+hai giờ vẫn hoạt động độc lập.
+
 ## Vietnam · kiểm tra adapter Parquet
 
 Mở [Grafana Vietnam](http://127.0.0.1:13004/d/s4-vietnam?var-environment=sample).
@@ -72,8 +155,8 @@ Bộ lọc `environment` tách ba nguồn dữ liệu.
 
 | Chế độ | Mục đích | Kết quả cần thấy |
 |---|---|---|
-| `sample` | CSV mẫu Hà Nội và TP.HCM từ 15–21/11/2025, đổi sang Parquet | 5 panel quan trắc và dự báo. Ba panel workflow trống vì bộ mẫu không có log huấn luyện. |
-| `demo` | Sự kiện giả lập qua OpenTelemetry | 8 panel, 1 retrain, 3,5 giây CPU, 1 rollback |
+| `sample` | CSV mẫu Hà Nội và TP.HCM từ 15–21/11/2025, đổi sang Parquet | 7 panel quan trắc và dự báo. Ba panel workflow trống vì bộ mẫu không có log huấn luyện. |
+| `demo` | Sự kiện giả lập qua OpenTelemetry | 10 panel, 1 retrain, 3,5 giây CPU, 1 rollback, 100% nhãn, 0 dự báo đang chờ |
 | `live` | Quan trắc và dự báo thật, log workflow riêng | Có dữ liệu sau khi nối các nguồn thật. Không điền số 0 thay cho log còn thiếu. |
 
 ### Kiểm thử độc lập, không cần khóa R2 hoặc OpenAQ
@@ -93,7 +176,7 @@ Phép đối chiếu độc lập join theo giờ UTC thực tế, không lấy 
 khi chuỗi bị khuyết giờ. Dữ liệu gốc và file của nhóm được giữ nguyên.
 
 Kết quả mẫu đã kiểm tra gồm 815 quan trắc, 5 trạm, 791 cặp trạm–giờ đủ dữ liệu.
-Grafana trả đúng 37 chuỗi gồm 2 mốc ingest và 7 chuỗi mỗi trạm.
+Grafana trả đúng 47 chuỗi gồm 2 mốc ingest và 9 chuỗi mỗi trạm.
 Mẫu cũ nên tuổi dữ liệu lớn là bình thường. Các quy tắc cảnh báo chỉ xét live.
 Chế độ chạy một lần xuất một lượt metric. Nếu mở lại sau khi metric hết hạn,
 chạy lại lệnh và xem 15 phút gần nhất. Muốn so sánh theo thời gian, dùng exporter liên tục.
@@ -135,7 +218,7 @@ kết thúc bằng newline. Đây là định dạng tích hợp đề xuất, c
 ### Nguồn JSONL và workflow
 
 
-Open /d/s4-vietnam and select demo to exercise all eight panels. Demo runs do
+Open /d/s4-vietnam and select demo to exercise all ten panels. Demo runs do
 not send live metric labels or touch Serving, Registry or Watchdog.
 
 ~~~powershell

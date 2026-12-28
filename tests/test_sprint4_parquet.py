@@ -191,5 +191,5 @@ def test_old_revision_keeps_latest(tmp_path, feed):
 
 def test_sample_against_independent_join(tmp_path):
     result = check_sample(tmp_path)
-    assert len(result) == 37
+    assert len(result) == 47
     assert sum(v for k, v in result.items() if k[0] == "matched_hours") == 791
