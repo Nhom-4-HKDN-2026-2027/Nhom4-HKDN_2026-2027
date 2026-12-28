@@ -132,18 +132,18 @@ Thực nghiệm bổ sung ngày `2026-12-25` trên dữ liệu Beijing Replay **
   - **Q1 2016:** Model tốt giữ an toàn tuyệt đối (**`0/3` báo nhầm**).
   - **Q4 2016:** Model tốt bị **rollback nhầm `3/3`** ở cả đầu tháng 11 (`55h / 79h / 127h`, `Bake 54h`) lẫn đỉnh khói mù tháng 12 (`18h / 42h / 90h`, `Bake 17h`).
 - **Nguyên nhân gốc rễ:** **Không phải do ngưỡng MAE `22.55`** (MAE của Control ở Q4 chỉ đạt `≤ 18.29` ở T11 và `≤ 13.47` ở T12), mà do **ngưỡng tuyệt đối cố định `|Rolling 24h Bias| > 8.00 µg/m³`**. Trong mùa khói mù Q4, PM2.5 tăng dốc liên tục suốt nhiều giờ khiến dự báo 1h-ahead bị trễ pha về một phía, đẩy `|Rolling 24h Bias|` tự nhiên vượt `8.00` (`8.17` và `11.17 µg/m³`).
-- **Giải pháp đề xuất:** Chuyển luật Bias từ ngưỡng tuyệt đối cố định sang **so sánh trực tiếp `|Bias|` của `@champion` với `Persistence` trên cùng cửa sổ 24h** (chỉ rollback khi `|Bias_champion| > |Bias_persistence| + 8.00 µg/m³` trong `≥ 3h` liên tiếp). Cách này khớp với Tier 1 Persistence Gate của toàn dự án, tận dụng `pm25_lag_1h` có sẵn (không tốn thêm CPU), triệt tiêu đúng trễ pha mùa khói mù Q4 mà vẫn bắt nhạy lỗi hệ thống ngay cả khi nền PM2.5 cao đi ngang.
+- **Giải pháp đề xuất:** Chuyển luật Bias từ ngưỡng tuyệt đối cố định sang **so sánh trực tiếp `|Bias|` của `@champion` với `Persistence` trên cùng cửa sổ 24h** (chỉ rollback khi `|Bias_champion| > |Bias_persistence| + 8.00 µg/m³` trong `≥ 3h` liên tiếp). Cách này khớp với Tier 1 Persistence Gate của toàn dự án, tận dụng cột `y_pred_persistence` sẵn có (không tốn thêm CPU), triệt tiêu đúng trễ pha mùa khói mù Q4 mà vẫn bắt nhạy lỗi hệ thống ngay cả khi nền PM2.5 cao đi ngang.
 
 ---
 
 ## 4. Kiểm chứng sau khi áp nguyên tắc tương đối theo Persistence cho Slow Path (`2026-12-27`)
 
-Đã triển khai bộ 3 luật Slow Path đối chiếu trực tiếp với `Persistence` trên cùng cửa sổ 24h trong `watchdog/evaluators.py` & `watchdog/models.py` (tận dụng cột `pm25_lag_1h` / `y_pred_persistence` sẵn có, 0 CPU thêm, giữ tương thích ngược khi thiếu cột baseline; biên đệm mặc định `persistence_margin_multiplier = 1.05`):
+Đã triển khai bộ 3 luật Slow Path đối chiếu trực tiếp với `Persistence` trên cùng cửa sổ 24h trong `watchdog/evaluators.py` & `watchdog/models.py` (chỉ đọc các cột Persistence tường minh như `y_pred_persistence` / `persistence_prediction` / `baseline_prediction` / `error_persistence` — cố ý loại trừ `pm25_lag_1h` để tránh nhầm mốc `t-1h` trễ 2h trong Feature Table `CONTRACTS.md §1.2`; 0 CPU thêm, giữ tương thích ngược khi thiếu cột baseline; biên đệm mặc định `persistence_margin_multiplier = 1.05`):
 - **Bias:** `|Rolling 24h Bias| > |Bias_persistence| + 8.00 µg/m³` (`≥ 3h` liên tiếp).
 - **RMSE:** `Rolling 24h RMSE > max(38.25, 1.05 * RMSE_persistence)` (`≥ 3h` liên tiếp).
 - **MAE:** `Rolling 24h MAE > max(22.55, 1.05 * MAE_persistence)` (`≥ 3h` liên tiếp).
 
-Kèm 21/21 unit tests PASS trong `tests/test_rollback_watchdog.py`, chạy lại trọn bộ **36 kịch bản replay** Q1 & Q4 (`0h / 24h / 72h`, log gốc tại `logs/watchdog_replay_q1_q4_relative_bias_rmse_evidence.txt`) và kiểm chứng trực tiếp trên **model LightGBM thật** (`BeijingTrainer`, cửa sổ train 365 ngày).
+Kèm 22/22 unit tests PASS trong `tests/test_rollback_watchdog.py`, chạy lại trọn bộ **36 kịch bản replay** Q1 & Q4 (`0h / 24h / 72h`, log gốc tại `logs/watchdog_replay_q1_q4_relative_bias_rmse_evidence.txt`) và kiểm chứng trực tiếp trên **model LightGBM thật** (`BeijingTrainer`, cửa sổ train 365 ngày).
 
 ### 4.1. Bảng đối chiếu Trước vs Sau khi áp Persistence-Relative Slow Path (`0h / 24h / 72h`)
 

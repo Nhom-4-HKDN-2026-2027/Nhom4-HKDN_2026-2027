@@ -527,14 +527,14 @@ def test_slow_path_relative_bias_prevents_q4_haze_false_rollback():
     rows = []
     for idx in range(30):
         actual = 100.0 + 11.0 * (idx + 1)
-        lag_1h = 100.0 + 11.0 * idx
+        pers_pred = 100.0 + 11.0 * idx
         rows.append(
             {
                 "station_id": "beijing_Aotizhongxin",
                 "event_time": (t0 + timedelta(hours=idx)).isoformat(),
                 "actual": actual,
-                "prediction": lag_1h,
-                "pm25_lag_1h": lag_1h,
+                "prediction": pers_pred,
+                "y_pred_persistence": pers_pred,
             }
         )
     res = evaluate_slow_path_df(pd.DataFrame(rows), cfg)
@@ -552,7 +552,7 @@ def test_slow_path_relative_bias_still_catches_systematic_degradation():
             "event_time": (t0 + timedelta(hours=idx)).isoformat(),
             "actual": 50.0,
             "prediction": 60.0,
-            "pm25_lag_1h": 50.0,
+            "y_pred_persistence": 50.0,
         }
         for idx in range(30)
     ]
@@ -564,14 +564,14 @@ def test_slow_path_relative_bias_still_catches_systematic_degradation():
     rows_haze_bad = []
     for idx in range(30):
         actual = 100.0 + 11.0 * (idx + 1)
-        lag_1h = 100.0 + 11.0 * idx
+        pers_pred = 100.0 + 11.0 * idx
         rows_haze_bad.append(
             {
                 "station_id": "beijing_Aotizhongxin",
                 "event_time": (t0 + timedelta(hours=idx)).isoformat(),
                 "actual": actual,
-                "prediction": lag_1h - 9.0,
-                "pm25_lag_1h": lag_1h,
+                "prediction": pers_pred - 9.0,
+                "y_pred_persistence": pers_pred,
             }
         )
     res_haze_bad = evaluate_slow_path_df(pd.DataFrame(rows_haze_bad), cfg)
@@ -588,15 +588,15 @@ def test_slow_path_relative_rmse_prevents_q4_smog_spike_false_rollback_and_catch
     for idx in range(30):
         # 2 giờ sốc +150/-150 trong cửa sổ 24h đẩy RMSE = 43.30 (> 38.25) nhưng MAE = 12.5 (< 22.55) và Bias = 0
         jump = 150.0 if idx % 24 == 5 else (-150.0 if idx % 24 == 6 else 0.0)
-        lag_1h = 100.0
-        actual = lag_1h + jump
+        pers_pred = 100.0
+        actual = pers_pred + jump
         rows_good.append(
             {
                 "station_id": "beijing_Aotizhongxin",
                 "event_time": (t0 + timedelta(hours=idx)).isoformat(),
                 "actual": actual,
-                "prediction": lag_1h,
-                "pm25_lag_1h": lag_1h,
+                "prediction": pers_pred,
+                "y_pred_persistence": pers_pred,
             }
         )
     res_good = evaluate_slow_path_df(pd.DataFrame(rows_good), cfg)
@@ -607,8 +607,10 @@ def test_slow_path_relative_rmse_prevents_q4_smog_spike_false_rollback_and_catch
     rows_bad = []
     for r in rows_good:
         bad_r = dict(r)
-        if r["actual"] != r["pm25_lag_1h"]:
-            bad_r["prediction"] = r["pm25_lag_1h"] - (r["actual"] - r["pm25_lag_1h"]) * 0.25
+        if r["actual"] != r["y_pred_persistence"]:
+            bad_r["prediction"] = (
+                r["y_pred_persistence"] - (r["actual"] - r["y_pred_persistence"]) * 0.25
+            )
         rows_bad.append(bad_r)
     res_bad = evaluate_slow_path_df(pd.DataFrame(rows_bad), cfg)
     assert res_bad.breached is True
@@ -626,7 +628,7 @@ def test_slow_path_relative_mae_prevents_extreme_smog_false_rollback_and_catches
             "event_time": (t0 + timedelta(hours=idx)).isoformat(),
             "actual": 100.0 + (30.0 if idx % 2 == 0 else -30.0),
             "prediction": 100.0,
-            "pm25_lag_1h": 100.0,
+            "y_pred_persistence": 100.0,
         }
         for idx in range(30)
     ]
@@ -657,3 +659,24 @@ def test_slow_path_relative_mae_prevents_extreme_smog_false_rollback_and_catches
     res_bad = evaluate_slow_path_df(pd.DataFrame(rows_bad), cfg)
     assert res_bad.breached is True
     assert any("MAE_persistence" in reason for reason in res_bad.reasons)
+
+
+def test_slow_path_ignores_pm25_lag_1h_feature_column_as_persistence():
+    # Trong Feature Table (CONTRACTS.md §1.2), pm25_lag_1h là giá trị ở t-1h (trễ 2h so với target_time=t+1h).
+    # Watchdog không được dùng pm25_lag_1h làm mốc Persistence kẻo bị đội trần sai số và bỏ lọt model hỏng.
+    cfg = SlowPathConfig(mae_threshold=22.55, rmse_threshold=38.25, abs_bias_threshold=8.0)
+    t0 = datetime(2016, 12, 16, 0, 0, 0, tzinfo=timezone.utc)
+    rows = [
+        {
+            "station_id": "beijing_Aotizhongxin",
+            "event_time": (t0 + timedelta(hours=idx)).isoformat(),
+            "actual": 100.0 + (35.0 if idx % 2 == 0 else -35.0),
+            "prediction": 100.0,
+            "pm25_lag_1h": 100.0,
+        }
+        for idx in range(30)
+    ]
+    res = evaluate_slow_path_df(pd.DataFrame(rows), cfg)
+    assert res.max_rolling_mae == pytest.approx(35.0)
+    assert res.breached is True
+    assert not any("MAE_persistence" in reason for reason in res.reasons)

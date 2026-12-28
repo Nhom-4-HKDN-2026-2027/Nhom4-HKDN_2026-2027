@@ -201,7 +201,8 @@ def resolve_slow_path_thresholds(
 
 
 def _attach_persistence_error(work: pd.DataFrame, true_col: str | None = None) -> pd.DataFrame:
-    # Tận dụng cột persistence/pm25_lag_1h có sẵn (không tốn thêm CPU) để tính bias baseline.
+    # Chỉ đọc các cột Persistence tường minh (không dùng 'pm25_lag_1h' vì trong Feature Table
+    # CONTRACTS.md §1.2 đó là mốc t-1h, tức trễ 2h so với target_time = t+1h).
     if "error_persistence" in work.columns:
         work["persistence_signed_error"] = pd.to_numeric(work["error_persistence"], errors="coerce")
         return work
@@ -220,7 +221,6 @@ def _attach_persistence_error(work: pd.DataFrame, true_col: str | None = None) -
         "y_pred_persistence",
         "persistence_prediction",
         "baseline_prediction",
-        "pm25_lag_1h",
     ):
         if pers_col in work.columns:
             work["persistence_signed_error"] = pd.to_numeric(

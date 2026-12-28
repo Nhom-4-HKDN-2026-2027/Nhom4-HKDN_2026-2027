@@ -111,7 +111,7 @@ def _build_predictions(
             "station_id": obs["station_id"],
             "event_time": obs["event_time"],
             "target_time": obs["event_time"] + pd.Timedelta(hours=1),
-            "pm25_lag_1h": obs["pm25_ug_m3"].astype(float),
+            "y_pred_persistence": obs["pm25_ug_m3"].astype(float),
             "predicted_pm25_ug_m3": (obs["pm25_ug_m3"].astype(float) * scale + bias).clip(
                 lower=0.0
             ),
