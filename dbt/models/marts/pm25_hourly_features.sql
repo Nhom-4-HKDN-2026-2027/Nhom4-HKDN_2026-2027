@@ -29,6 +29,19 @@
     'th': ref('th_holidays')
 } %}
 
+{% set include_cal_events = var('include_calendar_events', false) %}
+{% set cal_events_path = (var('calendar_events_path', 'seeds/calendar_events.csv') | string | trim) %}
+{% set cal_events_rel = none %}
+{% if execute and include_cal_events and cal_events_path == '' %}
+    {% set cal_events_rel = load_relation(adapter.Relation.create(database=target.database, schema=target.schema, identifier='calendar_events')) %}
+    {% if cal_events_rel is none %}
+        {{ exceptions.raise_compiler_error(
+            "include_calendar_events=true requires either vars.calendar_events_path (CSV or Parquet path) "
+            ~ "or a seeded 'calendar_events' table in DuckDB (run `dbt seed --select calendar_events`)."
+        ) }}
+    {% endif %}
+{% endif %}
+
 {% if execute and tz_override == '' %}
     {% set active_sources = resolve_active_city_sources() %}
     {% set static_cities = [] %}
@@ -135,37 +148,97 @@ time_features AS (
     FROM lag_features
 
 )
+{% if include_cal_events %},
+
+calendar_events_raw AS (
+
+    SELECT
+        TRY_CAST(date AS DATE) AS calendar_date,
+        CAST(TRIM(CAST(city AS VARCHAR)) AS VARCHAR) AS city,
+        LOWER(TRIM(CAST(type AS VARCHAR))) AS event_type,
+        NULLIF(TRIM(CAST(name AS VARCHAR)), '') AS event_name
+    {% if cal_events_path != '' %}
+        {% if '.parquet' in (cal_events_path | lower) %}
+    FROM read_parquet(
+        '{{ cal_events_path | replace("'", "''") }}',
+        hive_partitioning = false
+    )
+        {% else %}
+    FROM read_csv_auto(
+        '{{ cal_events_path | replace("'", "''") }}',
+        header = true,
+        all_varchar = true
+    )
+        {% endif %}
+    {% else %}
+    FROM {{ cal_events_rel }}
+    {% endif %}
+    WHERE TRY_CAST(date AS DATE) IS NOT NULL
+      AND NULLIF(TRIM(CAST(city AS VARCHAR)), '') IS NOT NULL
+
+),
+
+calendar_events_agg AS (
+
+    SELECT
+        calendar_date,
+        city,
+        BOOL_OR(event_type = 'holiday') AS calendar_is_holiday,
+        BOOL_OR(event_type IN ('event', 'weather_alert')) AS calendar_is_event,
+        ARG_MAX(
+            event_type,
+            CASE event_type
+                WHEN 'holiday' THEN 3
+                WHEN 'weather_alert' THEN 2
+                WHEN 'event' THEN 1
+                ELSE 0
+            END
+        ) AS calendar_event_type,
+        ARG_MAX(
+            event_name,
+            CASE event_type
+                WHEN 'holiday' THEN 3
+                WHEN 'weather_alert' THEN 2
+                WHEN 'event' THEN 1
+                ELSE 0
+            END
+        ) AS calendar_event_name
+    FROM calendar_events_raw
+    GROUP BY calendar_date, city
+
+)
+{% endif %}
 
 SELECT
-    city,
-    station_id,
-    event_time,
+    f.city,
+    f.station_id,
+    f.event_time,
 
-    pm25_ug_m3,
+    f.pm25_ug_m3,
 
-    pm25_lag_1h,
-    pm25_lag_3h,
-    pm25_lag_24h,
+    f.pm25_lag_1h,
+    f.pm25_lag_3h,
+    f.pm25_lag_24h,
 
-    pm25_rolling_mean_3h,
-    pm25_rolling_mean_24h,
+    f.pm25_rolling_mean_3h,
+    f.pm25_rolling_mean_24h,
 
-    temperature_c,
-    relative_humidity_pct,
-    wind_speed_m_s,
-    wind_direction_deg,
-    precipitation_mm,
+    f.temperature_c,
+    f.relative_humidity_pct,
+    f.wind_speed_m_s,
+    f.wind_direction_deg,
+    f.precipitation_mm,
 
-    CAST(EXTRACT(HOUR FROM local_event_time) AS INTEGER)
+    CAST(EXTRACT(HOUR FROM f.local_event_time) AS INTEGER)
         AS hour,
 
-    CAST(EXTRACT(ISODOW FROM local_event_time) - 1 AS INTEGER)
+    CAST(EXTRACT(ISODOW FROM f.local_event_time) - 1 AS INTEGER)
         AS weekday,
 
-    CAST(EXTRACT(MONTH FROM local_event_time) AS INTEGER)
+    CAST(EXTRACT(MONTH FROM f.local_event_time) AS INTEGER)
         AS month,
 
-    EXTRACT(ISODOW FROM local_event_time) IN (6, 7)
+    EXTRACT(ISODOW FROM f.local_event_time) IN (6, 7)
         AS is_weekend,
 
     {% if cal_override != '' %}
@@ -195,5 +268,24 @@ SELECT
         ELSE FALSE
     END
     {% endif %} AS is_holiday
+    {% if include_cal_events %},
+
+    COALESCE(ce.calendar_is_holiday, FALSE)
+        AS calendar_is_holiday,
+
+    COALESCE(ce.calendar_is_event, FALSE)
+        AS calendar_is_event,
+
+    ce.calendar_event_type
+        AS calendar_event_type,
+
+    ce.calendar_event_name
+        AS calendar_event_name
+    {% endif %}
 
 FROM time_features AS f
+{% if include_cal_events %}
+LEFT JOIN calendar_events_agg AS ce
+    ON CAST(f.local_event_time AS DATE) = ce.calendar_date
+    AND f.city = ce.city
+{% endif %}

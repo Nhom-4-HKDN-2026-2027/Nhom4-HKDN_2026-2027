@@ -28,6 +28,12 @@ vars:
   include_vietnam: false
   export_features: true
 
+  # Optional calendar events enrichment (Giang's PR #99 7-column contract:
+  # date, city, type, name, source, source_url, fetched_at_utc).
+  # Off by default so the baseline 13-feature contract stays unchanged.
+  include_calendar_events: false
+  calendar_events_path: 'seeds/calendar_events.csv'
+
   # Shared multi-city source registry (used by models/staging/stg_city_pm25_weather.sql).
   # Add a new city here + its IANA timezone in city_timezones (or inline `timezone:`): no new SQL file needed.
   city_sources:

@@ -32,6 +32,17 @@ timezone logic by city name in SQL and **never silently fall back to UTC**:
   - `th` → `th_holidays` (Thailand / Chiang Mai, 2024–2026; excludes non-day-off traditional festivals such as Loy Krathong / Yi Peng where `is_day_off = FALSE`).
 - **Fallback for cities without a holiday table:** If a city is not mapped in `vars.city_holiday_calendars`
   (or `--vars '{"holiday_calendar": "none"}'` is passed), `is_holiday` defaults cleanly to **`FALSE`**.
+
+### Optional Unified Calendar Join (`include_calendar_events`, off by default)
+When `vars.include_calendar_events` is `false` (default), the output schema remains unchanged so
+the baseline 13-feature contract is unaffected. When enabled (`include_calendar_events: true`),
+`pm25_hourly_features` left-joins the unified 7-column calendar table (`date, city, type, name,
+source, source_url, fetched_at_utc`, defaulting to `vars.calendar_events_path: 'seeds/calendar_events.csv'`,
+supporting both CSV and Parquet) on `(CAST(local_event_time AS DATE), city)` and appends:
+- `calendar_is_holiday` (`BOOLEAN`, non-null): `TRUE` when `type = 'holiday'`, else `FALSE`.
+- `calendar_is_event` (`BOOLEAN`, non-null): `TRUE` when `type IN ('event', 'weather_alert')`, else `FALSE`.
+- `calendar_event_type` (`VARCHAR`, nullable): `'holiday'`, `'event'`, `'weather_alert'`, or `NULL`.
+- `calendar_event_name` (`VARCHAR`, nullable): short label from the calendar table, or `NULL`.
 {% enddocs %}
 
 {% docs is_holiday_column_doc %}

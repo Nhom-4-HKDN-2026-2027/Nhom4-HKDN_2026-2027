@@ -39,6 +39,8 @@ Timezones and holiday calendars are **configuration-driven** via `vars` in `dbt/
 | `holiday_calendar` | `''` | Explicit holiday calendar override (`'cn'`, `'vn'`, `'th'`, or `'none'`). Takes precedence over `city_holiday_calendars`. |
 | `city_holiday_calendars` | `Beijing: cn`, `Hanoi/HCMC: vn`, `ChiangMai: th` | Maps configured cities to their holiday seed (`cn_holidays`, `vn_holidays`, `th_holidays`). |
 | `export_features` | `true` | Controls the Parquet `COPY` `post_hook`. Set `false` in tests/dry-runs to skip exporting to MinIO. |
+| `include_calendar_events` | `false` | **Off by default.** Set `true` to left-join the unified 7-column calendar table (`calendar_events`) on `(local_date, city)` and append `calendar_is_holiday`, `calendar_is_event`, `calendar_event_type`, and `calendar_event_name`. |
+| `calendar_events_path` | `'seeds/calendar_events.csv'` | Path (CSV or Parquet, local or S3) to the unified 7-column calendar table used when `include_calendar_events: true`. Leave `''` to read the seeded `calendar_events` table from DuckDB. |
 
 ### Holiday Rule (`is_holiday`)
 1. `is_holiday = TRUE` **only** when the local calendar date (`CAST(local_event_time AS DATE)`)
@@ -70,6 +72,9 @@ dbt build --full-refresh --profiles-dir . --vars '{cities: [ChiangMai], chiangma
 # 4. Multi-city build in one run (Beijing + Chiang Mai through the same staging model)
 dbt build --full-refresh --profiles-dir . --vars '{cities: [Beijing, ChiangMai], export_features: false}'
 
-# 5. Generate dbt docs catalog
+# 5. Optional unified calendar join (holiday & event columns, off by default)
+dbt build --full-refresh --profiles-dir . --vars '{cities: [Beijing], include_calendar_events: true, calendar_events_path: seeds/calendar_events.csv, export_features: false}'
+
+# 6. Generate dbt docs catalog
 dbt docs generate --profiles-dir .
 ```

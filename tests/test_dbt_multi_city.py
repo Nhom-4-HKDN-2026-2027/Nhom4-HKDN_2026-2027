@@ -287,3 +287,137 @@ def test_explicit_local_timezone_override_allows_unconfigured_city(tmp_path: Pat
 
     # UTC+9 -> 00:00Z is 09:00 local, no Tokyo holiday table -> is_holiday=False
     assert rows == [(9, False), (10, False)]
+
+
+def test_calendar_events_join_off_by_default(tmp_path: Path):
+    parquet_path = _make_contract_parquet(
+        tmp_path / "chiangmai_default.parquet",
+        timestamps_utc=["2026-11-24T00:00:00Z", "2026-11-24T01:00:00Z"],
+        stations=("cm_1",),
+    )
+
+    res = _run_dbt(
+        tmp_path,
+        "build",
+        "--full-refresh",
+        vars_dict={
+            "cities": ["ChiangMai"],
+            "chiangmai_source_path": str(parquet_path),
+            "export_features": False,
+        },
+    )
+    assert res.returncode == 0, f"dbt build failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}"
+
+    with duckdb.connect(str(tmp_path / "test_multi_city.duckdb"), read_only=True) as con:
+        cols = [r[0] for r in con.execute("DESCRIBE pm25_hourly_features").fetchall()]
+
+    assert "calendar_is_holiday" not in cols
+    assert "calendar_is_event" not in cols
+    assert "calendar_event_type" not in cols
+    assert "calendar_event_name" not in cols
+
+
+def test_calendar_events_join_csv_adds_holiday_and_event_columns(tmp_path: Path):
+    # Beijing (UTC+8):
+    # - 2016-01-01T00:00:00Z -> 2016-01-01 08:00 local (holiday)
+    # - 2016-01-04T00:00:00Z -> 2016-01-04 08:00 local (normal day, no match)
+    # - 2016-01-05T00:00:00Z -> 2016-01-05 08:00 local (event)
+    # - 2016-01-06T00:00:00Z -> 2016-01-06 08:00 local (weather_alert)
+    bj_path = _make_contract_parquet(
+        tmp_path / "beijing_2016_cal.parquet",
+        timestamps_utc=[
+            "2016-01-01T00:00:00Z",
+            "2016-01-04T00:00:00Z",
+            "2016-01-05T00:00:00Z",
+            "2016-01-06T00:00:00Z",
+        ],
+        stations=("beijing_Aotizhongxin",),
+    )
+
+    cal_csv = tmp_path / "calendar_events_sample.csv"
+    cal_csv.write_text(
+        "date,city,type,name,source,source_url,fetched_at_utc\n"
+        "2016-01-01,Beijing,holiday,Tết Dương lịch,seed:cn_holidays,,\n"
+        "2016-01-05,Beijing,event,Beijing Marathon,rss:test,https://example.com/1,2016-01-05T01:00:00Z\n"
+        "2016-01-06,Beijing,weather_alert,Heavy Smog Red Alert,rss:test,https://example.com/2,2016-01-06T01:00:00Z\n",
+        encoding="utf-8",
+    )
+
+    res = _run_dbt(
+        tmp_path,
+        "build",
+        "--full-refresh",
+        vars_dict={
+            "cities": ["Beijing"],
+            "beijing_source_path": str(bj_path),
+            "include_calendar_events": True,
+            "calendar_events_path": str(cal_csv),
+            "export_features": False,
+        },
+    )
+    assert res.returncode == 0, f"dbt build failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}"
+
+    with duckdb.connect(str(tmp_path / "test_multi_city.duckdb"), read_only=True) as con:
+        rows = con.execute(
+            "SELECT CAST(event_time AT TIME ZONE 'Asia/Shanghai' AS DATE) AS d, "
+            "calendar_is_holiday, calendar_is_event, calendar_event_type, calendar_event_name "
+            "FROM pm25_hourly_features ORDER BY event_time"
+        ).fetchall()
+
+    assert len(rows) == 4
+    assert rows[0][1:] == (True, False, "holiday", "Tết Dương lịch")
+    assert rows[1][1:] == (False, False, None, None)
+    assert rows[2][1:] == (False, True, "event", "Beijing Marathon")
+    assert rows[3][1:] == (False, True, "weather_alert", "Heavy Smog Red Alert")
+
+
+def test_calendar_events_join_parquet_source(tmp_path: Path):
+    cm_path = _make_contract_parquet(
+        tmp_path / "chiangmai_cal.parquet",
+        timestamps_utc=[
+            # 2026-11-23T17:00:00Z -> 2026-11-24 00:00 Asia/Bangkok (event)
+            "2026-11-23T17:00:00Z",
+            "2026-11-24T17:00:00Z",
+        ],
+        stations=("cm_1",),
+    )
+
+    cal_parquet = tmp_path / "events.parquet"
+    pd.DataFrame(
+        [
+            {
+                "date": "2026-11-24",
+                "city": "ChiangMai",
+                "type": "event",
+                "name": "Yi Peng Lantern Festival",
+                "source": "rss:thailand",
+                "source_url": "https://example.com/yipeng",
+                "fetched_at_utc": "2026-11-24T00:00:00Z",
+            }
+        ]
+    ).to_parquet(cal_parquet, index=False)
+
+    res = _run_dbt(
+        tmp_path,
+        "build",
+        "--full-refresh",
+        vars_dict={
+            "cities": ["ChiangMai"],
+            "chiangmai_source_path": str(cm_path),
+            "include_calendar_events": True,
+            "calendar_events_path": str(cal_parquet),
+            "export_features": False,
+        },
+    )
+    assert res.returncode == 0, f"dbt build failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}"
+
+    with duckdb.connect(str(tmp_path / "test_multi_city.duckdb"), read_only=True) as con:
+        rows = con.execute(
+            "SELECT calendar_is_holiday, calendar_is_event, calendar_event_type, calendar_event_name "
+            "FROM pm25_hourly_features ORDER BY event_time"
+        ).fetchall()
+
+    assert rows == [
+        (False, True, "event", "Yi Peng Lantern Festival"),
+        (False, False, None, None),
+    ]
