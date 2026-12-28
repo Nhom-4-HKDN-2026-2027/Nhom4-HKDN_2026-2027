@@ -2,7 +2,7 @@
 
 - **Ngày thực nghiệm:** `2026-12-27`
 - **Nhánh:** `feat/validation-gate-n-weeks` (trên nền `origin/main` commit `f33ca87`)
-- **Log gốc:** [`logs/validation_gate_n_weeks_evidence.txt`](../logs/validation_gate_n_weeks_evidence.txt)
+- **Log gốc (local artifact, không commit do `.gitignore`):** `logs/validation_gate_n_weeks_evidence.txt`
 - **Unit tests:** `pytest tests/test_validation_gate_n_weeks.py` (**50 / 50 PASS**)
 - **Cấu hình chung:** `training_window_days = 365`, `validation_window_weeks ∈ {1, 2, 4}` (mặc định giữ nguyên `1 tuần = 7 ngày`), `min_training_samples = 720`, `min_validation_samples = 24`.
 
@@ -36,6 +36,8 @@
 | **`4 tuần` (28d)** | ~7,901 | 12 | 0 Accept / 12 Reject | `10.9314` | `-0.0097` | `90.28s` | `+20.25s` (`+1.69s`/lần) | `5.6875s` (`0.474s`/lần) | **`+0.311s`** | Chặn `12/12` |
 
 > **Ghi chú đối chiếu với PR #88 (`sprint3-final`):** Trong bảng `sprint3-final`, ô `Q4 24h Error-threshold` có `11` lần retrain và `MAE = 10.9857` (lệch nhẹ so với `main` do PR #88 dùng file `CALIBRATION_FROZEN.json` riêng trên R2 và cờ `strict_initial_targets=True` chưa merge vào `main`). Khi tái lập trên `main` hiện tại bằng ngưỡng chuẩn từ validation tuần đầu (`9.3483`), cả 3 mức cổng `1 / 2 / 4` tuần đều từ chối `12/12` lần retrain và cho số đo chi phí CPU tăng thêm rất ổn định qua 12 lần chấm liên tiếp.
+>
+> **Vì sao `0 Accept` nhưng MAE giữa `1w / 2w / 4w` vẫn lệch nhẹ (`~0.002–0.016 µg/m³`)?** Trong `models/update_policies/replay.py` (`run_replay`), hàm `select_windows(initial_history, first_time, config)` dùng chung `config.validation_window_days` cho cả bước chia tập train / early-stopping của **model khởi tạo `v1`** đầu quý (`7d / 14d / 28d`). Vì vậy khi đổi cổng sang `2w` hoặc `4w`, chính model `v1` ban đầu đã được huấn luyện với ranh giới cắt train & early-stopping dịch lùi 1–3 tuần so với mốc `No update (1w)` — giải thích độ lệch nhẹ ở cả **Ô 2** (`10.9411` vs `10.9250` vs `10.9314`) lẫn **Ô 1 cổng `4w`** (`9.1120` vs `9.1098`, `0 Accept`).
 
 ---
 
@@ -50,4 +52,4 @@
 ---
 
 ## 3. Liên kết sang bảng Watchdog Q4 & `+5 µg/m³`
-- Xem bảng so sánh trực tiếp Watchdog **Q1 vs Q4 2016 (`0h / 24h / 72h`)** và kiểm tra độ nhạy **`+5 µg/m³`** tại [`docs/report_watchdog_evidence.md`](./report_watchdog_evidence.md#3-mở-rộng-kiểm-chứng-q4-2016-mùa-khói-mù--độ-nhạy-5-µgm³--so-sánh-q1-vs-q4-2016).
+- Xem bảng so sánh trực tiếp Watchdog **Q1 vs Q4 2016 (`0h / 24h / 72h`)** và kiểm tra độ nhạy **`+5 µg/m³`** tại [`docs/report_watchdog_evidence.md`](./report_watchdog_evidence.md) *(mục 3 & 4 được cập nhật trong nhánh `fix/watchdog-q4-relative-bias`)*.
