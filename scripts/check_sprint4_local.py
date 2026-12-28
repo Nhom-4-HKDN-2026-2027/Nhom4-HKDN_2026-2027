@@ -24,13 +24,25 @@ def api(path, body=None):
 
 
 def query(target):
-    now = int(time.time() * 1000)
-    result = api("ds/query", {"from": str(now - 600000), "to": str(now), "queries": [target]})[
-        "results"
-    ]["A"]
-    if result.get("error") or not result.get("frames"):
-        raise RuntimeError(str(result)[:500])
-    return result["frames"]
+    deadline = time.monotonic() + 45
+    while True:
+        now = int(time.time() * 1000)
+        result = api("ds/query", {"from": str(now - 600000), "to": str(now), "queries": [target]})[
+            "results"
+        ]["A"]
+        if result.get("error"):
+            raise RuntimeError(str(result)[:500])
+        frames = result.get("frames", [])
+        if frames and all(
+            f.get("schema", {}).get("fields")
+            and f.get("data", {}).get("values")
+            and all(f["data"]["values"])
+            for f in frames
+        ):
+            return frames
+        if "expr" not in target or time.monotonic() >= deadline:
+            raise RuntimeError(f"No Grafana data for {target.get('expr', 'SQL query')}")
+        time.sleep(3)
 
 
 def panels(uid):

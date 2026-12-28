@@ -193,3 +193,68 @@ def test_sample_against_independent_join(tmp_path):
     result = check_sample(tmp_path)
     assert len(result) == 47
     assert sum(v for k, v in result.items() if k[0] == "matched_hours") == 791
+
+
+def test_hourly_ingest_backfill_and_correction(tmp_path, feed):
+    from ingest.live_vietnam_client import StationTarget
+    from ingest.live_vietnam_storage import build_live_hourly_batch, write_idempotent_partitions
+
+    station = StationTarget("Hanoi", "HN", "test", 1001, 21.0, 105.0)
+    feed.accept(prediction_event(capture()))
+    reader = VietnamPartitions(tmp_path, feed)
+    start = pd.Timestamp(T)
+    wx = pd.DataFrame([observation()]).drop(columns="pm25_ug_m3")
+    wx["event_time"] = start
+
+    def cycle(value):
+        pm = wx[["station_id", "event_time"]].assign(pm25_ug_m3=value)
+        batch = build_live_hourly_batch(
+            [station], [pm], [wx], window_start=start, window_end=start + pd.Timedelta(hours=1)
+        )
+        write_idempotent_partitions(batch, tmp_path)
+        reader.poll()
+
+    cycle(float("nan"))
+    assert feed.ingest == {"openmeteo": HOUR}
+    assert not feed.stats
+    cycle(20.0)
+    cycle(20.0)
+    cycle(float("nan"))
+    assert feed.stats == {"HN": (1, 2, 4)}
+    assert feed.ingest["openaq"] == HOUR
+    cycle(21.0)
+    assert feed.stats == {"HN": (1, 3, 5)}
+
+
+def test_default_live_root(tmp_path, monkeypatch):
+    from scripts import export_sprint4_live as live
+
+    monkeypatch.setattr(live, "DEFAULT_OUTPUT_DIR", tmp_path)
+    monkeypatch.setattr("sys.argv", ["export", "--partitions", "--sample"])
+    with pytest.raises(SystemExit) as exc:
+        live.main()
+    assert exc.value.code == 2
+
+
+def test_grafana_empty_frame_is_retryable(monkeypatch):
+    from scripts import check_sprint4_local as check
+
+    valid = {"schema": {"fields": [{}]}, "data": {"values": [[0]]}}
+    results = iter(
+        [{"frames": [{"schema": {"fields": []}}]}, {"frames": [valid]}, {"error": "bad query"}]
+    )
+    monkeypatch.setattr(check, "api", lambda *args: {"results": {"A": next(results)}})
+    monkeypatch.setattr(check.time, "sleep", lambda seconds: None)
+    assert check.query({"expr": "vn_pending_hours"}) == [valid]
+    with pytest.raises(RuntimeError, match="bad query"):
+        check.query({"expr": "invalid"})
+
+
+def test_grafana_wait_expires(monkeypatch):
+    from scripts import check_sprint4_local as check
+
+    ticks = iter([0, 46])
+    monkeypatch.setattr(check.time, "monotonic", lambda: next(ticks))
+    monkeypatch.setattr(check, "api", lambda *args: {"results": {"A": {"frames": []}}})
+    with pytest.raises(RuntimeError, match="No Grafana data"):
+        check.query({"expr": "vn_pending_hours"})

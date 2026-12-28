@@ -11,6 +11,7 @@ from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
 from opentelemetry.sdk.resources import Resource
 
+from ingest.live_vietnam_storage import DEFAULT_OUTPUT_DIR
 from scripts.export_workflow_metrics import JsonlTail, RollbackMonitor, WorkflowMonitor
 from scripts.sprint4_vietnam_source import VietnamPartitions
 
@@ -165,7 +166,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--feed", type=Path)
-    mode.add_argument("--partitions", type=Path, help="Vietnam live partition root")
+    mode.add_argument(
+        "--partitions",
+        type=Path,
+        nargs="?",
+        const=DEFAULT_OUTPUT_DIR,
+        help="Vietnam partition root (default: hourly ingest output directory)",
+    )
     parser.add_argument("--captures", type=Path, help="One request/response pair per JSONL line")
     parser.add_argument("--sample", action="store_true", help="Isolate historical partition replay")
     mode.add_argument("--demo", action="store_true")
@@ -174,6 +181,8 @@ def main():
     args = parser.parse_args()
     if (args.sample or args.captures) and not args.partitions:
         parser.error("--sample and --captures require --partitions")
+    if args.sample and args.partitions.resolve() == DEFAULT_OUTPUT_DIR.resolve():
+        parser.error("Use a separate sample directory outside the live ingest root")
     if args.partitions and not args.partitions.is_dir():
         parser.error("Partition root must be a directory")
     env = "demo" if args.demo else "sample" if args.sample else "live"

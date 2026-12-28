@@ -184,9 +184,14 @@ chạy lại lệnh và xem 15 phút gần nhất. Muốn so sánh theo thời g
 ### Đọc trực tiếp dữ liệu của Tường
 
 Adapter đọc `date=YYYY-MM-DD/data.parquet` trong thư mục gốc được chỉ định.
-Đã đối chiếu với hàm `write_idempotent_partitions` của nhánh
-`feat/live-vietnam-hourly-ingest` tại `5126c02`. Dùng cùng mẫu trong thư mục tạm,
-lần ghi xen kẽ một nửa số dòng cho 396 cặp, ghi đủ cho 791 cặp và ghi lại vẫn 791.
+Từ #93 (345e882), kiểm thử mẫu gọi trực tiếp write_idempotent_partitions
+trong thư mục tạm. Test tích hợp còn dùng build_live_hourly_batch để kiểm tra
+nhãn thiếu, đến muộn, ghi lặp và hiệu chỉnh. Với dữ liệu thật, chạy
+`python -m scripts.export_sprint4_live --partitions` để đọc DEFAULT_OUTPUT_DIR
+của ingest. Nếu job có --output-dir riêng, truyền đường dẫn sau --partitions.
+Thêm --captures để đối chiếu dự báo. Chế độ --sample cần thư mục riêng.
+Khi kiểm tra Grafana, mỗi truy vấn Prometheus chưa có dữ liệu được thử lại
+sau 3 giây trong tối đa 45 giây. Lỗi truy vấn và số liệu sai vẫn báo ngay.
 Không cần copy code ingest vào branch monitoring.
 
 ~~~powershell

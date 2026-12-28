@@ -4,7 +4,6 @@ import json
 import math
 import subprocess
 import sys
-import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -12,6 +11,7 @@ import pandas as pd
 from dotenv import load_dotenv
 
 from ingest.feature_contract import build_vietnam_features
+from ingest.live_vietnam_storage import write_idempotent_partitions
 from scripts.check_sprint4_local import panels, query
 from scripts.export_sprint4_live import StationFeed
 from scripts.sprint4_vietnam_source import VietnamPartitions
@@ -27,10 +27,7 @@ def prepare(root):
             for name in ("openaq_pm25", "openmeteo_weather")
         )
     )
-    for date, part in frame.groupby(frame.event_time.dt.strftime("%Y-%m-%d")):
-        day = root / f"date={date}"
-        day.mkdir()
-        part.to_parquet(day / "data.parquet", index=False, compression="snappy")
+    write_idempotent_partitions(frame, root)
     hour = pd.Timedelta(hours=1)
     pm = frame.set_index(["station_id", "event_time"]).pm25_ug_m3
     with (root / "captures.jsonl").open("w", encoding="utf8") as f:
@@ -152,5 +149,4 @@ if __name__ == "__main__":
             ],
             check=True,
         )
-        time.sleep(12)
         check_grafana(ref)
