@@ -198,7 +198,7 @@ Không cần copy code ingest vào branch monitoring.
 $partitions = 'data/raw/vietnam_live'
 # Chỉ kiểm tra freshness khi chưa có log dự báo
 python -m scripts.export_sprint4_live --partitions $partitions --once
-# Terminal 1 khi đã có dữ liệu giờ hiện tại và Serving thật đang chạy
+# Terminal 1 khi đã có dữ liệu giờ vừa kết thúc và Serving thật đang chạy
 python -m scripts.capture_sprint4_serving --partitions $partitions --captures logs/vietnam/predict-captures.jsonl --url http://127.0.0.1:8000/predict
 # Terminal 2 tại thư mục repo sau khi có capture đầu tiên
 $captures = 'logs/vietnam/predict-captures.jsonl'
@@ -208,10 +208,15 @@ python -m scripts.export_sprint4_live --partitions $partitions --captures $captu
 Chỉ dùng các lệnh trên cho dữ liệu thật. Thêm `--sample` khi thử bằng bản sao lịch sử.
 Không chạy hai exporter cùng nhãn môi trường trên cùng Collector. Chỉ dùng một
 luồng model và một tiến trình ghi cho mỗi file. Capture kiểm tra mỗi 30 giây
-(hoặc một lượt với --once), chỉ gửi PM2.5 của giờ UTC hiện tại. Lấy lag theo
+(hoặc một lượt với --once), chỉ gửi PM2.5 của giờ UTC vừa kết thúc. Lấy lag theo
 đúng trạm và giờ 1, 3, 24 giờ trước, dùng null nếu thiếu. Lịch theo giờ Việt Nam.
-Nếu ingest chỉ cung cấp giờ đã kết thúc, sẽ không tạo dự báo hồi tố. Khi API lỗi,
-thử lại trong cùng giờ. Khi khởi động lại, bỏ qua trạm–giờ đã ghi thành công.
+Ví dụ lúc 10:10, #93 loại mốc 10:00 khỏi dữ liệu đầu vào. Dùng quan trắc
+09:00–10:00 với timestamp 09:00 để ước tính PM2.5 của khoảng 10:00–11:00.
+Đây là ước tính trong giờ đang diễn ra, không phải dự báo trước đủ 60 phút.
+Lưu received_at theo UTC để biết lúc nhận kết quả. Không lùi về giờ cũ hơn
+nếu thiếu dữ liệu. Bỏ qua trạm đã có nhãn đích trong Parquet và loại phản hồi
+từ 11:00 trở đi. Khi API lỗi, thử lại trong cùng giờ. Khi khởi động lại,
+bỏ qua trạm–giờ đã ghi thành công.
 Capture lưu cặp request/response dưới dạng JSONL, không lưu HTTP headers.
 
 Để kiểm tra riêng bằng Serving cục bộ cấu hình môi trường sample, chạy

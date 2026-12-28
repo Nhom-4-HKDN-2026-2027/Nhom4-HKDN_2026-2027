@@ -1,6 +1,6 @@
 {
   "uid": "s4-vietnam",
-  "title": "Vietnam · Observations and workflow",
+  "title": "Vietnam · Live monitoring",
   "tags": [
     "sprint4"
   ],
@@ -45,12 +45,12 @@
     {
       "id": 1,
       "type": "timeseries",
-      "title": "Ingest age · $environment · alert above 2 h",
+      "title": "Độ trễ dữ liệu đầu vào  ·  Cảnh báo trên 2 giờ",
       "gridPos": {
-        "x": 0,
-        "y": 0,
+        "x": 12,
+        "y": 12,
         "w": 12,
-        "h": 9
+        "h": 8
       },
       "datasource": {
         "type": "prometheus",
@@ -62,7 +62,11 @@
           "custom": {
             "thresholdsStyle": {
               "mode": "line"
-            }
+            },
+            "lineWidth": 2,
+            "fillOpacity": 6,
+            "showPoints": "auto",
+            "pointSize": 5
           },
           "thresholds": {
             "mode": "absolute",
@@ -83,11 +87,15 @@
       "options": {
         "legend": {
           "showLegend": true,
-          "displayMode": "table",
           "placement": "bottom",
+          "displayMode": "list",
           "calcs": [
             "lastNotNull"
           ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
         }
       },
       "targets": [
@@ -104,13 +112,13 @@
     },
     {
       "id": 2,
-      "type": "timeseries",
-      "title": "Most recent matched forecast target · age",
+      "type": "stat",
+      "title": "Dự báo có nhãn gần nhất",
       "gridPos": {
-        "x": 12,
+        "x": 0,
         "y": 0,
-        "w": 12,
-        "h": 9
+        "w": 6,
+        "h": 4
       },
       "datasource": {
         "type": "prometheus",
@@ -119,21 +127,30 @@
       "fieldConfig": {
         "defaults": {
           "unit": "s",
-          "custom": {
-            "lineWidth": 2,
-            "showPoints": "auto"
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
           }
         },
         "overrides": []
       },
       "options": {
-        "legend": {
-          "showLegend": true,
-          "displayMode": "table",
-          "placement": "bottom",
+        "reduceOptions": {
+          "values": false,
           "calcs": [
             "lastNotNull"
-          ]
+          ],
+          "fields": ""
+        },
+        "orientation": "vertical",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "text": {
+          "valueSize": 32,
+          "titleSize": 12
         }
       },
       "targets": [
@@ -146,17 +163,18 @@
           "expr": "time() - vn_matched_target_seconds{environment=\"$environment\"}",
           "legendFormat": "{{station_id}}"
         }
-      ]
+      ],
+      "description": "Thời gian từ giờ đích gần nhất đã có nhãn tới hiện tại. Xem độ trễ nguồn ở biểu đồ bên dưới."
     },
     {
       "id": 3,
       "type": "timeseries",
-      "title": "Latest matched PM2.5 · $environment",
+      "title": "PM2.5  ·  Thực tế và dự báo gần nhất theo trạm",
       "gridPos": {
         "x": 0,
-        "y": 9,
-        "w": 12,
-        "h": 9
+        "y": 4,
+        "w": 24,
+        "h": 8
       },
       "datasource": {
         "type": "prometheus",
@@ -167,19 +185,83 @@
           "unit": "suffix:µg/m³",
           "custom": {
             "lineWidth": 2,
-            "showPoints": "auto"
+            "showPoints": "auto",
+            "fillOpacity": 6,
+            "pointSize": 5
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.* · model$/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "AI · ${__field.labels.station_id}"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.* · label$/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Thực tế · ${__field.labels.station_id}"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.* · persistence$/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Persistence (giờ trước) · ${__field.labels.station_id}"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
           "showLegend": true,
-          "displayMode": "table",
           "placement": "bottom",
+          "displayMode": "list",
           "calcs": [
             "lastNotNull"
           ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
         }
       },
       "targets": [
@@ -192,17 +274,18 @@
           "expr": "vn_matched_pm25{environment=\"$environment\"}",
           "legendFormat": "{{station_id}} · {{series}}"
         }
-      ]
+      ],
+      "description": "Giá trị tại mỗi lần xuất metric. Chỉ so sánh cùng trạm và giờ có nhãn. Persistence dùng giá trị quan trắc tại lúc dự báo."
     },
     {
       "id": 4,
       "type": "timeseries",
-      "title": "Paired MAE since feed start",
+      "title": "Sai số trung bình MAE  ·  Càng thấp càng tốt",
       "gridPos": {
-        "x": 12,
-        "y": 9,
+        "x": 0,
+        "y": 12,
         "w": 12,
-        "h": 9
+        "h": 8
       },
       "datasource": {
         "type": "prometheus",
@@ -213,19 +296,83 @@
           "unit": "suffix:µg/m³",
           "custom": {
             "lineWidth": 2,
-            "showPoints": "auto"
+            "showPoints": "auto",
+            "fillOpacity": 6,
+            "pointSize": 5
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.* · model$/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "AI · ${__field.labels.station_id}"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.* · label$/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Thực tế · ${__field.labels.station_id}"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.* · persistence$/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Persistence (giờ trước) · ${__field.labels.station_id}"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
           "showLegend": true,
-          "displayMode": "table",
           "placement": "bottom",
+          "displayMode": "list",
           "calcs": [
             "lastNotNull"
           ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
         }
       },
       "targets": [
@@ -238,17 +385,18 @@
           "expr": "vn_paired_mae{environment=\"$environment\"}",
           "legendFormat": "{{station_id}} · {{series}}"
         }
-      ]
+      ],
+      "description": "Giá trị tại mỗi lần xuất metric. Chỉ so sánh cùng trạm và giờ có nhãn. Persistence dùng giá trị quan trắc tại lúc dự báo."
     },
     {
       "id": 5,
-      "type": "timeseries",
-      "title": "Retraining attempts · cumulative",
+      "type": "stat",
+      "title": "MLOps  ·  Lượt huấn luyện lại",
       "gridPos": {
         "x": 0,
-        "y": 18,
-        "w": 12,
-        "h": 9
+        "y": 20,
+        "w": 8,
+        "h": 4
       },
       "datasource": {
         "type": "prometheus",
@@ -257,21 +405,30 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "custom": {
-            "lineWidth": 2,
-            "showPoints": "auto"
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
           }
         },
         "overrides": []
       },
       "options": {
-        "legend": {
-          "showLegend": true,
-          "displayMode": "table",
-          "placement": "bottom",
+        "reduceOptions": {
+          "values": false,
           "calcs": [
             "lastNotNull"
-          ]
+          ],
+          "fields": ""
+        },
+        "orientation": "vertical",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "text": {
+          "valueSize": 32,
+          "titleSize": 12
         }
       },
       "targets": [
@@ -284,17 +441,18 @@
           "expr": "model_retraining_runs_total{environment=\"$environment\"}",
           "legendFormat": "{{model_name}} · {{policy}} · {{status}} · {{trigger_type}}"
         }
-      ]
+      ],
+      "description": "Số liệu tích lũy. No data nghĩa là chưa nhận được metric của workflow trong khoảng thời gian đã chọn."
     },
     {
       "id": 6,
-      "type": "timeseries",
-      "title": "Workflow CPU · cumulative",
+      "type": "stat",
+      "title": "MLOps  ·  CPU toàn quy trình",
       "gridPos": {
-        "x": 12,
-        "y": 18,
-        "w": 12,
-        "h": 9
+        "x": 8,
+        "y": 20,
+        "w": 8,
+        "h": 4
       },
       "datasource": {
         "type": "prometheus",
@@ -303,21 +461,30 @@
       "fieldConfig": {
         "defaults": {
           "unit": "s",
-          "custom": {
-            "lineWidth": 2,
-            "showPoints": "auto"
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
           }
         },
         "overrides": []
       },
       "options": {
-        "legend": {
-          "showLegend": true,
-          "displayMode": "table",
-          "placement": "bottom",
+        "reduceOptions": {
+          "values": false,
           "calcs": [
             "lastNotNull"
-          ]
+          ],
+          "fields": ""
+        },
+        "orientation": "vertical",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "text": {
+          "valueSize": 32,
+          "titleSize": 12
         }
       },
       "targets": [
@@ -330,17 +497,18 @@
           "expr": "model_retrain_cpu_seconds_total{environment=\"$environment\"}",
           "legendFormat": "{{model_name}} · {{policy}}"
         }
-      ]
+      ],
+      "description": "Số liệu tích lũy. No data nghĩa là chưa nhận được metric của workflow trong khoảng thời gian đã chọn."
     },
     {
       "id": 7,
-      "type": "timeseries",
-      "title": "Committed rollbacks · cumulative",
+      "type": "stat",
+      "title": "MLOps  ·  Lần quay về model cũ",
       "gridPos": {
-        "x": 0,
-        "y": 27,
-        "w": 12,
-        "h": 9
+        "x": 16,
+        "y": 20,
+        "w": 8,
+        "h": 4
       },
       "datasource": {
         "type": "prometheus",
@@ -349,21 +517,30 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "custom": {
-            "lineWidth": 2,
-            "showPoints": "auto"
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
           }
         },
         "overrides": []
       },
       "options": {
-        "legend": {
-          "showLegend": true,
-          "displayMode": "table",
-          "placement": "bottom",
+        "reduceOptions": {
+          "values": false,
           "calcs": [
             "lastNotNull"
-          ]
+          ],
+          "fields": ""
+        },
+        "orientation": "vertical",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "text": {
+          "valueSize": 32,
+          "titleSize": 12
         }
       },
       "targets": [
@@ -376,17 +553,18 @@
           "expr": "model_rollback_total{environment=\"$environment\"}",
           "legendFormat": "{{model_name}} · {{policy}}"
         }
-      ]
+      ],
+      "description": "Số liệu tích lũy. No data nghĩa là chưa nhận được metric của workflow trong khoảng thời gian đã chọn."
     },
     {
       "id": 8,
-      "type": "timeseries",
-      "title": "Matched station-hours since feed start",
+      "type": "stat",
+      "title": "Dự báo đã đối chiếu",
       "gridPos": {
         "x": 12,
-        "y": 27,
-        "w": 12,
-        "h": 9
+        "y": 0,
+        "w": 6,
+        "h": 4
       },
       "datasource": {
         "type": "prometheus",
@@ -395,21 +573,30 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "custom": {
-            "lineWidth": 2,
-            "showPoints": "auto"
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
           }
         },
         "overrides": []
       },
       "options": {
-        "legend": {
-          "showLegend": true,
-          "displayMode": "table",
-          "placement": "bottom",
+        "reduceOptions": {
+          "values": false,
           "calcs": [
             "lastNotNull"
-          ]
+          ],
+          "fields": ""
+        },
+        "orientation": "vertical",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "text": {
+          "valueSize": 32,
+          "titleSize": 12
         }
       },
       "targets": [
@@ -426,13 +613,13 @@
     },
     {
       "id": 9,
-      "type": "timeseries",
-      "title": "Label coverage by station",
+      "type": "stat",
+      "title": "Tỷ lệ dự báo có nhãn",
       "gridPos": {
-        "x": 0,
-        "y": 36,
-        "w": 12,
-        "h": 9
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
       },
       "datasource": {
         "type": "prometheus",
@@ -441,23 +628,44 @@
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",
-          "custom": {
-            "lineWidth": 2,
-            "showPoints": "auto"
-          },
           "min": 0,
-          "max": 1
+          "max": 1,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "orange",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
         },
         "overrides": []
       },
       "options": {
-        "legend": {
-          "showLegend": true,
-          "displayMode": "table",
-          "placement": "bottom",
+        "reduceOptions": {
+          "values": false,
           "calcs": [
             "lastNotNull"
-          ]
+          ],
+          "fields": ""
+        },
+        "orientation": "vertical",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "text": {
+          "valueSize": 32,
+          "titleSize": 12
         }
       },
       "targets": [
@@ -475,13 +683,13 @@
     },
     {
       "id": 10,
-      "type": "timeseries",
-      "title": "Forecasts awaiting labels by station",
+      "type": "stat",
+      "title": "Dự báo đang chờ nhãn",
       "gridPos": {
-        "x": 12,
-        "y": 36,
-        "w": 12,
-        "h": 9
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
       },
       "datasource": {
         "type": "prometheus",
@@ -490,22 +698,31 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "custom": {
-            "lineWidth": 2,
-            "showPoints": "auto"
-          },
-          "min": 0
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          }
         },
         "overrides": []
       },
       "options": {
-        "legend": {
-          "showLegend": true,
-          "displayMode": "table",
-          "placement": "bottom",
+        "reduceOptions": {
+          "values": false,
           "calcs": [
             "lastNotNull"
-          ]
+          ],
+          "fields": ""
+        },
+        "orientation": "vertical",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "text": {
+          "valueSize": 32,
+          "titleSize": 12
         }
       },
       "targets": [

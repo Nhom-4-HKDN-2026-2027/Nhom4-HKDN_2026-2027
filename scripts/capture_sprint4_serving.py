@@ -18,9 +18,18 @@ from scripts.sprint4_vietnam_source import prediction_event
 HOUR = pd.Timedelta(hours=1)
 
 
+def utc_now():
+    return pd.Timestamp.now(tz="UTC")
+
+
+def closed_hour():
+    # OpenAQ timestamps mark the start of each hourly aggregate.
+    return utc_now().floor("h") - HOUR
+
+
 def read_window(root, hour):
     parts = []
-    for date in ((hour - 24 * HOUR).date(), hour.date()):
+    for date in dict.fromkeys(((hour - 24 * HOUR).date(), hour.date(), (hour + HOUR).date())):
         path = root / f"date={date}" / "data.parquet"
         if path.is_file():
             part = normalize_feature_table(pd.read_parquet(path))
@@ -88,12 +97,19 @@ class Capture:
 
     def run(self, frame, hour, *, replay=False, legacy=False):
         failures = 0
+        known = set(
+            frame.loc[frame.event_time.eq(hour + HOUR) & frame.pm25_ug_m3.notna(), "station_id"]
+        )
         for payload in requests_at(frame, hour):
             station = payload["features"][0]["station_id"]
             if (station, hour.timestamp()) in self.seen:
                 continue
-            if not replay and pd.Timestamp.now(tz="UTC").floor("h") != hour:
-                break
+            if not replay:
+                if closed_hour() != hour:
+                    return failures + 1
+                if station in known:
+                    logging.warning("Skipping %s: target already observed", station)
+                    continue
             if replay and legacy:
                 for key in ("hour", "month", "weekday"):
                     payload["features"][0][key] = float(payload["features"][0][key])
@@ -101,12 +117,16 @@ class Capture:
                 response = predict(self.url, payload)
                 record = dict(request=payload, response=response)
                 key = key_for(record)
+                if not replay:
+                    received = utc_now()
+                    if received.floor("h") != hour + HOUR:
+                        logging.warning("Target interval closed during request for %s", station)
+                        return failures + 1
+                    record["received_at"] = received.isoformat()
                 line = json.dumps(record, allow_nan=False)
             except (URLError, TimeoutError, ValueError, TypeError, AttributeError) as exc:
                 logging.warning("Forecast failed for %s at %s: %s", station, hour, exc)
                 failures += 1
-                continue
-            if not replay and pd.Timestamp.now(tz="UTC") >= hour + HOUR:
                 continue
             with self.path.open("a", encoding="utf8") as dst:
                 print(line, file=dst)
@@ -125,14 +145,14 @@ def main():
         parser.error("Missing partition directory")
     capture = Capture(args.captures, args.url)
     while True:
-        hour = pd.Timestamp.now(tz="UTC").floor("h")
+        hour = closed_hour()
         try:
             frame = read_window(args.partitions, hour)
             if (
                 frame is None
                 or not frame.loc[frame.event_time.eq(hour), "pm25_ug_m3"].notna().any()
             ):
-                raise ValueError("No current-hour PM2.5; waiting for ingest")
+                raise ValueError(f"No PM2.5 for last closed hour {hour}; waiting for ingest")
             failures = capture.run(frame, hour)
             if failures and args.once:
                 raise SystemExit("Failed forecasts; retry with the same capture file")
