@@ -1,9 +1,3 @@
-"""Compare the unchanged trainer with one extra holiday flag; local outputs only.
-
-Run with the repository's Python environment. See --help for required paths.
-No MLflow publishing, registry changes, or edits to the input/repository.
-"""
-
 import argparse
 import hashlib
 import importlib.metadata
