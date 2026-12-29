@@ -165,7 +165,7 @@ Chạy trong worktree sau khi bật stack. Lệnh thứ nhất chỉ dùng dữ 
 Lệnh thứ hai cần Grafana, Prometheus và OTel Collector local.
 
 ~~~powershell
-python -m pytest -q tests/test_sprint4_monitoring.py tests/test_sprint4_parquet.py
+python -m pytest -q tests/test_sprint4_monitoring.py tests/test_sprint4_parquet.py tests/test_sprint4_serving.py tests/test_sync_sprint4_vietnam.py
 python -m scripts.check_sprint4_parquet
 ~~~
 
@@ -176,7 +176,12 @@ Phép đối chiếu độc lập join theo giờ UTC thực tế, không lấy 
 khi chuỗi bị khuyết giờ. Dữ liệu gốc và file của nhóm được giữ nguyên.
 
 Kết quả mẫu đã kiểm tra gồm 815 quan trắc, 5 trạm, 791 cặp trạm–giờ đủ dữ liệu.
-Grafana trả đúng 47 chuỗi gồm 2 mốc ingest và 9 chuỗi mỗi trạm.
+Với 5 trạm có nhãn, bộ kiểm tra Grafana đối chiếu 51 giá trị. Ba giá trị
+về độ trễ gồm hai nguồn và nguồn chậm nhất. Tám giá trị còn lại được kiểm
+tra ở cả chế độ All và từng trạm (6 lựa chọn). Bộ lọc trạm không ảnh hưởng
+đến độ trễ nguồn hoặc số liệu workflow. All lấy trung bình PM2.5 gần nhất
+của từng trạm, có thể khác giờ đích. MAE được tính theo số cặp đã ghép,
+tỷ lệ có nhãn bằng tổng số cặp đã ghép chia tổng số dự báo.
 Mẫu cũ nên tuổi dữ liệu lớn là bình thường. Các quy tắc cảnh báo chỉ xét live.
 Chế độ chạy một lần xuất một lượt metric. Nếu mở lại sau khi metric hết hạn,
 chạy lại lệnh và xem 15 phút gần nhất. Muốn so sánh theo thời gian, dùng exporter liên tục.
@@ -193,6 +198,43 @@ Thêm --captures để đối chiếu dự báo. Chế độ --sample cần thư
 Khi kiểm tra Grafana, mỗi truy vấn Prometheus chưa có dữ liệu được thử lại
 sau 3 giây trong tối đa 45 giây. Lỗi truy vấn báo ngay. Khi chuyển mẫu, bộ kiểm tra cho phép tối đa 45 giây chờ thay số liệu cũ, sau đó báo sai lệch.
 Không cần copy code ingest vào branch monitoring.
+
+### Theo dõi tự động từ R2
+
+Khởi động stack Sprint 4 và kiểm tra Serving đã nạp model. Ví dụ dưới dùng
+Serving local cổng 18042. Đổi URL theo môi trường. Dùng cấu hình R2 chỉ đọc
+trong .env. Chạy duy nhất một tiến trình cho mỗi bộ dữ liệu và model.
+
+~~~powershell
+python -m scripts.export_sprint4_live --r2 ../s4-live-cache --serving-url http://127.0.0.1:18042/predict --poll-seconds 300
+~~~
+
+Lệnh này thay thế hai terminal capture và exporter thủ công. Không chạy đồng
+thời hai cách. Dùng thư mục trống riêng ngoài Git. Mỗi 5 phút, kiểm tra danh
+sách đối tượng và ETag. Khi khởi động hoặc khi danh sách thay đổi, đọc lại
+các cặp snapshot hoàn chỉnh qua #93 để cập nhật Parquet. Chi phí tải lại tăng
+theo lịch sử. Nếu mất kết nối, giữ cache và thử lại ở vòng sau. Chỉ gọi
+Serving với quan trắc giờ vừa kết thúc. Không dự báo bù giờ đã qua.
+
+Giữ live-captures.jsonl cùng cache để khôi phục khi khởi động lại. Khi nhãn
+tới, exporter ghép theo trạm và giờ đích, xuất metric live qua OTLP. Nếu
+thiếu đầu vào, chỉ cập nhật được độ trễ và các cặp đã có. Không dùng dữ liệu
+phát lại để lấp khoảng trống live. Workflow retraining và rollback vẫn cần
+nguồn log riêng. Thêm --once để kiểm tra một lượt (có thể ghi dự báo thật).
+Ctrl+C để dừng. Lệnh không tự khởi động lại sau khi tắt máy.
+
+### Đồng bộ thủ công
+
+For a read-only R2 refresh, set the shared S3 variables in the ignored
+.env and run the command below from the repository root. Use a separate
+empty cache. Repeat after a new ingest run. This downloads all complete
+snapshots and upserts daily partitions using #93. It does not run inference.
+Use this cache instead of data/raw/vietnam_live in both commands below.
+Keep historical replay captures separate from live captures.
+
+~~~powershell
+python -m scripts.sync_sprint4_vietnam --cache ../s4-vietnam-cache
+~~~
 
 ~~~powershell
 $partitions = 'data/raw/vietnam_live'

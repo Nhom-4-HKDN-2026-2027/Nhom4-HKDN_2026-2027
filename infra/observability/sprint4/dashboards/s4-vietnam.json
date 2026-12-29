@@ -37,7 +37,32 @@
             "text": "sample",
             "selected": false
           }
-        ]
+        ],
+        "label": "Môi trường"
+      },
+      {
+        "name": "station",
+        "label": "Trạm",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus-provisioned"
+        },
+        "definition": "label_values(vn_pending_hours{environment=\"$environment\"}, station_id)",
+        "query": {
+          "query": "label_values(vn_pending_hours{environment=\"$environment\"}, station_id)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": false,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": []
       }
     ]
   },
@@ -113,7 +138,7 @@
     {
       "id": 2,
       "type": "stat",
-      "title": "Dự báo có nhãn gần nhất",
+      "title": "Độ trễ nguồn chậm nhất",
       "gridPos": {
         "x": 0,
         "y": 0,
@@ -128,8 +153,21 @@
         "defaults": {
           "unit": "s",
           "color": {
-            "mode": "fixed",
-            "fixedColor": "blue"
+            "mode": "thresholds"
+          },
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 7200.001
+              }
+            ]
           }
         },
         "overrides": []
@@ -143,7 +181,7 @@
           "fields": ""
         },
         "orientation": "vertical",
-        "textMode": "value_and_name",
+        "textMode": "value",
         "colorMode": "background",
         "graphMode": "none",
         "justifyMode": "center",
@@ -160,16 +198,18 @@
             "type": "prometheus",
             "uid": "prometheus-provisioned"
           },
-          "expr": "time() - vn_matched_target_seconds{environment=\"$environment\"}",
-          "legendFormat": "{{station_id}}"
+          "expr": "max(time() - vn_last_ingest_timestamp_seconds{environment=\"$environment\"})",
+          "legendFormat": "Giá trị",
+          "instant": true,
+          "range": false
         }
       ],
-      "description": "Thời gian từ giờ đích gần nhất đã có nhãn tới hiện tại. Xem độ trễ nguồn ở biểu đồ bên dưới."
+      "description": "Tính trên các nguồn có dữ liệu, độc lập với bộ lọc trạm."
     },
     {
       "id": 3,
       "type": "timeseries",
-      "title": "PM2.5  ·  Thực tế và dự báo gần nhất theo trạm",
+      "title": "PM2.5 gần nhất  ·  Trung bình các trạm đã chọn",
       "gridPos": {
         "x": 0,
         "y": 4,
@@ -193,13 +233,13 @@
         "overrides": [
           {
             "matcher": {
-              "id": "byRegexp",
-              "options": "/.* · model$/"
+              "id": "byName",
+              "options": "model"
             },
             "properties": [
               {
                 "id": "displayName",
-                "value": "AI · ${__field.labels.station_id}"
+                "value": "AI"
               },
               {
                 "id": "color",
@@ -212,13 +252,13 @@
           },
           {
             "matcher": {
-              "id": "byRegexp",
-              "options": "/.* · label$/"
+              "id": "byName",
+              "options": "label"
             },
             "properties": [
               {
                 "id": "displayName",
-                "value": "Thực tế · ${__field.labels.station_id}"
+                "value": "Thực tế"
               },
               {
                 "id": "color",
@@ -231,13 +271,13 @@
           },
           {
             "matcher": {
-              "id": "byRegexp",
-              "options": "/.* · persistence$/"
+              "id": "byName",
+              "options": "persistence"
             },
             "properties": [
               {
                 "id": "displayName",
-                "value": "Persistence (giờ trước) · ${__field.labels.station_id}"
+                "value": "Persistence (giờ trước)"
               },
               {
                 "id": "color",
@@ -271,16 +311,16 @@
             "type": "prometheus",
             "uid": "prometheus-provisioned"
           },
-          "expr": "vn_matched_pm25{environment=\"$environment\"}",
-          "legendFormat": "{{station_id}} · {{series}}"
+          "expr": "avg by (series) (vn_matched_pm25{environment=\"$environment\",station_id=~\"${station:regex}\"})",
+          "legendFormat": "{{series}}"
         }
       ],
-      "description": "Giá trị tại mỗi lần xuất metric. Chỉ so sánh cùng trạm và giờ có nhãn. Persistence dùng giá trị quan trắc tại lúc dự báo."
+      "description": "Trung bình giá trị ghép nhãn gần nhất của mỗi trạm, có thể khác giờ đích."
     },
     {
       "id": 4,
       "type": "timeseries",
-      "title": "Sai số trung bình MAE  ·  Càng thấp càng tốt",
+      "title": "MAE theo số cặp đã khớp  ·  Càng thấp càng tốt",
       "gridPos": {
         "x": 0,
         "y": 12,
@@ -304,13 +344,13 @@
         "overrides": [
           {
             "matcher": {
-              "id": "byRegexp",
-              "options": "/.* · model$/"
+              "id": "byName",
+              "options": "model"
             },
             "properties": [
               {
                 "id": "displayName",
-                "value": "AI · ${__field.labels.station_id}"
+                "value": "AI"
               },
               {
                 "id": "color",
@@ -323,13 +363,13 @@
           },
           {
             "matcher": {
-              "id": "byRegexp",
-              "options": "/.* · label$/"
+              "id": "byName",
+              "options": "label"
             },
             "properties": [
               {
                 "id": "displayName",
-                "value": "Thực tế · ${__field.labels.station_id}"
+                "value": "Thực tế"
               },
               {
                 "id": "color",
@@ -342,13 +382,13 @@
           },
           {
             "matcher": {
-              "id": "byRegexp",
-              "options": "/.* · persistence$/"
+              "id": "byName",
+              "options": "persistence"
             },
             "properties": [
               {
                 "id": "displayName",
-                "value": "Persistence (giờ trước) · ${__field.labels.station_id}"
+                "value": "Persistence (giờ trước)"
               },
               {
                 "id": "color",
@@ -382,11 +422,11 @@
             "type": "prometheus",
             "uid": "prometheus-provisioned"
           },
-          "expr": "vn_paired_mae{environment=\"$environment\"}",
-          "legendFormat": "{{station_id}} · {{series}}"
+          "expr": "sum by (series) (vn_paired_mae{environment=\"$environment\",station_id=~\"${station:regex}\"} * on(station_id) group_left vn_matched_hours{environment=\"$environment\",station_id=~\"${station:regex}\"}) / scalar(sum(vn_matched_hours{environment=\"$environment\",station_id=~\"${station:regex}\"}))",
+          "legendFormat": "{{series}}"
         }
       ],
-      "description": "Giá trị tại mỗi lần xuất metric. Chỉ so sánh cùng trạm và giờ có nhãn. Persistence dùng giá trị quan trắc tại lúc dự báo."
+      "description": "MAE từng trạm được tính trọng số theo số dự báo đã đối chiếu."
     },
     {
       "id": 5,
@@ -408,7 +448,20 @@
           "color": {
             "mode": "fixed",
             "fixedColor": "blue"
-          }
+          },
+          "noValue": "Chưa có dữ liệu",
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Chưa có dữ liệu",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -422,12 +475,12 @@
         },
         "orientation": "vertical",
         "textMode": "value_and_name",
-        "colorMode": "background",
+        "colorMode": "value",
         "graphMode": "none",
         "justifyMode": "center",
         "wideLayout": false,
         "text": {
-          "valueSize": 32,
+          "valueSize": 24,
           "titleSize": 12
         }
       },
@@ -464,7 +517,20 @@
           "color": {
             "mode": "fixed",
             "fixedColor": "purple"
-          }
+          },
+          "noValue": "Chưa có dữ liệu",
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Chưa có dữ liệu",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -478,12 +544,12 @@
         },
         "orientation": "vertical",
         "textMode": "value_and_name",
-        "colorMode": "background",
+        "colorMode": "value",
         "graphMode": "none",
         "justifyMode": "center",
         "wideLayout": false,
         "text": {
-          "valueSize": 32,
+          "valueSize": 24,
           "titleSize": 12
         }
       },
@@ -520,7 +586,20 @@
           "color": {
             "mode": "fixed",
             "fixedColor": "orange"
-          }
+          },
+          "noValue": "Chưa có dữ liệu",
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Chưa có dữ liệu",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -534,12 +613,12 @@
         },
         "orientation": "vertical",
         "textMode": "value_and_name",
-        "colorMode": "background",
+        "colorMode": "value",
         "graphMode": "none",
         "justifyMode": "center",
         "wideLayout": false,
         "text": {
-          "valueSize": 32,
+          "valueSize": 24,
           "titleSize": 12
         }
       },
@@ -576,7 +655,8 @@
           "color": {
             "mode": "fixed",
             "fixedColor": "blue"
-          }
+          },
+          "decimals": 0
         },
         "overrides": []
       },
@@ -589,7 +669,7 @@
           "fields": ""
         },
         "orientation": "vertical",
-        "textMode": "value_and_name",
+        "textMode": "value",
         "colorMode": "background",
         "graphMode": "none",
         "justifyMode": "center",
@@ -606,8 +686,10 @@
             "type": "prometheus",
             "uid": "prometheus-provisioned"
           },
-          "expr": "vn_matched_hours{environment=\"$environment\"}",
-          "legendFormat": "{{station_id}}"
+          "expr": "(sum(vn_matched_hours{environment=\"$environment\",station_id=~\"${station:regex}\"}) or 0 * sum(vn_pending_hours{environment=\"$environment\",station_id=~\"${station:regex}\"}))",
+          "legendFormat": "Giá trị",
+          "instant": true,
+          "range": false
         }
       ]
     },
@@ -645,7 +727,8 @@
                 "value": 1
               }
             ]
-          }
+          },
+          "decimals": 2
         },
         "overrides": []
       },
@@ -658,7 +741,7 @@
           "fields": ""
         },
         "orientation": "vertical",
-        "textMode": "value_and_name",
+        "textMode": "value",
         "colorMode": "background",
         "graphMode": "none",
         "justifyMode": "center",
@@ -675,11 +758,13 @@
             "type": "prometheus",
             "uid": "prometheus-provisioned"
           },
-          "expr": "vn_label_coverage_ratio{environment=\"$environment\"}",
-          "legendFormat": "{{station_id}}"
+          "expr": "(sum(vn_matched_hours{environment=\"$environment\",station_id=~\"${station:regex}\"}) or 0 * sum(vn_pending_hours{environment=\"$environment\",station_id=~\"${station:regex}\"})) / ((sum(vn_matched_hours{environment=\"$environment\",station_id=~\"${station:regex}\"}) or 0 * sum(vn_pending_hours{environment=\"$environment\",station_id=~\"${station:regex}\"})) + sum(vn_pending_hours{environment=\"$environment\",station_id=~\"${station:regex}\"}))",
+          "legendFormat": "Giá trị",
+          "instant": true,
+          "range": false
         }
       ],
-      "description": "Matched forecasts divided by all unique forecasts since exporter start, including future targets."
+      "description": "Tổng số dự báo có nhãn chia tổng số dự báo của các trạm đã chọn."
     },
     {
       "id": 10,
@@ -702,7 +787,8 @@
           "color": {
             "mode": "fixed",
             "fixedColor": "purple"
-          }
+          },
+          "decimals": 0
         },
         "overrides": []
       },
@@ -715,7 +801,7 @@
           "fields": ""
         },
         "orientation": "vertical",
-        "textMode": "value_and_name",
+        "textMode": "value",
         "colorMode": "background",
         "graphMode": "none",
         "justifyMode": "center",
@@ -732,11 +818,13 @@
             "type": "prometheus",
             "uid": "prometheus-provisioned"
           },
-          "expr": "vn_pending_hours{environment=\"$environment\"}",
-          "legendFormat": "{{station_id}}"
+          "expr": "sum(vn_pending_hours{environment=\"$environment\",station_id=~\"${station:regex}\"})",
+          "legendFormat": "Giá trị",
+          "instant": true,
+          "range": false
         }
       ],
-      "description": "Unique station-hours with a prediction and no label yet, including future targets. Not a count of lost observations."
+      "description": "Số dự báo chưa có nhãn thực tế cùng trạm và giờ đích."
     }
   ]
 }

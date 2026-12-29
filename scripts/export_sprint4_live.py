@@ -1,6 +1,7 @@
 """Read normalized Vietnam station events and export paired OTLP gauges."""
 
 import argparse
+import logging
 import math
 import time
 from datetime import datetime
@@ -167,6 +168,11 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--feed", type=Path)
     mode.add_argument(
+        "--r2", type=Path, metavar="CACHE", help="Sync #93 and capture live forecasts"
+    )
+    parser.add_argument("--serving-url", default="http://127.0.0.1:8000/predict")
+    parser.add_argument("--poll-seconds", type=int, default=300)
+    mode.add_argument(
         "--partitions",
         type=Path,
         nargs="?",
@@ -179,6 +185,19 @@ def main():
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--endpoint", default="http://127.0.0.1:14317")
     args = parser.parse_args()
+    monitor = None
+    if args.r2:
+        from dotenv import load_dotenv
+
+        from scripts.sync_sprint4_vietnam import HourlyMonitor
+
+        if args.sample or args.captures or args.poll_seconds < 10:
+            parser.error("--r2 uses dedicated live captures and requires --poll-seconds >= 10")
+        logging.basicConfig(level=logging.INFO)
+        load_dotenv(Path(".env"))
+        monitor = HourlyMonitor(args.r2, args.serving_url, args.poll_seconds)
+        args.partitions = args.r2
+        args.captures = monitor.capture.path
     if (args.sample or args.captures) and not args.partitions:
         parser.error("--sample and --captures require --partitions")
     if args.sample and args.partitions.resolve() == DEFAULT_OUTPUT_DIR.resolve():
@@ -207,6 +226,7 @@ def main():
         else:
             tail = JsonlTail(args.feed, feed.accept)
         while True:
+            ok = monitor is None or monitor.tick()
             if not args.demo:
                 tail.poll()
             for name, value, labels in feed.snapshot():
@@ -215,6 +235,8 @@ def main():
                 gauges[name].set(value, {"environment": env, **labels})
             if args.once:
                 provider.force_flush()
+                if not ok:
+                    raise SystemExit("R2 or Serving failed. Check the monitoring log.")
                 break
             time.sleep(10 if args.partitions else 3)
     except KeyboardInterrupt:

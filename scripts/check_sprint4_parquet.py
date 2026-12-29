@@ -121,29 +121,63 @@ class SampleMismatch(ValueError):
 
 
 def check_grafana(reference):
-    result = {}
-    for panel in panels("s4-vietnam"):
-        target = panel["targets"][0]
-        expr = target["expr"].replace("$environment", "sample")
-        if "vn_" not in expr:
-            continue
-        metric = expr.split("{")[0].removeprefix("time() - ").removeprefix("vn_")
-        frames = query(
-            dict(target, expr=expr, instant=True, range=False, intervalMs=5000, maxDataPoints=120)
-        )
-        for frame in frames:
-            labels = frame["schema"]["fields"][-1]["labels"]
-            ts, value = (c[-1] for c in frame["data"]["values"])
-            if expr.startswith("time()"):
-                value = ts / 1000 - value
-            result[
-                metric, labels.get("source") or labels.get("station_id"), labels.get("series")
-            ] = value
+    """Check aggregate and station-level Grafana queries against paired observations."""
+    targets = {p["id"]: p["targets"][0] for p in panels("s4-vietnam")}
+    stations = sorted(st for metric, st, _ in reference if metric == "pending_hours")
+    result, expected_values = {}, {}
+    for selected in [".*", *stations]:
+        group = stations if selected == ".*" else [selected]
+        counts = {st: reference.get(("matched_hours", st, None), 0) for st in group}
+        matched = sum(counts.values())
+        pending = sum(reference["pending_hours", st, None] for st in group)
+        expected_values[selected, 8, None] = matched
+        expected_values[selected, 10, None] = pending
+        expected_values[selected, 9, None] = matched / (matched + pending)
+        if matched:
+            for series in ("label", "model", "persistence"):
+                points = [reference["matched_pm25", st, series] for st, n in counts.items() if n]
+                expected_values[selected, 3, series] = sum(points) / len(points)
+                if series != "label":
+                    expected_values[selected, 4, series] = (
+                        sum(
+                            reference["paired_mae", st, series] * n for st, n in counts.items() if n
+                        )
+                        / matched
+                    )
+        if selected == ".*":
+            times = {
+                st: v
+                for (metric, st, _), v in reference.items()
+                if metric == "last_ingest_timestamp_seconds"
+            }
+            expected_values[selected, 2, None] = min(times.values())
+            for source, ts in times.items():
+                expected_values[selected, 1, source] = ts
+        for panel in (1, 2, 3, 4, 8, 9, 10):
+            if (panel in (1, 2) and selected != ".*") or (panel in (3, 4) and not matched):
+                continue
+            target = targets[panel]
+            expr = (
+                target["expr"]
+                .replace("$environment", "sample")
+                .replace("${station:regex}", selected)
+            )
+            frames = query(
+                dict(
+                    target, expr=expr, instant=True, range=False, intervalMs=5000, maxDataPoints=120
+                )
+            )
+            for frame in frames:
+                labels = frame["schema"]["fields"][-1].get("labels", {})
+                ts, value = (c[-1] for c in frame["data"]["values"])
+                if panel in (1, 2):
+                    value = ts / 1000 - value
+                result[selected, panel, labels.get("source") or labels.get("series")] = value
     try:
-        compare(result, reference)
+        compare(result, expected_values)
     except ValueError as exc:
         raise SampleMismatch(str(exc)) from exc
-    print(f"Grafana sample: {len(result)} series match the source")
+    print(f"Grafana sample: {len(result)} values match across All and {len(stations)} stations")
 
 
 def check_serving(root, port, legacy=False):
