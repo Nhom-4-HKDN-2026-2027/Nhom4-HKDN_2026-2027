@@ -16,7 +16,8 @@ from mlflow.protos.databricks_pb2 import RESOURCE_DOES_NOT_EXIST
 from models.train import FEATURES, split_training_data
 from models.update_policies.adapters import StreamSample, to_training_example
 from models.update_policies.beijing import BeijingTrainer
-from models.update_policies.replay import ReplayConfig, select_windows
+from models.update_policies.policies import NoUpdatePolicy
+from models.update_policies.replay import ReplayConfig, run_replay, select_windows
 from retraining.cli import build_parser as build_retraining_parser
 from retraining.config import RetrainingConfig
 from retraining.evaluator import VerifyChampionEvaluator
@@ -627,3 +628,73 @@ def test_verify_champion_cli_and_input_validation_and_mlflow_not_found_compat():
         expected_validation_weeks=2,
     )
     assert bootstrap_res.passed is True
+
+
+# ---------------------------------------------------------------------------
+# 4. Fixed 1-week initial champion split across 1w / 2w / 4w validation gates
+# ---------------------------------------------------------------------------
+
+
+def test_replay_config_initial_validation_window_days_defaults_and_validation():
+    assert ReplayConfig().initial_validation_window_days == 7
+    assert ReplayConfig(validation_window_days=1).initial_validation_window_days == 1
+
+    for weeks in (1, 2, 4):
+        cfg = ReplayConfig(validation_window_weeks=weeks)
+        assert cfg.validation_window_days == weeks * 7
+        assert cfg.initial_validation_window_days == 7
+
+    custom = ReplayConfig(validation_window_weeks=4, initial_validation_window_days=14)
+    assert custom.initial_validation_window_days == 14
+
+    for bad_initial in (0, -7, True, 7.0):
+        with pytest.raises(ValueError, match="positive"):
+            ReplayConfig(validation_window_weeks=2, initial_validation_window_days=bad_initial)
+
+
+def test_run_replay_keeps_identical_initial_champion_across_n_week_gates():
+    """Sweeping validation_window_weeks in (1, 2, 4) must start from the exact same v1."""
+    start = datetime(2016, 1, 1, 0, 0, tzinfo=UTC)
+    delay_hours = 24
+    # 30 days initial history + 3 days stream
+    all_samples = _make_beijing_samples(
+        start=start,
+        hours=33 * 24,
+        label_delay_hours=delay_hours,
+    )
+    first_time = start + timedelta(days=30)
+    initial_history = tuple(
+        s for s in all_samples if s.forecast_at < first_time and s.label_available_at <= first_time
+    )
+    pending_history = tuple(
+        s for s in all_samples if s.forecast_at < first_time < s.label_available_at
+    )
+    stream = tuple(s for s in all_samples if s.forecast_at >= first_time)
+
+    results = {}
+    for weeks in (1, 2, 4):
+        cfg = ReplayConfig(
+            training_window_days=14,
+            validation_window_weeks=weeks,
+            min_training_samples=24,
+            min_validation_samples=24,
+            beijing_label_delay_hours=delay_hours,
+        )
+        results[weeks] = run_replay(
+            BeijingTrainer(),
+            NoUpdatePolicy(),
+            initial_history,
+            stream,
+            cfg,
+            pending_history=pending_history,
+        )
+
+    assert results[1].initial_fingerprint == results[2].initial_fingerprint
+    assert results[1].initial_fingerprint == results[4].initial_fingerprint
+    assert results[1].metrics["mae"] == results[2].metrics["mae"] == results[4].metrics["mae"]
+    assert [p.prediction for p in results[1].predictions] == [
+        p.prediction for p in results[2].predictions
+    ]
+    assert [p.prediction for p in results[1].predictions] == [
+        p.prediction for p in results[4].predictions
+    ]
