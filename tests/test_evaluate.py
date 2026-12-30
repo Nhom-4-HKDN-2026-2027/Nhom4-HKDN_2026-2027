@@ -175,3 +175,75 @@ def test_missing_error_threshold_policy_does_not_fail(tmp_path):
     assert "Error-threshold" not in set(loaded_runs["policy"])
     assert len(loaded_runs) == 12
     assert not loaded_pred.empty
+
+
+def test_elec2_loader_and_unified_pipeline(tmp_path):
+    """Elec2 loader maps all 5 policies and flows through calculate() + station/block bootstrap CI."""
+    meta = []
+    pred_rows = []
+    policy_specs = [
+        ("No update", "no-update", 0, 0, 0, 0.3, 0.0, 0.20),
+        ("Weekly", "weekly", 10, 4, 6, 0.3, 1.5, 0.15),
+        ("ADWIN 0.01", "adwin", 6, 3, 3, 0.3, 0.9, 0.14),
+        ("Hybrid", "hybrid", 14, 5, 9, 0.3, 2.0, 0.15),
+        ("Threshold 0.2", "thr02", 5, 2, 3, 0.3, 0.7, 0.16),
+    ]
+    n_samples = 60
+    for delay in evaluate.DELAYS:
+        for raw_policy, slug, att, acc, rej, init_cpu, ret_cpu, err_rate in policy_specs:
+            run_id = f"syn-elec2-d{delay}-{slug}"
+            meta.append(
+                {
+                    "run_id": run_id,
+                    "policy": raw_policy,
+                    "delay_hours": delay,
+                    "seed": 42,
+                    "attempts": att,
+                    "accepted": acc,
+                    "rejected": rej,
+                    "initial_cpu": init_cpu,
+                    "retraining_cpu": ret_cpu,
+                }
+            )
+            n_wrong = int(round(n_samples * err_rate))
+            for idx in range(n_samples):
+                actual = float(idx % 2)
+                pred_val = 1.0 - actual if idx < n_wrong else actual
+                prev_val = 1.0 - actual if idx < 20 else actual
+                pred_rows.append(
+                    {
+                        "run_id": run_id,
+                        "sample_id": 1000 + idx,
+                        "actual": actual,
+                        "prediction": pred_val,
+                        "previous_label": prev_val,
+                    }
+                )
+
+    (tmp_path / "run_metadata.json").write_text(
+        pd.Series(meta).to_json(orient="records"),
+        encoding="utf-8",
+    )
+    pd.DataFrame(pred_rows).to_csv(tmp_path / "development_predictions.csv", index=False)
+
+    pred, runs, cutoff = evaluate.load_elec2_inputs(tmp_path, block_size=10)
+    metrics, scored, _ = evaluate.calculate(pred, runs, cutoff)
+    station_df = evaluate.build_station_metrics(scored)
+    _, wilcoxon_df = evaluate.run_statistical_tests(
+        None,
+        station_df,
+        stat_unit="station",
+        n_resamples=500,
+        bootstrap_seed=42,
+        tiny_mae_threshold=0.01,
+    )
+
+    assert len(metrics) == 15
+    assert set(metrics["policy"]) == set(evaluate.POLICIES)
+    assert "accepted_count" in metrics.columns
+    d72 = metrics.loc[metrics["label_delay_hours"] == 72].set_index("policy")
+    assert d72.loc["Drift-triggered", "mae_gain_vs_no_update"] > 0.0
+    assert d72.loc["Drift-triggered", "mae_gain_per_cpu_second"] > 0.0
+    assert not wilcoxon_df.empty
+
+
