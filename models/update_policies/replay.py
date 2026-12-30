@@ -1,7 +1,7 @@
 """Chronological event replay and model state."""
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from math import fsum, isfinite
 from time import process_time
@@ -33,22 +33,52 @@ from models.update_policies.policies import (
     UpdateResult,
 )
 
+SUPPORTED_VALIDATION_WINDOW_WEEKS = (1, 2, 4)
+
 
 @dataclass(frozen=True, slots=True)
 class ReplayConfig:
     training_window_days: int = 90
-    validation_window_days: int = 7
+    validation_window_days: int | None = None
     min_training_samples: int = 720
     min_validation_samples: int = 24
     elec2_min_accuracy_gain: float = 0.0
     require_elec2_baseline: bool = True
     beijing_label_delay_hours: int = 0
     elec2_label_delay_hours: int | None = None
+    validation_window_weeks: int | None = None
+    initial_validation_window_days: int | None = None
 
     def __post_init__(self) -> None:
+        if self.validation_window_weeks is not None:
+            if (
+                type(self.validation_window_weeks) is not int
+                or self.validation_window_weeks not in SUPPORTED_VALIDATION_WINDOW_WEEKS
+            ):
+                raise ValueError("Unsupported validation window weeks; expected one of (1, 2, 4)")
+            derived_days = self.validation_window_weeks * 7
+            if self.validation_window_days is None:
+                object.__setattr__(self, "validation_window_days", derived_days)
+            elif (
+                type(self.validation_window_days) is not int
+                or self.validation_window_days != derived_days
+            ):
+                raise ValueError("Conflicting validation_window_weeks and validation_window_days")
+        elif self.validation_window_days is None:
+            object.__setattr__(self, "validation_window_days", 7)
+
+        if self.initial_validation_window_days is None:
+            # Keep the initial champion split fixed at 1 week (7d) when sweeping
+            # N-week validation gates so 1w / 2w / 4w start from the exact same v1.
+            default_initial_days = (
+                7 if self.validation_window_weeks is not None else self.validation_window_days
+            )
+            object.__setattr__(self, "initial_validation_window_days", default_initial_days)
+
         for value in (
             self.training_window_days,
             self.validation_window_days,
+            self.initial_validation_window_days,
             self.min_training_samples,
             self.min_validation_samples,
         ):
@@ -331,10 +361,19 @@ def run_replay(
     adapter.last_fit_cpu_seconds = None
 
     if getattr(adapter, "requires_validation", False):
+        initial_window_config = (
+            config
+            if config.initial_validation_window_days == config.validation_window_days
+            else replace(
+                config,
+                validation_window_days=config.initial_validation_window_days,
+                validation_window_weeks=None,
+            )
+        )
         initial_train, initial_validation = select_windows(
             initial_history,
             first_time,
-            config,
+            initial_window_config,
             time_axis="label_available_at",
         )
 
@@ -349,7 +388,7 @@ def run_replay(
             tuple(to_training_example(sample, first_time) for sample in initial_validation),
             decision_at=first_time,
             training_window_days=config.training_window_days,
-            validation_window_days=config.validation_window_days,
+            validation_window_days=initial_window_config.validation_window_days,
             min_training_samples=config.min_training_samples,
         )
 

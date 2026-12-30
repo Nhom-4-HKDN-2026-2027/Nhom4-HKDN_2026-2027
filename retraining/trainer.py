@@ -1,7 +1,7 @@
 """Trainer adapter connecting models/train.py to the retraining orchestrator."""
 
 import os
-from datetime import timedelta
+from datetime import timedelta, timezone
 from typing import Any, Callable, Mapping
 
 from retraining.config import RetrainingConfig
@@ -40,7 +40,8 @@ class TrainPyTrainer:
         effective_env = {**os.environ, **self.env}
         tracking_uri = self.tracking_uri or effective_env.get("MLFLOW_TRACKING_URI", "")
 
-        validation_end = (request.requested_at - timedelta(hours=config.label_delay_hours)).replace(
+        requested_at_utc = request.requested_at.astimezone(timezone.utc)
+        validation_end = (requested_at_utc - timedelta(hours=config.label_delay_hours)).replace(
             minute=0, second=0, microsecond=0
         )
         validation_start = validation_end - timedelta(days=config.validation_window_days)

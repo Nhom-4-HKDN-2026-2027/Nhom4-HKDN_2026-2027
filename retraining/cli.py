@@ -57,11 +57,19 @@ def build_parser() -> argparse.ArgumentParser:
         default=0,
         help="Label delay in hours (default: 0 for demo/replay)",
     )
-    parser.add_argument(
+    validation_group = parser.add_mutually_exclusive_group()
+    validation_group.add_argument(
+        "--validation-window-weeks",
+        type=int,
+        choices=[1, 2, 4],
+        default=None,
+        help="Validation window length in weeks (1, 2, or 4; default: 1 week / 7 days)",
+    )
+    validation_group.add_argument(
         "--validation-window-days",
         type=int,
-        default=7,
-        help="Validation window length in days (default: 7)",
+        default=None,
+        help="Validation window length in days (default: 7; mutually exclusive with --validation-window-weeks)",
     )
     parser.add_argument(
         "--training-window-days",
@@ -120,6 +128,7 @@ def main(argv: list[str] | None = None) -> int:
         model_alias=os.getenv("MODEL_ALIAS", "champion"),
         training_window_days=args.training_window_days,
         validation_window_days=args.validation_window_days,
+        validation_window_weeks=args.validation_window_weeks,
         label_delay_hours=args.label_delay_hours,
     )
 
