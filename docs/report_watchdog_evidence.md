@@ -108,7 +108,7 @@ Model tệ (+10 µg/m³)     |   72h | ROLLBACK   |                86h |        
 
 ## 3. Mở rộng kiểm chứng Q4 2016 (Mùa khói mù) & Độ nhạy `+5 µg/m³` — So sánh Q1 vs Q4 2016
 
-Thực nghiệm bổ sung ngày `2026-12-25` trên dữ liệu Beijing Replay **Q4 2016** (`beijing_2016_q4_delay{0,24,72}h`, gồm 2 mốc deploy: đầu tháng 11 `2016-11-01T00:00:00Z` và đỉnh khói mù tháng 12 `2016-12-15T00:00:00Z`) cùng mức lệch nhỏ **`+5 µg/m³`** (`--max-hours 150`, log gốc tại `logs/watchdog_replay_q4_bias5_evidence.txt`).
+Thực nghiệm bổ sung ngày `2026-12-25` trên dữ liệu Beijing Replay **Q4 2016** (`beijing_2016_q4_delay{0,24,72}h`, gồm 2 mốc deploy: đầu tháng 11 `2016-11-01T00:00:00Z` và đỉnh khói mù tháng 12 `2016-12-15T00:00:00Z`) cùng mức lệch nhỏ **`+5 µg/m³`** (`--max-hours 150`, log gốc trên R2: `s3://nhom4-data/reports/watchdog/v1/watchdog_replay_q4_bias5_evidence.txt`, SHA-256 `93de0fdb640afa5c...`).
 
 ### 3.1. Bảng so sánh trực tiếp Q1 2016 vs Q4 2016 (`0h / 24h / 72h`)
 
@@ -143,7 +143,7 @@ Thực nghiệm bổ sung ngày `2026-12-25` trên dữ liệu Beijing Replay **
 - **RMSE:** `Rolling 24h RMSE > max(38.25, 1.05 * RMSE_persistence)` (`≥ 3h` liên tiếp).
 - **MAE:** `Rolling 24h MAE > max(22.55, 1.05 * MAE_persistence)` (`≥ 3h` liên tiếp).
 
-Kèm 22/22 unit tests PASS trong `tests/test_rollback_watchdog.py`, chạy lại trọn bộ **36 kịch bản replay** Q1 & Q4 (`0h / 24h / 72h`, log gốc tại `logs/watchdog_replay_q1_q4_relative_bias_rmse_evidence.txt`) và kiểm chứng trực tiếp trên **model LightGBM thật** (`BeijingTrainer`, cửa sổ train 365 ngày).
+Kèm 22/22 unit tests PASS trong `tests/test_rollback_watchdog.py`, chạy lại trọn bộ **36 kịch bản replay** Q1 & Q4 (`0h / 24h / 72h`, log gốc trên R2: `s3://nhom4-data/reports/watchdog/v1/watchdog_replay_q1_q4_relative_bias_rmse_evidence.txt`, SHA-256 `7b9eba8c5b8cdded...`) và kiểm chứng trực tiếp trên **model LightGBM thật** (`BeijingTrainer`, cửa sổ train 365 ngày).
 
 ### 4.1. Bảng đối chiếu Trước vs Sau khi áp Persistence-Relative Slow Path (`0h / 24h / 72h`)
 
@@ -170,5 +170,21 @@ Kèm 22/22 unit tests PASS trong `tests/test_rollback_watchdog.py`, chạy lại
 ### 4.3. Kết luận & Kiến trúc phòng vệ 2 lớp
 - **Kết quả:** Đạt **`0 / 9` báo nhầm** trên toàn bộ replay Q1 + Q4 và **`0 / 3` báo nhầm trên LightGBM thật** (kể cả đỉnh khói mù đỏ `15/12`), đồng thời giữ **`9 / 9` rollback** cho `+10 / +25 µg/m³` và **`12 / 12` trạm** phát drift suốt Q4.
 - **Phối hợp 2 lớp chống rủi ro:** Lớp **Validation Gate 2–4 tuần** chặn model yếu hơn `v1` hoặc lệch nhẹ `≤ +5 µg/m³` từ trước khi deploy; lớp **Watchdog (`1.05×` Persistence + sàn PR #40)** làm lưới an toàn cuối cùng (0 CPU thêm, không tăng độ trễ Fast Path).
+
+### 4.4. Giới hạn đã biết (Known Limitations)
+- **Lỗi lệch nhỏ `+5 µg/m³` không kích hoạt tự quay về (`ROLLBACK`) trong Bake Window `72h` đầu:** Do sàn ngưỡng độ lệch tương đối `|Bias_champion| > |Bias_persistence| + 8.00 µg/m³` được giữ để loại bỏ hoàn toàn báo nhầm trong mùa khói mù Q4 (`0 / 9` replay, `0 / 3` LightGBM), mức lệch nhỏ `+5 µg/m³` không vượt ngưỡng trong 72h đầu mà chỉ phát `EMIT_DRIFT_EVENT` ở ngoài Bake Window (`78–150h`). Ranh giới phát hiện rollback an toàn của Watchdog nằm giữa `+5` và `+10 µg/m³`; các model lệch nhẹ `≤ +5 µg/m³` được kiểm soát ở lớp **Validation Gate `4 tuần`** (PR `#101`) trước khi promote lên `@champion`.
+
+### 4.5. Log kiểm chứng trên Cloudflare R2 (`nhom4-data`)
+
+| Tập log | R2 Object Key (`s3://nhom4-data/...`) | Dung lượng | SHA-256 |
+| :--- | :--- | :---: | :--- |
+| **36 kịch bản Q1 & Q4 (trước/sau sửa 3 luật)** | `reports/watchdog/v1/watchdog_replay_q1_q4_relative_bias_rmse_evidence.txt` | `4,875 bytes` | `7b9eba8c5b8cdded10171ceea9b1f984bdda967a62b910c0e4a595f093b72db0` |
+| **Replay chi tiết Q4 & độ nhạy `+5 µg/m³` (trước sửa)** | `reports/watchdog/v1/watchdog_replay_q4_bias5_evidence.txt` | `161,426 bytes` | `93de0fdb640afa5c90e1fe3c6a7183afe2237f893ac2f2cbb4429dbab9b88072` |
+
+Lệnh tải đối chiếu:
+```bash
+python scripts/shared_data.py pull reports/watchdog/v1/watchdog_replay_q1_q4_relative_bias_rmse_evidence.txt logs/watchdog_replay_q1_q4_relative_bias_rmse_evidence.txt
+python scripts/shared_data.py pull reports/watchdog/v1/watchdog_replay_q4_bias5_evidence.txt logs/watchdog_replay_q4_bias5_evidence.txt
+```
 
 ---
