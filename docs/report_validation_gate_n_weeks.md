@@ -51,13 +51,16 @@
 
 ---
 
-## 2. Tổng kết đánh đổi (Hiệu quả chặn vs Chi phí CPU tăng thêm)
+## 2. Tổng kết đánh đổi & Kết luận chính / phụ
 
 | Cấu hình cổng | Chi phí CPU bước chấm cổng tăng thêm / lần | Tổng Retrain CPU tăng thêm / lần (gồm chọn cửa sổ + fit + chấm) | Đánh giá |
 | :--- | :---: | :---: | :--- |
 | **`1 tuần` (mặc định)** | `0.00s` | `0.00s` | Nhanh nhất, nhưng dễ bị nhiễu theo tuần đơn lẻ (lọt lần nhận nhầm `Q1 72h` làm tệ `+0.0309` MAE). |
-| **`2 tuần`** | **`+0.06 – 0.11s`** / lần chấm | `+0.17 – 0.18s` / lần retrain | Tăng gấp đôi mẫu chấm (~4,000 mẫu), chi phí gần như không đáng kể; ở `Q1 72h` (cùng `v1` với `1w`) đưa MAE xuống `9.0908` (`-0.0189`), nhưng lưu ý candidate `v2` cũng đổi cửa sổ early-stopping 14 ngày. |
+| **`2 tuần`** | **`+0.06 – 0.11s`** / lần chấm | `+0.17 – 0.18s` / lần retrain | Tăng gấp đôi mẫu chấm (~4,000 mẫu), chi phí gần như không đáng kể; ở `Q1 72h` đạt `9.0908` (`-0.0189`), **chỉ ghi nhận như quan sát phụ** vì lẫn yếu tố early-stopping 14 ngày của `v2`. |
 | **`4 tuần`** | **`+0.11 – 0.28s`** / lần chấm | `+0.14 – 0.68s` / lần retrain | Tăng gấp 4 mẫu chấm (~8,000 mẫu); **chặn tuyệt đối 2/2 lần retrain** ở `Q1 72h` (`Δ MAE = 0.0000`, khớp hoàn toàn `No update`) và **12/12** ở `Q4 24h` với chi phí chấm cổng chỉ thêm `~0.28s`/lần. |
+
+- **Kết luận chính:** Khi bật cổng chấm **`4 tuần`**, hệ thống **chặn tuyệt đối ca nhận nhầm** ở `Q1 72h` (`0 Accept / 2 Reject`, giữ nguyên `MAE = 9.1098`, `Δ MAE = 0.0000`) và giữ `0/12` ở `Q4 24h`, với chi phí CPU tăng thêm ở bước chấm cổng rất nhỏ (**`+0.11 – 0.28s` / lần chấm**). Mã nguồn vẫn giữ mặc định **`1 tuần`** để đảm bảo tương thích ngược, cổng `2 / 4` tuần là tùy chọn opt-in.
+- **Quan sát phụ (không rút làm kết luận chính):** Kết quả ở cấu hình **`2 tuần`** (`Q1 72h`: `MAE = 9.0908`, `-0.0189` so với `No update`) **chỉ là kết quả phụ**, không dùng để khẳng định *"cổng 2 tuần tốt hơn"*. Lý do: dù model khởi tạo `v1` đầu quý đã được khóa cố định ở `1 tuần`, nhưng tại bước huấn luyện lại, candidate `v2` của cấu hình `2 tuần` cũng dùng cửa sổ `14 ngày` để dừng sớm (*early-stopping*) — nên mức giảm MAE này vẫn lẫn 2 yếu tố (cửa sổ early-stopping của `v2` và cửa sổ chấm cổng).
 
 ---
 
