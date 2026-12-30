@@ -245,5 +245,3 @@ def test_elec2_loader_and_unified_pipeline(tmp_path):
     assert d72.loc["Drift-triggered", "mae_gain_vs_no_update"] > 0.0
     assert d72.loc["Drift-triggered", "mae_gain_per_cpu_second"] > 0.0
     assert not wilcoxon_df.empty
-
-
