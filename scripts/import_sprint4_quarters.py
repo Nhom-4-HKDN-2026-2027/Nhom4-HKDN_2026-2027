@@ -29,7 +29,7 @@ def parse_table(text):
     rows = {}
     counts = {}
     baselines = {}
-    found = False
+    width = 0
     for line in text.splitlines():
         if not line.startswith("|"):
             if rows:
@@ -37,17 +37,17 @@ def parse_table(text):
             continue
         cells = [c.strip().strip("`") for c in line.strip("|").split("|")]
         if cells[:3] == ["Quarter", "Delay", "Policy"]:
-            if tuple(cells[:8]) != HEADER or cells[11:14] != [
-                "Retrains",
-                "Total CPU (s)",
-                "MAE gain / CPU (s)",
-            ]:
+            if (
+                tuple(cells[:8]) != HEADER
+                or cells[11:-2] not in (["Retrains"], ["Retrains", "Accepted"])
+                or cells[-2:] != ["Total CPU (s)", "MAE gain / CPU (s)"]
+            ):
                 raise ValueError("Unexpected #89 table columns")
-            found = True
+            width = len(cells)
             continue
-        if not found or cells[0].startswith((":", "-")):
+        if not width or cells[0].startswith((":", "-")):
             continue
-        if len(cells) != 14:
+        if len(cells) != width:
             raise ValueError("Malformed result row")
         q, delay, policy = cells[:3]
         if delay not in {"0h", "24h", "72h"}:
@@ -57,7 +57,9 @@ def parse_table(text):
         if cells[3] not in (str(n), f"{n:,}"):
             raise ValueError("Invalid sample count")
         mae, pers, gain, vs_no = map(float, cells[4:8])
-        runs, cpu = int(cells[11]), float(cells[12])
+        runs, cpu = int(cells[11]), float(cells[-2])
+        if width == 15 and not 0 <= int(cells[12]) <= runs:
+            raise ValueError(f"Invalid accepted count: {key}")
         if (
             key in rows
             or n <= 0
