@@ -22,12 +22,16 @@ from scipy.stats import friedmanchisquare, wilcoxon
 DELAYS = (0, 24, 72)
 SEEDS = (42,)
 
-POLICIES = (
+CORE_POLICIES = (
     "No update",
     "Weekly",
     "Drift-triggered",
     "Periodic + drift",
 )
+
+OPTIONAL_POLICIES = ("Error-threshold",)
+
+POLICIES = (*CORE_POLICIES, *OPTIONAL_POLICIES)
 
 PRED_COLS = {
     "run_id",
@@ -65,6 +69,26 @@ def parse_args(argv=None):
         "--results-csv",
         help="Run statistical tests using an existing scored_predictions.csv "
         "or station_metrics.csv.",
+    )
+
+    parser.add_argument(
+        "--elec2-dir",
+        help="Evaluate Elec2 delayed-label directory containing development_predictions.csv "
+        "and run_metadata.json using the unified evaluate.py pipeline.",
+    )
+
+    parser.add_argument(
+        "--elec2-block-size",
+        type=int,
+        default=336,
+        help="Contiguous sample block size for Elec2 block-level Friedman/Wilcoxon/bootstrap "
+        "(default: 336 = 7 days of 30-minute samples).",
+    )
+
+    parser.add_argument(
+        "--elec2-threshold-policy",
+        default="Threshold 0.2",
+        help="Which Elec2 error-threshold variant maps to 'Error-threshold' (default: 'Threshold 0.2').",
     )
 
     parser.add_argument(
@@ -120,11 +144,11 @@ def parse_args(argv=None):
 
     args = parser.parse_args(argv)
 
-    if args.results_csv:
+    if args.results_csv or args.elec2_dir:
         return args
 
     if not args.predictions or not args.runs:
-        parser.error("Provide both --predictions and --runs, or --results-csv.")
+        parser.error("Provide both --predictions and --runs, --elec2-dir, or --results-csv.")
 
     return args
 
@@ -303,7 +327,11 @@ def load_inputs(args):
         if not (check[f"{column}_pred"] == check[f"{column}_run"]).all():
             raise ValueError(f"Prediction/run metadata mismatch for {column}.")
 
-    expected = {(policy, delay, seed) for policy in POLICIES for delay in DELAYS for seed in SEEDS}
+    present_policies = [policy for policy in POLICIES if policy in set(runs["policy"])]
+    expected_policies = set(CORE_POLICIES) | set(present_policies)
+    expected = {
+        (policy, delay, seed) for policy in expected_policies for delay in DELAYS for seed in SEEDS
+    }
 
     actual = set(
         zip(
@@ -404,15 +432,18 @@ def calculate(
 
     metrics["persistence_rmse"] = np.sqrt(metrics.pop("persistence_mse"))
 
+    run_merge_cols = [
+        "run_id",
+        "retrain_count",
+        "initial_train_cpu_seconds",
+        "retrain_cpu_seconds",
+    ]
+    for opt_col in ("accepted_count", "rejected_count"):
+        if opt_col in runs.columns:
+            run_merge_cols.append(opt_col)
+
     metrics = metrics.merge(
-        runs[
-            [
-                "run_id",
-                "retrain_count",
-                "initial_train_cpu_seconds",
-                "retrain_cpu_seconds",
-            ]
-        ],
+        runs[run_merge_cols],
         on="run_id",
         validate="one_to_one",
     )
@@ -1055,6 +1086,103 @@ def run_stats_from_results_csv(
     return friedman_df, wilcoxon_df, vs_no_update_df
 
 
+def load_elec2_inputs(elec2_dir, *, block_size=336, threshold_policy="Threshold 0.2"):
+    """Load Elec2 delayed_7712 predictions + run_metadata.json into evaluate.py schema."""
+    elec2_path = Path(elec2_dir)
+    pred_path = elec2_path / "development_predictions.csv"
+    meta_path = elec2_path / "run_metadata.json"
+
+    if not pred_path.exists() or not meta_path.exists():
+        raise ValueError(
+            f"Elec2 directory must contain development_predictions.csv and run_metadata.json: {elec2_path}"
+        )
+
+    policy_map = {
+        "No update": "No update",
+        "Weekly": "Weekly",
+        "ADWIN 0.01": "Drift-triggered",
+        "Hybrid": "Periodic + drift",
+        threshold_policy: "Error-threshold",
+    }
+
+    metadata = json.loads(meta_path.read_text(encoding="utf-8"))
+    run_rows = []
+    selected_run_ids = {}
+    for entry in metadata:
+        raw_policy = str(entry.get("policy", "")).strip()
+        if raw_policy not in policy_map:
+            continue
+        mapped_policy = policy_map[raw_policy]
+        run_id = str(entry["run_id"]).strip()
+        selected_run_ids[run_id] = (
+            mapped_policy,
+            int(entry["delay_hours"]),
+            int(entry.get("seed", 42)),
+        )
+        run_rows.append(
+            {
+                "run_id": run_id,
+                "policy": mapped_policy,
+                "label_delay_hours": int(entry["delay_hours"]),
+                "seed": int(entry.get("seed", 42)),
+                "retrain_count": int(entry["attempts"]),
+                "accepted_count": int(entry["accepted"]),
+                "rejected_count": int(entry["rejected"]),
+                "initial_train_cpu_seconds": float(entry["initial_cpu"]),
+                "retrain_cpu_seconds": float(entry["retraining_cpu"]),
+            }
+        )
+
+    if not run_rows:
+        raise ValueError("No matching Elec2 policy runs found in run_metadata.json.")
+
+    runs = pd.DataFrame(run_rows)
+    raw_pred = pd.read_csv(pred_path)
+    require_columns(
+        raw_pred,
+        {"run_id", "sample_id", "actual", "prediction", "previous_label"},
+        str(pred_path),
+    )
+    raw_pred["run_id"] = raw_pred["run_id"].astype(str).str.strip()
+    raw_pred = raw_pred.loc[raw_pred["run_id"].isin(selected_run_ids)].copy()
+
+    raw_pred["policy"] = raw_pred["run_id"].map(lambda rid: selected_run_ids[rid][0])
+    raw_pred["label_delay_hours"] = raw_pred["run_id"].map(lambda rid: selected_run_ids[rid][1])
+    raw_pred["seed"] = raw_pred["run_id"].map(lambda rid: selected_run_ids[rid][2])
+
+    # Assign contiguous chronological blocks (e.g., 336 half-hour samples = 7 days)
+    unique_samples = sorted(raw_pred["sample_id"].unique().tolist())
+    sample_to_pos = {sid: idx for idx, sid in enumerate(unique_samples)}
+    positions = raw_pred["sample_id"].map(sample_to_pos)
+    block_ids = (positions // max(int(block_size), 1)).astype(int)
+
+    base_time = pd.Timestamp("2000-01-01T00:00:00Z")
+    forecast_times = base_time + pd.to_timedelta(positions * 30, unit="min")
+    label_times = forecast_times + pd.to_timedelta(raw_pred["label_delay_hours"], unit="h")
+    # Cutoff placed 72h after the last aligned Elec2 sample so all 7,712 pre-aligned samples pass
+    cutoff = forecast_times.max() + pd.Timedelta(hours=72)
+
+    pred = pd.DataFrame(
+        {
+            "run_id": raw_pred["run_id"],
+            "policy": raw_pred["policy"],
+            "label_delay_hours": raw_pred["label_delay_hours"].astype(int),
+            "seed": raw_pred["seed"].astype(int),
+            "prediction_id": [
+                f"elec2_blk_{blk:02d}|{int(sid)}"
+                for blk, sid in zip(block_ids, raw_pred["sample_id"], strict=True)
+            ],
+            "forecast_time": forecast_times,
+            "label_available_time": label_times,
+            "y_true": raw_pred["actual"].astype(float),
+            "y_pred": raw_pred["prediction"].astype(float),
+            "y_pred_persistence": raw_pred["previous_label"].astype(float),
+        }
+    )
+
+    return pred, runs, cutoff
+
+
 def main(argv=None):
     args = parse_args(argv)
 
@@ -1101,16 +1229,25 @@ def main(argv=None):
 
             return 0
 
-        cutoff = pd.to_datetime(
-            args.cutoff,
-            errors="coerce",
-            utc=True,
-        )
+        if args.elec2_dir:
+            pred, runs, cutoff = load_elec2_inputs(
+                args.elec2_dir,
+                block_size=args.elec2_block_size,
+                threshold_policy=args.elec2_threshold_policy,
+            )
+            if not args.window:
+                args.window = "elec2_delayed_7712"
+        else:
+            cutoff = pd.to_datetime(
+                args.cutoff,
+                errors="coerce",
+                utc=True,
+            )
 
-        if pd.isna(cutoff):
-            raise ValueError("Invalid --cutoff timestamp.")
+            if pd.isna(cutoff):
+                raise ValueError("Invalid --cutoff timestamp.")
 
-        pred, runs = load_inputs(args)
+            pred, runs = load_inputs(args)
 
         metrics, scored, latest_forecast = calculate(
             pred,
