@@ -28,6 +28,8 @@
 | Elec2 (`v1.1.0-rc.1`, **24h & 72h delayed**) | 0–1 Error (MAE) | **Periodic + drift** | 2 | 0.2042 | +0.1276 | +0.0162 | 58 | 24 | 8.02 | +0.0043 |
 | Elec2 (`v1.1.0-rc.1`, **24h & 72h delayed**) | 0–1 Error (MAE) | **Error-threshold** | 2 | 0.2098 | +0.1219 | +0.0105 | 21 | 13 | 3.20 | +0.0079 |
 
+> **Overall conclusion (Kết luận chung):** Across both datasets (Beijing PM2.5 and Elec2), **weekly scheduled retraining (`Weekly` and `Periodic + drift`) consumes the most CPU seconds without delivering a clear accuracy advantage** over `No update` or lighter triggered policies (`Drift-triggered` / `Error-threshold`). *(Note: Elec2 is re-scored from `v1.1.0-rc.1` artifacts rather than re-run with current code, which remains a caveat when comparing directly against Beijing PM2.5.)*
+
 ## 2. Elec2 Detailed Results (5 Policies × 3 Delays, 7,712 Common Samples, 23 Weekly Blocks)
 
 | Delay | Policy | Error (MAE) | Accuracy | Pers. Error | Gain vs. Pers. | Gain vs. No update | 95% Bootstrap CI (Policy − No update) | Wilcoxon p (Holm) | Retrains | Accepted | Total CPU (s) | MAE Gain / CPU (s) |
