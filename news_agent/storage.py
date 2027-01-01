@@ -39,7 +39,7 @@ def save_calendar_parquet(
     vietnam_time = latest_fetch.astimezone(ZoneInfo("Asia/Ho_Chi_Minh"))
 
     partition_date = vietnam_time.strftime("%Y-%m-%d")
-    filename_timestamp = latest_fetch.strftime("%Y%m%dT%H%M%S%fZ")
+    filename_timestamp = latest_fetch.strftime("%H%MZ")
 
     partition_dir = output_root / f"dt={partition_date}"
     partition_dir.mkdir(parents=True, exist_ok=True)
