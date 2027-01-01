@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+    <channel>
+        <title>Sample Vietnamese News Feed</title>
+        <item>
+            <title>Hà Nội cảnh báo mưa lớn trong ngày</title>
+            <description>Cơ quan chức năng cảnh báo mưa lớn tại Hà Nội.</description>
+            <link>https://example.com/hanoi-weather</link>
+            <pubDate>Thu, 01 Jan 2027 02:00:00 GMT</pubDate>
+        </item>
+        <item>
+            <title>TP.HCM tổ chức lễ hội âm nhạc</title>
+            <description>Sự kiện lễ hội âm nhạc diễn ra tại TP.HCM.</description>
+            <link>https://example.com/hcm-event</link>
+            <pubDate>Thu, 01 Jan 2027 03:00:00 GMT</pubDate>
+        </item>
+        <item>
+            <title>Hà Nội thông báo lịch nghỉ Tết Nguyên đán</title>
+            <description>Lịch nghỉ lễ được công bố tại Hà Nội.</description>
+            <link>https://example.com/hanoi-holiday</link>
+            <pubDate>Thu, 01 Jan 2027 04:00:00 GMT</pubDate>
+        </item>
+        <item>
+            <title>Tin kinh tế không liên quan</title>
+            <description>Thông tin kinh tế chung.</description>
+            <link>https://example.com/economy</link>
+            <pubDate>Thu, 01 Jan 2027 05:00:00 GMT</pubDate>
+        </item>
+    </channel>
+</rss>
