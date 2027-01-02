@@ -15,7 +15,11 @@ import pandas as pd
 from dotenv import load_dotenv
 from mlflow.tracking import MlflowClient
 
-from retraining.mlflow_errors import is_mlflow_not_found_error
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from retraining.mlflow_errors import is_mlflow_not_found_error  # noqa: E402
 
 REQUIRED_METRICS = ("mae", "rmse", "persistence_mae", "persistence_rmse")
 HANDOFF_ARTIFACT_DIR = "handoff"

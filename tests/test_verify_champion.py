@@ -725,3 +725,24 @@ def test_mlflow_resource_does_not_exist_allows_initial_bootstrap(tmp_path):
     assert result.passed is True
     assert result.promoted is True
     assert result.gate_failed is None
+
+
+def test_script_runs_directly_without_pythonpath():
+    """Chạy trực tiếp python scripts/verify_champion.py --help không cần PYTHONPATH=."""
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parent.parent / "scripts" / "verify_champion.py"
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    completed = subprocess.run(
+        [sys.executable, str(script), "--help"],
+        cwd=str(Path(__file__).resolve().parent.parent / "scripts"),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert "--require-same-week" in completed.stdout
