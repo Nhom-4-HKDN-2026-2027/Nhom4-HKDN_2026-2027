@@ -1,97 +1,78 @@
-# Sprint 3: offline policy history and AI cost dashboards
+# Sprint 3 dashboard data handoff
 
-This change splits the PostgreSQL history importers and two Grafana dashboards
-out of PR #66. PR #72 has already merged. It does not change training gates,
-shared initial training, the retraining CLI, dbt hooks, or onboarding status.
+This document covers the November 2015 RC2 dashboards and the January 2016 Policy Replay Comparison. Cloud credentials stay in local `.env` as `SHARED_S3_*`; do not copy them into commands, files or Git. The January file is a protocol-based reproduction, not the missing original export.
 
-## Setup
+## RC2 November 2015 — full package restore
 
-Run from the repository root. Add a private `REPLAY_DB_PASSWORD` to your local
-`.env`. Do not commit its value. Set `POSTGRES_DB` to the database used by your
-existing Compose stack (default `mlflow`). The policy importer creates the
-`grafana_monitor` login, sets this password and grants SELECT on policy history.
-Run it before the extended importer, which grants SELECT on extended history.
+Bucket: `nhom4-data`. Prefix: `reports/update_policies/v1.1.0-rc.2/`. The root manifest has 53 entries plus `SHA256SUMS`; manifest SHA256 is `27b22fc02dc4059ff0f63a0a1f0a4ab0f76c6e300ff71cbdf310372e8415100c`. There are 48 R2 objects and five Git payloads. All 54 files were restored to `models/reports/update_policies/v1.1.0-rc.2/` and verified. `.gitignore` excludes the large payloads from Git staging.
 
-Activate the project Python environment first. Run both blocks in the same
-PowerShell session.
+From repository root, load the private `SHARED_S3_*` values in the shell, then restore every R2-backed manifest entry without replacing an existing local file:
 
-```powershell
-$pythonExe = (Get-Command python -CommandType Application | Select-Object -First 1).Source
-docker compose up -d --wait postgres
-$rc2Root = 'models/reports/update_policies/v1.1.0-rc.2'
-
-foreach ($window in @(90, 365)) {
-    & $pythonExe -m scripts.import_ai_extended_history --input "$rc2Root/monitoring/extended_history_${window}d.csv" --experiment-id "nov2015_ai_rc2_${window}d" --training-window-days $window --dry-run
-    if ($LASTEXITCODE -ne 0) { throw "Validation failed: $window" }
-}
-
-foreach ($window in @(90, 365)) {
-    & $pythonExe -m scripts.build_rc2_persistence --window $window
-    if ($LASTEXITCODE -ne 0) { throw "Persistence validation failed for $window" }
-    & $pythonExe -m scripts.import_policy_history --input "logs/rc2/policy_history_${window}d.csv" --experiment-id "nov2015_ai_rc2_${window}d"
-    if ($LASTEXITCODE -ne 0) { throw "Policy import failed: $window" }
-    & $pythonExe -m scripts.import_ai_extended_history --input "$rc2Root/monitoring/extended_history_${window}d.csv" --experiment-id "nov2015_ai_rc2_${window}d" --training-window-days $window
-    if ($LASTEXITCODE -ne 0) { throw "Extended import failed: $window" }
-}
-
-docker compose -f docker-compose.yml -f docker-compose.dashboard-history.yml up -d grafana
+```bash
+set -euo pipefail
+rc2_root=models/reports/update_policies/v1.1.0-rc.2
+prefix=reports/update_policies/v1.1.0-rc.2/
+while read -r expected relative; do
+  case "$relative" in
+    beijing/90d/evaluator/metrics_summary.csv|beijing/90d/run_metadata.json|beijing/365d/evaluator/metrics_summary.csv|beijing/365d/run_metadata.json|reproduce.py) continue ;;
+  esac
+  out="$rc2_root/$relative"
+  if [[ -e "$out" ]]; then
+    actual=$(sha256sum "$out" | cut -d' ' -f1)
+    [[ "$actual" == "$expected" ]] || { echo "Checksum conflict: $relative" >&2; exit 1; }
+  else
+    mkdir -p "$(dirname "$out")"
+    python -m scripts.shared_data pull "$prefix$relative" "$out"
+  fi
+done < "$rc2_root/SHA256SUMS"
+(cd "$rc2_root" && sha256sum -c SHA256SUMS)
 ```
 
-Keep using both Compose files for subsequent Grafana updates. Other services
-can continue using the base file. If the Grafana password is changed in `.env`,
-rerun the policy importer to synchronize its database login.
+Do not add recovered CSVs/logs to Git. RC2 metric-only reproduction previously matched both windows exactly. No RC2 training is required.
 
-The two dashboards are:
+## RC2 dashboard commands
 
-- **PM2.5 — Policy Replay Comparison**: January 2016 policy history, experiment
-  `jan2016_policy_check`. Import that experiment's history CSV separately using
-  `scripts.import_policy_history` if you want this historical dashboard populated.
-- **PM2.5 - AI Policy Quality and Fit CPU (RC2)**: November 2015 replay, both
-  training windows, four policies and delays 0/24/72h. It uses the two RC2 tables.
+The AI Policy Quality and Fit CPU dashboard uses the 90d and 365d RC2 sources. The policy-history builder reads pinned R2 inputs, validates them and refuses to replace an existing output. It produces 10,800 rows per window from 8,640 source rows by adding Persistence rows for three delays.
 
-The generated policy CSV contains 10,800 rows per window. The original 8,640 rows
-are extended by 720 hourly Persistence rows per delay. Use the generated file
-even when updating an existing installation. The extended event table is unchanged.
-Persistence uses the released current-hour forecast column `y_pred_persistence`
-and zero fit CPU. The horizontal reference repeats its MAE at each policy cost
-for comparison. All four policies must agree on prediction IDs, labels, release
-times and baseline predictions for each delay. The builder checks cumulative
-matched counts and MAE at each hour before import.
-
-## Deliverable screenshot
-
-Open `http://localhost:3000/d/ai-nov2015-rc2-quality-cost` and choose training
-window **365**, label delay **24**, UTC interval **2015-11-01 to 2015-12-01**.
-Capture MAE vs cumulative fit CPU with all four policies and Persistence visible.
-Keep the provenance panel visible when practical. Use a real Grafana screenshot,
-not an illustration. Add it to the PR description after checking query results.
-
-CPU is cumulative estimator-fit CPU for update attempts, including rejected
-fits and excluding initial training. Do not add it to whole-attempt CPU. Offline
-acceptance is not evidence of Registry promotion or a live Serving reload.
-
-## January policy comparison
-
-Supply the January 2016 replay export separately. Adjust the path to your
-local copy. The RC2 files above cover November 2015 only.
-
-```powershell
-$history = 'logs/policy-comparison/policy_history.csv'
-if (-not (Test-Path -LiteralPath $history)) { throw "Missing replay export $history" }
-& $pythonExe -m scripts.import_policy_history --input $history --experiment-id jan2016_policy_check
-if ($LASTEXITCODE -ne 0) { throw "January policy import failed" }
+```bash
+python -m scripts.build_rc2_persistence --window 90
+python -m scripts.build_rc2_persistence --window 365
+python -m scripts.import_ai_extended_history --input models/reports/update_policies/v1.1.0-rc.2/monitoring/extended_history_90d.csv --experiment-id nov2015_ai_rc2_90d --training-window-days 90 --dry-run
+python -m scripts.import_ai_extended_history --input models/reports/update_policies/v1.1.0-rc.2/monitoring/extended_history_365d.csv --experiment-id nov2015_ai_rc2_365d --training-window-days 365 --dry-run
 ```
 
-Policy Replay Comparison defaults to UTC from 2016-01-01 00:00 to
-2016-02-01 00:00. Open the dashboard without time overrides in the URL.
-Expect 744 hourly timestamps and six input series (4,464 rows). Weekly is
-shown separately for delays of 0, 24 and 72 hours. No update shows the maximum
-non-null value across delays at each hour. Check MAE and CPU independently.
+The builder and dry-run validators passed for both windows. A live policy-history or extended-history import changes the monitoring database; Phú should run it only in the dashboard environment and according to the monitoring contract. No production import was performed by this handoff.
 
-## Review and onboarding
+## January 2016 Policy Replay Comparison
 
-The branch intentionally excludes `retraining/policy_gate.py`,
-`scripts/train_shared_initial.py`, `retraining/cli.py` changes and dbt post_hook
-changes. This dashboard PR leaves `docs/TEAM.md` unchanged.
-Request review and verify CI before merging. Attach the screenshot showing
-MAE and cumulative fit CPU per policy to the dashboard PR.
+Owner-accepted reproduction prefix: `reports/update_policies/jan2016-policy-check-reproduction-20261227T153750Z/` in `nhom4-data`. The prefix contains 11 objects (1,612,867 bytes): the eight-file package and its `SHA256SUMS`, plus input and feature inventory sidecars and a sidecar manifest. Package SHA256SUMS SHA256: `6ea21e6fbaafd4de6f7d635373a6a7e0f29f7d7d650a2eb57577db1b11035ee0`; provenance manifest SHA256: `bf041f198204d1f6502dce928dc31549d94ed938022e7a8e1cb452f1819a925a`.
+
+Restore all version objects to an empty destination and verify both manifests:
+
+```bash
+set -euo pipefail
+jan_prefix=reports/update_policies/jan2016-policy-check-reproduction-20261227T153750Z/
+jan_root=/path/to/new-empty/jan2016-policy-check-reproduction
+mkdir -p "$jan_root"
+python -m scripts.shared_data list "$jan_prefix" | while read -r size key; do
+  relative=${key#"$jan_prefix"}
+  out="$jan_root/$relative"
+  mkdir -p "$(dirname "$out")"
+  python -m scripts.shared_data pull "$key" "$out"
+done
+(cd "$jan_root" && sha256sum -c SHA256SUMS && (cd provenance && sha256sum -c SHA256SUMS))
+```
+
+The package passed strict history validation after clean R2 restore: 4,464 rows, 744 timestamps in each of six series, 7,942 common scored IDs. It is sourced from historical protocol commit `e0bfb82f65a1a3952ff8c012dc2c6dc4de25b180`; original January CSV/MLflow receipt remain missing. Do not label this reproduction as the original export.
+
+The dashboard experiment ID is `jan2016_policy_check` (the package provenance identity is `jan2016_policy_check_reproduction`). After restoring and reviewing the package, the importer command is:
+
+```bash
+python -m scripts.import_policy_history --input "$jan_root/policy_history.csv" --experiment-id jan2016_policy_check
+```
+
+This command writes monitoring history to PostgreSQL; use it only in the intended dashboard environment. The dashboard contract expects 744 UTC ticks, two policies (`no_update`, `weekly`) and delays 0/24/72h (4,464 rows). The reproduction used one shared initial fit (24,992 training, 1,963 validation samples) and nine weekly fits (4 accepted, 5 rejected, 0 failed). Weekly CPU excludes the initial fit. Isolated import and both Grafana MAE/CPU query shapes passed.
+
+## Sprint 3 / Quyên reference
+
+The published K2 package remains `reports/update_policies/sprint3-final-k2-all12-20261226T134310Z/` (342 objects; 1,483,365 predictions; 60 runs, including 24 K2 and 36 compatible historical runs). Its root manifest SHA256 is `1ab7ae6fb971d20d0c0f9dbb1dc4d97f8b4042e696588e6cb26ecd28cfcfe4bb`. It was not modified. PR #89 owns the statistical evaluator; consumer acknowledgement remains pending.

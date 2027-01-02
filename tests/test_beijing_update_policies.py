@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -6,6 +8,69 @@ from models.update_policies.beijing import (
     persistence_metrics,
     prepare_features,
 )
+
+
+def test_quarterly_initial_fit_excludes_boundary_target_from_real_sample():
+    from models.update_policies.acceptance import BEIJING_FEATURES
+    from models.update_policies.adapters import TrainerAdapter
+    from models.update_policies.beijing import to_beijing_stream
+    from models.update_policies.policies import NoUpdatePolicy
+    from models.update_policies.replay import ReplayConfig, run_replay
+
+    raw = pd.read_csv(
+        Path(__file__).resolve().parents[1] / "data/sample/beijing_multisite_features.csv"
+    )
+    data = prepare_features(raw)
+    first = data.event_time.min() + pd.Timedelta(days=4)
+    samples = to_beijing_stream(data)
+    history = tuple(s for s in samples if s.forecast_at < first and s.label_available_at <= first)
+    stream = tuple(s for s in samples if s.forecast_at >= first)
+    assert any(s.label_available_at == first for s in history)
+
+    class FitBoundaryChecked(Exception):
+        pass
+
+    class BoundaryInspector(TrainerAdapter):
+        dataset = "beijing"
+        feature_schema = BEIJING_FEATURES
+        requires_validation = True
+
+        def fit(self, examples):
+            raise AssertionError("No estimator fitting in boundary inspection")
+
+        def predict(self, estimator, features):
+            raise AssertionError("No inference in boundary inspection")
+
+        def fit_with_validation(self, training, validation, **kwargs):
+            assert training and validation
+            assert all(
+                s.forecast_at + pd.Timedelta(hours=1) < first for s in (*training, *validation)
+            )
+            assert not ({s.sample_id for s in training} & {s.sample_id for s in validation})
+            raise FitBoundaryChecked
+
+    with pytest.raises(FitBoundaryChecked):
+        run_replay(
+            BoundaryInspector(),
+            NoUpdatePolicy(),
+            history,
+            stream,
+            ReplayConfig(
+                training_window_days=2,
+                validation_window_days=1,
+                min_training_samples=1,
+                min_validation_samples=1,
+                strict_initial_targets=True,
+            ),
+        )
+
+
+@pytest.mark.parametrize("value", [None, 0, 1, "true"])
+def test_strict_initial_targets_requires_boolean(value):
+    from models.update_policies.replay import ReplayConfig
+
+    with pytest.raises(ValueError, match="Boolean"):
+        ReplayConfig(strict_initial_targets=value)
 
 
 def observations():

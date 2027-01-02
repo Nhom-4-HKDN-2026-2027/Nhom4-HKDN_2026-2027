@@ -38,4 +38,3 @@ description = "2016 Q4 evaluation window (92 days / 2,208 hours)"
 start_utc = "2016-10-01T00:00:00Z"
 end_utc = "2017-01-01T00:00:00Z"
 common_eval_target_cutoff_utc = "2016-12-29T00:00:00Z"
-

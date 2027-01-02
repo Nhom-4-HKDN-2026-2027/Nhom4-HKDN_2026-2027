@@ -1,0 +1,7598 @@
+[
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-aotizhongxin:ks_harmonic_neff_k2:w0144",
+    "dataset": "Beijing-Aotizhongxin",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 144,
+      "start_idx": 24192,
+      "end_idx": 24912,
+      "start_time": "2015-12-04T00:00:00",
+      "end_time": "2016-01-02T23:00:00"
+    },
+    "detected_at": {
+      "idx": 24912,
+      "time": "2016-01-02T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.4545,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "NO2",
+      "CO",
+      "O3",
+      "RAIN"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.395,
+        "p_value": 0.0027216618860927636,
+        "tau": 31.5
+      },
+      "NO2": {
+        "ks_stat": 0.3836,
+        "p_value": 0.0007909417312288375,
+        "tau": 25.0
+      },
+      "CO": {
+        "ks_stat": 0.4391,
+        "p_value": 0.0008513689609720474,
+        "tau": 33.1
+      },
+      "O3": {
+        "ks_stat": 0.3566,
+        "p_value": 0.0014349049646255184,
+        "tau": 23.4
+      },
+      "RAIN": {
+        "ks_stat": 0.3691,
+        "p_value": 3.7407326898102924e-47,
+        "tau": 1.7
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 1,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Aotizhongxin"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-aotizhongxin:ks_harmonic_neff_k2:w0149",
+    "dataset": "Beijing-Aotizhongxin",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 149,
+      "start_idx": 25032,
+      "end_idx": 25752,
+      "start_time": "2016-01-08T00:00:00",
+      "end_time": "2016-02-06T23:00:00"
+    },
+    "detected_at": {
+      "idx": 25752,
+      "time": "2016-02-06T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.5455,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "SO2",
+      "NO2",
+      "CO",
+      "DEWP",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4453,
+        "p_value": 0.0015456341033643034,
+        "tau": 36.8
+      },
+      "SO2": {
+        "ks_stat": 0.6042,
+        "p_value": 3.934341990929388e-07,
+        "tau": 31.5
+      },
+      "NO2": {
+        "ks_stat": 0.3383,
+        "p_value": 0.0045212901012946114,
+        "tau": 25.0
+      },
+      "CO": {
+        "ks_stat": 0.4369,
+        "p_value": 0.0009184339326014625,
+        "tau": 33.1
+      },
+      "DEWP": {
+        "ks_stat": 0.5522,
+        "p_value": 0.0002531253539455122,
+        "tau": 45.2
+      },
+      "RAIN": {
+        "ks_stat": 0.3323,
+        "p_value": 2.6623954940110136e-38,
+        "tau": 1.7
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Aotizhongxin"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-aotizhongxin:ks_harmonic_neff_k2:w0150",
+    "dataset": "Beijing-Aotizhongxin",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 150,
+      "start_idx": 25200,
+      "end_idx": 25920,
+      "start_time": "2016-01-15T00:00:00",
+      "end_time": "2016-02-13T23:00:00"
+    },
+    "detected_at": {
+      "idx": 25920,
+      "time": "2016-02-13T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.4545,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "NO2",
+      "CO",
+      "DEWP",
+      "RAIN"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.5495,
+        "p_value": 5.671834491835132e-06,
+        "tau": 31.5
+      },
+      "NO2": {
+        "ks_stat": 0.3452,
+        "p_value": 0.003511663464965102,
+        "tau": 25.0
+      },
+      "CO": {
+        "ks_stat": 0.3945,
+        "p_value": 0.003802773807283946,
+        "tau": 33.1
+      },
+      "DEWP": {
+        "ks_stat": 0.4523,
+        "p_value": 0.004849009019488522,
+        "tau": 45.2
+      },
+      "RAIN": {
+        "ks_stat": 0.3323,
+        "p_value": 2.6623954940110136e-38,
+        "tau": 1.7
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Aotizhongxin"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-aotizhongxin:ks_harmonic_neff_k2:w0151",
+    "dataset": "Beijing-Aotizhongxin",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 151,
+      "start_idx": 25368,
+      "end_idx": 26088,
+      "start_time": "2016-01-22T00:00:00",
+      "end_time": "2016-02-20T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26088,
+      "time": "2016-02-20T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.7273,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "O3",
+      "DEWP",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.5506,
+        "p_value": 3.4891417030781044e-05,
+        "tau": 36.8
+      },
+      "PM10": {
+        "ks_stat": 0.4488,
+        "p_value": 0.00022480612633532824,
+        "tau": 29.5
+      },
+      "SO2": {
+        "ks_stat": 0.6512,
+        "p_value": 3.2547653864429144e-08,
+        "tau": 31.5
+      },
+      "NO2": {
+        "ks_stat": 0.4785,
+        "p_value": 1.0135226113135606e-05,
+        "tau": 25.0
+      },
+      "CO": {
+        "ks_stat": 0.5292,
+        "p_value": 2.5366781580691803e-05,
+        "tau": 33.1
+      },
+      "O3": {
+        "ks_stat": 0.3722,
+        "p_value": 0.0007504794833100193,
+        "tau": 23.4
+      },
+      "DEWP": {
+        "ks_stat": 0.5173,
+        "p_value": 0.000759199959558714,
+        "tau": 45.2
+      },
+      "RAIN": {
+        "ks_stat": 0.3329,
+        "p_value": 1.9726421003927382e-38,
+        "tau": 1.7
+      }
+    },
+    "severity": "medium",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Aotizhongxin"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-aotizhongxin:ks_harmonic_neff_k2:w0152",
+    "dataset": "Beijing-Aotizhongxin",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 152,
+      "start_idx": 25536,
+      "end_idx": 26256,
+      "start_time": "2016-01-29T00:00:00",
+      "end_time": "2016-02-27T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26256,
+      "time": "2016-02-27T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.7273,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "O3",
+      "DEWP",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.5518,
+        "p_value": 3.3264303582912225e-05,
+        "tau": 36.8
+      },
+      "PM10": {
+        "ks_stat": 0.4786,
+        "p_value": 6.451274925714729e-05,
+        "tau": 29.5
+      },
+      "SO2": {
+        "ks_stat": 0.688,
+        "p_value": 4.049644562579908e-09,
+        "tau": 31.5
+      },
+      "NO2": {
+        "ks_stat": 0.429,
+        "p_value": 0.00011085380272190707,
+        "tau": 25.0
+      },
+      "CO": {
+        "ks_stat": 0.5356,
+        "p_value": 1.928620691575605e-05,
+        "tau": 33.1
+      },
+      "O3": {
+        "ks_stat": 0.3666,
+        "p_value": 0.0009495657666527407,
+        "tau": 23.4
+      },
+      "DEWP": {
+        "ks_stat": 0.4776,
+        "p_value": 0.00242709357046926,
+        "tau": 45.2
+      },
+      "RAIN": {
+        "ks_stat": 0.3406,
+        "p_value": 3.208162851667506e-40,
+        "tau": 1.7
+      }
+    },
+    "severity": "medium",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Aotizhongxin"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-aotizhongxin:ks_harmonic_neff_k2:w0153",
+    "dataset": "Beijing-Aotizhongxin",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 153,
+      "start_idx": 25704,
+      "end_idx": 26424,
+      "start_time": "2016-02-05T00:00:00",
+      "end_time": "2016-03-05T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26424,
+      "time": "2016-03-05T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.4545,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4303,
+        "p_value": 0.0024780671345010718,
+        "tau": 36.8
+      },
+      "SO2": {
+        "ks_stat": 0.6157,
+        "p_value": 2.1745021024046823e-07,
+        "tau": 31.5
+      },
+      "NO2": {
+        "ks_stat": 0.3759,
+        "p_value": 0.0010825961986666091,
+        "tau": 25.0
+      },
+      "CO": {
+        "ks_stat": 0.4543,
+        "p_value": 0.0004931351097696417,
+        "tau": 33.1
+      },
+      "RAIN": {
+        "ks_stat": 0.356,
+        "p_value": 6.737648449381358e-44,
+        "tau": 1.7
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Aotizhongxin"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-aotizhongxin:ks_harmonic_neff_k2:w0154",
+    "dataset": "Beijing-Aotizhongxin",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 154,
+      "start_idx": 25872,
+      "end_idx": 26592,
+      "start_time": "2016-02-12T00:00:00",
+      "end_time": "2016-03-12T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26592,
+      "time": "2016-03-12T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.5455,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4425,
+        "p_value": 0.0016897137868888321,
+        "tau": 36.8
+      },
+      "PM10": {
+        "ks_stat": 0.3719,
+        "p_value": 0.0038747708275901557,
+        "tau": 29.5
+      },
+      "SO2": {
+        "ks_stat": 0.6448,
+        "p_value": 4.620560187468855e-08,
+        "tau": 31.5
+      },
+      "NO2": {
+        "ks_stat": 0.4092,
+        "p_value": 0.0002687661033879303,
+        "tau": 25.0
+      },
+      "CO": {
+        "ks_stat": 0.486,
+        "p_value": 0.00014822029409597673,
+        "tau": 33.1
+      },
+      "RAIN": {
+        "ks_stat": 0.3797,
+        "p_value": 7.098810532798155e-50,
+        "tau": 1.7
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Aotizhongxin"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-aotizhongxin:ks_harmonic_neff_k2:w0159",
+    "dataset": "Beijing-Aotizhongxin",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 159,
+      "start_idx": 26712,
+      "end_idx": 27432,
+      "start_time": "2016-03-18T00:00:00",
+      "end_time": "2016-04-16T23:00:00"
+    },
+    "detected_at": {
+      "idx": 27432,
+      "time": "2016-04-16T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "NO2",
+      "TEMP",
+      "RAIN"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.6155,
+        "p_value": 2.198330561385132e-07,
+        "tau": 31.5
+      },
+      "NO2": {
+        "ks_stat": 0.4083,
+        "p_value": 0.000279433025926905,
+        "tau": 25.0
+      },
+      "TEMP": {
+        "ks_stat": 0.505,
+        "p_value": 0.0009917499299431922,
+        "tau": 44.6
+      },
+      "RAIN": {
+        "ks_stat": 0.3897,
+        "p_value": 1.5848746471799597e-52,
+        "tau": 1.7
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 3,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Aotizhongxin"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-aotizhongxin:ks_harmonic_neff_k2:w0160",
+    "dataset": "Beijing-Aotizhongxin",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 160,
+      "start_idx": 26880,
+      "end_idx": 27600,
+      "start_time": "2016-03-25T00:00:00",
+      "end_time": "2016-04-23T23:00:00"
+    },
+    "detected_at": {
+      "idx": 27600,
+      "time": "2016-04-23T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.4545,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "NO2",
+      "O3",
+      "TEMP",
+      "RAIN"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.6072,
+        "p_value": 3.382605952354741e-07,
+        "tau": 31.5
+      },
+      "NO2": {
+        "ks_stat": 0.4493,
+        "p_value": 4.3014791599956705e-05,
+        "tau": 25.0
+      },
+      "O3": {
+        "ks_stat": 0.3497,
+        "p_value": 0.0018956665056804893,
+        "tau": 23.4
+      },
+      "TEMP": {
+        "ks_stat": 0.4697,
+        "p_value": 0.0027622701897825667,
+        "tau": 44.6
+      },
+      "RAIN": {
+        "ks_stat": 0.3445,
+        "p_value": 3.9690221077944e-41,
+        "tau": 1.7
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 3,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Aotizhongxin"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-aotizhongxin:ks_harmonic_neff_k2:w0161",
+    "dataset": "Beijing-Aotizhongxin",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 161,
+      "start_idx": 27048,
+      "end_idx": 27768,
+      "start_time": "2016-04-01T00:00:00",
+      "end_time": "2016-04-30T23:00:00"
+    },
+    "detected_at": {
+      "idx": 27768,
+      "time": "2016-04-30T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "NO2",
+      "O3",
+      "RAIN"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.5663,
+        "p_value": 2.573701949022279e-06,
+        "tau": 31.5
+      },
+      "NO2": {
+        "ks_stat": 0.463,
+        "p_value": 2.20927064313149e-05,
+        "tau": 25.0
+      },
+      "O3": {
+        "ks_stat": 0.3587,
+        "p_value": 0.0013176772126334913,
+        "tau": 23.4
+      },
+      "RAIN": {
+        "ks_stat": 0.2767,
+        "p_value": 1.1194266817688785e-26,
+        "tau": 1.7
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 3,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Aotizhongxin"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-aotizhongxin:ks_harmonic_neff_k2:w0162",
+    "dataset": "Beijing-Aotizhongxin",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 162,
+      "start_idx": 27216,
+      "end_idx": 27936,
+      "start_time": "2016-04-08T00:00:00",
+      "end_time": "2016-05-07T23:00:00"
+    },
+    "detected_at": {
+      "idx": 27936,
+      "time": "2016-05-07T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "NO2",
+      "O3",
+      "RAIN"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.5438,
+        "p_value": 7.4110251215665675e-06,
+        "tau": 31.5
+      },
+      "NO2": {
+        "ks_stat": 0.4769,
+        "p_value": 1.1025592426518026e-05,
+        "tau": 25.0
+      },
+      "O3": {
+        "ks_stat": 0.3257,
+        "p_value": 0.004761847953172376,
+        "tau": 23.4
+      },
+      "RAIN": {
+        "ks_stat": 0.2132,
+        "p_value": 5.062953627434584e-16,
+        "tau": 1.7
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 3,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Aotizhongxin"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-aotizhongxin:ks_harmonic_neff_k2:w0164",
+    "dataset": "Beijing-Aotizhongxin",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 164,
+      "start_idx": 27552,
+      "end_idx": 28272,
+      "start_time": "2016-04-22T00:00:00",
+      "end_time": "2016-05-21T23:00:00"
+    },
+    "detected_at": {
+      "idx": 28272,
+      "time": "2016-05-21T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "NO2",
+      "O3",
+      "RAIN"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.4036,
+        "p_value": 0.002035534393963409,
+        "tau": 31.5
+      },
+      "NO2": {
+        "ks_stat": 0.5371,
+        "p_value": 4.2662980419596105e-07,
+        "tau": 25.0
+      },
+      "O3": {
+        "ks_stat": 0.3358,
+        "p_value": 0.003257168954996538,
+        "tau": 23.4
+      },
+      "RAIN": {
+        "ks_stat": 0.1321,
+        "p_value": 2.0617810873564022e-06,
+        "tau": 1.7
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 4,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Aotizhongxin"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-aotizhongxin:ks_harmonic_neff_k2:w0169",
+    "dataset": "Beijing-Aotizhongxin",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 169,
+      "start_idx": 28392,
+      "end_idx": 29112,
+      "start_time": "2016-05-27T00:00:00",
+      "end_time": "2016-06-25T23:00:00"
+    },
+    "detected_at": {
+      "idx": 29112,
+      "time": "2016-06-25T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "NO2",
+      "O3",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "NO2": {
+        "ks_stat": 0.5781,
+        "p_value": 3.751920334069322e-08,
+        "tau": 25.0
+      },
+      "O3": {
+        "ks_stat": 0.4134,
+        "p_value": 0.00011879756653580675,
+        "tau": 23.4
+      },
+      "RAIN": {
+        "ks_stat": 0.5602,
+        "p_value": 4.5198115719169186e-108,
+        "tau": 1.7
+      },
+      "WSPM": {
+        "ks_stat": 0.2592,
+        "p_value": 0.0016384085213061769,
+        "tau": 12.6
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 5,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Aotizhongxin"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-aotizhongxin:ks_harmonic_neff_k2:w0170",
+    "dataset": "Beijing-Aotizhongxin",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 170,
+      "start_idx": 28560,
+      "end_idx": 29280,
+      "start_time": "2016-06-03T00:00:00",
+      "end_time": "2016-07-02T23:00:00"
+    },
+    "detected_at": {
+      "idx": 29280,
+      "time": "2016-07-02T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "NO2",
+      "O3",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "NO2": {
+        "ks_stat": 0.6103,
+        "p_value": 4.876254974575946e-09,
+        "tau": 25.0
+      },
+      "O3": {
+        "ks_stat": 0.4012,
+        "p_value": 0.00020951665610788146,
+        "tau": 23.4
+      },
+      "RAIN": {
+        "ks_stat": 0.5802,
+        "p_value": 6.696506303794751e-116,
+        "tau": 1.7
+      },
+      "WSPM": {
+        "ks_stat": 0.2858,
+        "p_value": 0.00035446313663519254,
+        "tau": 12.6
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 5,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Aotizhongxin"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-aotizhongxin:ks_harmonic_neff_k2:w0171",
+    "dataset": "Beijing-Aotizhongxin",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 171,
+      "start_idx": 28728,
+      "end_idx": 29448,
+      "start_time": "2016-06-10T00:00:00",
+      "end_time": "2016-07-09T23:00:00"
+    },
+    "detected_at": {
+      "idx": 29448,
+      "time": "2016-07-09T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "NO2",
+      "O3",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "NO2": {
+        "ks_stat": 0.5887,
+        "p_value": 1.9378346118226815e-08,
+        "tau": 25.0
+      },
+      "O3": {
+        "ks_stat": 0.3782,
+        "p_value": 0.0005814233292174937,
+        "tau": 23.4
+      },
+      "RAIN": {
+        "ks_stat": 0.6244,
+        "p_value": 3.95029524353651e-134,
+        "tau": 1.7
+      },
+      "WSPM": {
+        "ks_stat": 0.3186,
+        "p_value": 4.367185403408062e-05,
+        "tau": 12.6
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 5,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Aotizhongxin"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-aotizhongxin:ks_harmonic_neff_k2:w0172",
+    "dataset": "Beijing-Aotizhongxin",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 172,
+      "start_idx": 28896,
+      "end_idx": 29616,
+      "start_time": "2016-06-17T00:00:00",
+      "end_time": "2016-07-16T23:00:00"
+    },
+    "detected_at": {
+      "idx": 29616,
+      "time": "2016-07-16T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "NO2",
+      "O3",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "NO2": {
+        "ks_stat": 0.5351,
+        "p_value": 4.781694896068082e-07,
+        "tau": 25.0
+      },
+      "O3": {
+        "ks_stat": 0.3815,
+        "p_value": 0.000503441606018963,
+        "tau": 23.4
+      },
+      "RAIN": {
+        "ks_stat": 0.6574,
+        "p_value": 1.2157258777564841e-148,
+        "tau": 1.7
+      },
+      "WSPM": {
+        "ks_stat": 0.3605,
+        "p_value": 2.1531500965490275e-06,
+        "tau": 12.6
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 5,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Aotizhongxin"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-aotizhongxin:ks_harmonic_neff_k2:w0175",
+    "dataset": "Beijing-Aotizhongxin",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 175,
+      "start_idx": 29400,
+      "end_idx": 30120,
+      "start_time": "2016-07-08T00:00:00",
+      "end_time": "2016-08-06T23:00:00"
+    },
+    "detected_at": {
+      "idx": 30120,
+      "time": "2016-08-06T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "NO2",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.4217,
+        "p_value": 0.0010823740018170854,
+        "tau": 31.5
+      },
+      "NO2": {
+        "ks_stat": 0.377,
+        "p_value": 0.0010341747119094777,
+        "tau": 25.0
+      },
+      "RAIN": {
+        "ks_stat": 0.6573,
+        "p_value": 1.3419315349256323e-148,
+        "tau": 1.7
+      },
+      "WSPM": {
+        "ks_stat": 0.3311,
+        "p_value": 1.8528562191408697e-05,
+        "tau": 12.6
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 6,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Aotizhongxin"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-aotizhongxin:ks_harmonic_neff_k2:w0176",
+    "dataset": "Beijing-Aotizhongxin",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 176,
+      "start_idx": 29568,
+      "end_idx": 30288,
+      "start_time": "2016-07-15T00:00:00",
+      "end_time": "2016-08-13T23:00:00"
+    },
+    "detected_at": {
+      "idx": 30288,
+      "time": "2016-08-13T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "NO2",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.493,
+        "p_value": 6.874717133081198e-05,
+        "tau": 31.5
+      },
+      "NO2": {
+        "ks_stat": 0.3757,
+        "p_value": 0.0010892100058294918,
+        "tau": 25.0
+      },
+      "RAIN": {
+        "ks_stat": 0.637,
+        "p_value": 1.3786182873022868e-139,
+        "tau": 1.7
+      },
+      "WSPM": {
+        "ks_stat": 0.3304,
+        "p_value": 1.9386188578344577e-05,
+        "tau": 12.6
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 6,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Aotizhongxin"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-aotizhongxin:ks_harmonic_neff_k2:w0177",
+    "dataset": "Beijing-Aotizhongxin",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 177,
+      "start_idx": 29736,
+      "end_idx": 30456,
+      "start_time": "2016-07-22T00:00:00",
+      "end_time": "2016-08-20T23:00:00"
+    },
+    "detected_at": {
+      "idx": 30456,
+      "time": "2016-08-20T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.4545,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "NO2",
+      "O3",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.5041,
+        "p_value": 4.302927586936314e-05,
+        "tau": 31.5
+      },
+      "NO2": {
+        "ks_stat": 0.3778,
+        "p_value": 0.0010022582827366553,
+        "tau": 25.0
+      },
+      "O3": {
+        "ks_stat": 0.344,
+        "p_value": 0.0023714098047322935,
+        "tau": 23.4
+      },
+      "RAIN": {
+        "ks_stat": 0.6612,
+        "p_value": 2.3118373726996812e-150,
+        "tau": 1.7
+      },
+      "WSPM": {
+        "ks_stat": 0.3486,
+        "p_value": 5.229734915571845e-06,
+        "tau": 12.6
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 6,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Aotizhongxin"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-aotizhongxin:ks_harmonic_neff_k2:w0178",
+    "dataset": "Beijing-Aotizhongxin",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 178,
+      "start_idx": 29904,
+      "end_idx": 30624,
+      "start_time": "2016-07-29T00:00:00",
+      "end_time": "2016-08-27T23:00:00"
+    },
+    "detected_at": {
+      "idx": 30624,
+      "time": "2016-08-27T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.4545,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "NO2",
+      "O3",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.462,
+        "p_value": 0.0002400229594274119,
+        "tau": 31.5
+      },
+      "NO2": {
+        "ks_stat": 0.3419,
+        "p_value": 0.0039665306570401,
+        "tau": 25.0
+      },
+      "O3": {
+        "ks_stat": 0.3297,
+        "p_value": 0.0041052110158637705,
+        "tau": 23.4
+      },
+      "RAIN": {
+        "ks_stat": 0.6423,
+        "p_value": 6.098195731805978e-142,
+        "tau": 1.7
+      },
+      "WSPM": {
+        "ks_stat": 0.3667,
+        "p_value": 1.3344390358767847e-06,
+        "tau": 12.6
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 6,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Aotizhongxin"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-aotizhongxin:ks_harmonic_neff_k2:w0179",
+    "dataset": "Beijing-Aotizhongxin",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 179,
+      "start_idx": 30072,
+      "end_idx": 30792,
+      "start_time": "2016-08-05T00:00:00",
+      "end_time": "2016-09-03T23:00:00"
+    },
+    "detected_at": {
+      "idx": 30792,
+      "time": "2016-09-03T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "NO2",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.4629,
+        "p_value": 0.00023211743268217468,
+        "tau": 31.5
+      },
+      "NO2": {
+        "ks_stat": 0.4064,
+        "p_value": 0.0003034722811589276,
+        "tau": 25.0
+      },
+      "RAIN": {
+        "ks_stat": 0.6151,
+        "p_value": 3.496580096196034e-130,
+        "tau": 1.7
+      },
+      "WSPM": {
+        "ks_stat": 0.3639,
+        "p_value": 1.6538889637150284e-06,
+        "tau": 12.6
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 6,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Aotizhongxin"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-aotizhongxin:ks_harmonic_neff_k2:w0180",
+    "dataset": "Beijing-Aotizhongxin",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 180,
+      "start_idx": 30240,
+      "end_idx": 30960,
+      "start_time": "2016-08-12T00:00:00",
+      "end_time": "2016-09-10T23:00:00"
+    },
+    "detected_at": {
+      "idx": 30960,
+      "time": "2016-09-10T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.4545,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM10",
+      "SO2",
+      "NO2",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "PM10": {
+        "ks_stat": 0.3949,
+        "p_value": 0.0017518903800634801,
+        "tau": 29.5
+      },
+      "SO2": {
+        "ks_stat": 0.4709,
+        "p_value": 0.000168914993604151,
+        "tau": 31.5
+      },
+      "NO2": {
+        "ks_stat": 0.3456,
+        "p_value": 0.0034604349228239645,
+        "tau": 25.0
+      },
+      "RAIN": {
+        "ks_stat": 0.5723,
+        "p_value": 9.324425257497754e-113,
+        "tau": 1.7
+      },
+      "WSPM": {
+        "ks_stat": 0.3337,
+        "p_value": 1.5426643556752015e-05,
+        "tau": 12.6
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 6,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Aotizhongxin"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-aotizhongxin:ks_harmonic_neff_k2:w0181",
+    "dataset": "Beijing-Aotizhongxin",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 181,
+      "start_idx": 30408,
+      "end_idx": 31128,
+      "start_time": "2016-08-19T00:00:00",
+      "end_time": "2016-09-17T23:00:00"
+    },
+    "detected_at": {
+      "idx": 31128,
+      "time": "2016-09-17T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "NO2",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.4786,
+        "p_value": 0.00012405305415476428,
+        "tau": 31.5
+      },
+      "NO2": {
+        "ks_stat": 0.3538,
+        "p_value": 0.002551668452481208,
+        "tau": 25.0
+      },
+      "RAIN": {
+        "ks_stat": 0.5342,
+        "p_value": 2.6190668438898787e-98,
+        "tau": 1.7
+      },
+      "WSPM": {
+        "ks_stat": 0.3114,
+        "p_value": 7.024775034501783e-05,
+        "tau": 12.6
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 6,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Aotizhongxin"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-changping:ks_harmonic_neff_k2:w0144",
+    "dataset": "Beijing-Changping",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 144,
+      "start_idx": 24192,
+      "end_idx": 24912,
+      "start_time": "2015-12-04T00:00:00",
+      "end_time": "2016-01-02T23:00:00"
+    },
+    "detected_at": {
+      "idx": 24912,
+      "time": "2016-01-02T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "NO2",
+      "DEWP",
+      "RAIN"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.7677,
+        "p_value": 2.469416288751458e-10,
+        "tau": 34.4
+      },
+      "NO2": {
+        "ks_stat": 0.4181,
+        "p_value": 0.000522058220243366,
+        "tau": 28.2
+      },
+      "DEWP": {
+        "ks_stat": 0.4814,
+        "p_value": 0.0017890289160793448,
+        "tau": 43.9
+      },
+      "RAIN": {
+        "ks_stat": 0.4378,
+        "p_value": 1.693028873554904e-52,
+        "tau": 2.1
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 1,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Changping"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-changping:ks_harmonic_neff_k2:w0149",
+    "dataset": "Beijing-Changping",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 149,
+      "start_idx": 25032,
+      "end_idx": 25752,
+      "start_time": "2016-01-08T00:00:00",
+      "end_time": "2016-02-06T23:00:00"
+    },
+    "detected_at": {
+      "idx": 25752,
+      "time": "2016-02-06T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.4545,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "SO2",
+      "CO",
+      "DEWP",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4972,
+        "p_value": 0.00032298200559314875,
+        "tau": 37.7
+      },
+      "SO2": {
+        "ks_stat": 0.7832,
+        "p_value": 9.768070454509898e-11,
+        "tau": 34.4
+      },
+      "CO": {
+        "ks_stat": 0.5268,
+        "p_value": 0.00010772287522120459,
+        "tau": 37.6
+      },
+      "DEWP": {
+        "ks_stat": 0.455,
+        "p_value": 0.003783438803455654,
+        "tau": 43.9
+      },
+      "RAIN": {
+        "ks_stat": 0.3494,
+        "p_value": 1.3654223044938468e-33,
+        "tau": 2.1
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Changping"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-changping:ks_harmonic_neff_k2:w0150",
+    "dataset": "Beijing-Changping",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 150,
+      "start_idx": 25200,
+      "end_idx": 25920,
+      "start_time": "2016-01-15T00:00:00",
+      "end_time": "2016-02-13T23:00:00"
+    },
+    "detected_at": {
+      "idx": 25920,
+      "time": "2016-02-13T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "SO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4544,
+        "p_value": 0.0013591322554259242,
+        "tau": 37.7
+      },
+      "SO2": {
+        "ks_stat": 0.7494,
+        "p_value": 7.24236620598673e-10,
+        "tau": 34.4
+      },
+      "CO": {
+        "ks_stat": 0.4623,
+        "p_value": 0.0010329530130637379,
+        "tau": 37.6
+      },
+      "RAIN": {
+        "ks_stat": 0.3494,
+        "p_value": 1.3654223044938468e-33,
+        "tau": 2.1
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Changping"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-changping:ks_harmonic_neff_k2:w0151",
+    "dataset": "Beijing-Changping",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 151,
+      "start_idx": 25368,
+      "end_idx": 26088,
+      "start_time": "2016-01-22T00:00:00",
+      "end_time": "2016-02-20T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26088,
+      "time": "2016-02-20T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.5455,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "CO",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.6086,
+        "p_value": 4.151064533399602e-06,
+        "tau": 37.7
+      },
+      "PM10": {
+        "ks_stat": 0.4612,
+        "p_value": 0.000294801040160454,
+        "tau": 32.1
+      },
+      "SO2": {
+        "ks_stat": 0.789,
+        "p_value": 6.845948704665964e-11,
+        "tau": 34.4
+      },
+      "CO": {
+        "ks_stat": 0.5963,
+        "p_value": 6.803932273651239e-06,
+        "tau": 37.6
+      },
+      "RAIN": {
+        "ks_stat": 0.3494,
+        "p_value": 1.3654223044938468e-33,
+        "tau": 2.1
+      },
+      "WSPM": {
+        "ks_stat": 0.3225,
+        "p_value": 0.00048398911689514996,
+        "tau": 16.6
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Changping"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-changping:ks_harmonic_neff_k2:w0152",
+    "dataset": "Beijing-Changping",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 152,
+      "start_idx": 25536,
+      "end_idx": 26256,
+      "start_time": "2016-01-29T00:00:00",
+      "end_time": "2016-02-27T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26256,
+      "time": "2016-02-27T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.4545,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.6281,
+        "p_value": 1.7752212408283325e-06,
+        "tau": 37.7
+      },
+      "PM10": {
+        "ks_stat": 0.5127,
+        "p_value": 3.68178679540892e-05,
+        "tau": 32.1
+      },
+      "SO2": {
+        "ks_stat": 0.7978,
+        "p_value": 3.999220696147245e-11,
+        "tau": 34.4
+      },
+      "CO": {
+        "ks_stat": 0.5854,
+        "p_value": 1.0711758332253669e-05,
+        "tau": 37.6
+      },
+      "RAIN": {
+        "ks_stat": 0.3494,
+        "p_value": 1.3654223044938468e-33,
+        "tau": 2.1
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Changping"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-changping:ks_harmonic_neff_k2:w0153",
+    "dataset": "Beijing-Changping",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 153,
+      "start_idx": 25704,
+      "end_idx": 26424,
+      "start_time": "2016-02-05T00:00:00",
+      "end_time": "2016-03-05T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26424,
+      "time": "2016-03-05T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "SO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.517,
+        "p_value": 0.00015887035981169536,
+        "tau": 37.7
+      },
+      "SO2": {
+        "ks_stat": 0.7529,
+        "p_value": 5.914937398732236e-10,
+        "tau": 34.4
+      },
+      "CO": {
+        "ks_stat": 0.4897,
+        "p_value": 0.0004101470347725444,
+        "tau": 37.6
+      },
+      "RAIN": {
+        "ks_stat": 0.354,
+        "p_value": 1.8315045789358204e-34,
+        "tau": 2.1
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Changping"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-changping:ks_harmonic_neff_k2:w0154",
+    "dataset": "Beijing-Changping",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 154,
+      "start_idx": 25872,
+      "end_idx": 26592,
+      "start_time": "2016-02-12T00:00:00",
+      "end_time": "2016-03-12T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26592,
+      "time": "2016-03-12T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "SO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.5519,
+        "p_value": 4.25499925708583e-05,
+        "tau": 37.7
+      },
+      "SO2": {
+        "ks_stat": 0.7789,
+        "p_value": 1.263931465649482e-10,
+        "tau": 34.4
+      },
+      "CO": {
+        "ks_stat": 0.5161,
+        "p_value": 0.0001602259212009908,
+        "tau": 37.6
+      },
+      "RAIN": {
+        "ks_stat": 0.3664,
+        "p_value": 6.7866706856960826e-37,
+        "tau": 2.1
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Changping"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-changping:ks_harmonic_neff_k2:w0159",
+    "dataset": "Beijing-Changping",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 159,
+      "start_idx": 26712,
+      "end_idx": 27432,
+      "start_time": "2016-03-18T00:00:00",
+      "end_time": "2016-04-16T23:00:00"
+    },
+    "detected_at": {
+      "idx": 27432,
+      "time": "2016-04-16T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "SO2",
+      "TEMP",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4202,
+        "p_value": 0.003915097149852851,
+        "tau": 37.7
+      },
+      "SO2": {
+        "ks_stat": 0.6945,
+        "p_value": 1.5616224550532152e-08,
+        "tau": 34.4
+      },
+      "TEMP": {
+        "ks_stat": 0.5018,
+        "p_value": 0.0037176108056914494,
+        "tau": 53.3
+      },
+      "RAIN": {
+        "ks_stat": 0.3477,
+        "p_value": 2.8570959957560866e-33,
+        "tau": 2.1
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 3,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Changping"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-dingling:ks_harmonic_neff_k2:w0149",
+    "dataset": "Beijing-Dingling",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 149,
+      "start_idx": 25032,
+      "end_idx": 25752,
+      "start_time": "2016-01-08T00:00:00",
+      "end_time": "2016-02-06T23:00:00"
+    },
+    "detected_at": {
+      "idx": 25752,
+      "time": "2016-02-06T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.4545,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "SO2",
+      "NO2",
+      "DEWP",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.487,
+        "p_value": 0.0017633408966511528,
+        "tau": 44.9
+      },
+      "SO2": {
+        "ks_stat": 0.6448,
+        "p_value": 3.251179231292014e-09,
+        "tau": 27.3
+      },
+      "NO2": {
+        "ks_stat": 0.4417,
+        "p_value": 9.046531740976622e-05,
+        "tau": 26.0
+      },
+      "DEWP": {
+        "ks_stat": 0.455,
+        "p_value": 0.003783438803455654,
+        "tau": 43.9
+      },
+      "RAIN": {
+        "ks_stat": 0.3494,
+        "p_value": 1.3654223044938468e-33,
+        "tau": 2.1
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 1,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Dingling"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-dingling:ks_harmonic_neff_k2:w0151",
+    "dataset": "Beijing-Dingling",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 151,
+      "start_idx": 25368,
+      "end_idx": 26088,
+      "start_time": "2016-01-22T00:00:00",
+      "end_time": "2016-02-20T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26088,
+      "time": "2016-02-20T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.7273,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "O3",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.6163,
+        "p_value": 2.561570860398443e-05,
+        "tau": 44.9
+      },
+      "PM10": {
+        "ks_stat": 0.4482,
+        "p_value": 0.0011763201871787443,
+        "tau": 35.9
+      },
+      "SO2": {
+        "ks_stat": 0.674,
+        "p_value": 4.999760350996122e-10,
+        "tau": 27.3
+      },
+      "NO2": {
+        "ks_stat": 0.5113,
+        "p_value": 3.013721749675917e-06,
+        "tau": 26.0
+      },
+      "CO": {
+        "ks_stat": 0.5128,
+        "p_value": 0.002111394978653613,
+        "tau": 51.1
+      },
+      "O3": {
+        "ks_stat": 0.4351,
+        "p_value": 0.000972592917037064,
+        "tau": 33.0
+      },
+      "RAIN": {
+        "ks_stat": 0.3494,
+        "p_value": 1.3654223044938468e-33,
+        "tau": 2.1
+      },
+      "WSPM": {
+        "ks_stat": 0.3225,
+        "p_value": 0.00048398911689514996,
+        "tau": 16.6
+      }
+    },
+    "severity": "medium",
+    "episode": {
+      "id": 2,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "cooldown",
+      "cooldown_windows": 4
+    },
+    "station": "Dingling"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-dingling:ks_harmonic_neff_k2:w0152",
+    "dataset": "Beijing-Dingling",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 152,
+      "start_idx": 25536,
+      "end_idx": 26256,
+      "start_time": "2016-01-29T00:00:00",
+      "end_time": "2016-02-27T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26256,
+      "time": "2016-02-27T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.4545,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.6399,
+        "p_value": 1.0635421977734236e-05,
+        "tau": 44.9
+      },
+      "PM10": {
+        "ks_stat": 0.5115,
+        "p_value": 0.00012394545808411188,
+        "tau": 35.9
+      },
+      "SO2": {
+        "ks_stat": 0.71,
+        "p_value": 4.430292956409543e-11,
+        "tau": 27.3
+      },
+      "NO2": {
+        "ks_stat": 0.5125,
+        "p_value": 2.827102254680057e-06,
+        "tau": 26.0
+      },
+      "RAIN": {
+        "ks_stat": 0.3494,
+        "p_value": 1.3654223044938468e-33,
+        "tau": 2.1
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Dingling"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-dingling:ks_harmonic_neff_k2:w0153",
+    "dataset": "Beijing-Dingling",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 153,
+      "start_idx": 25704,
+      "end_idx": 26424,
+      "start_time": "2016-02-05T00:00:00",
+      "end_time": "2016-03-05T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26424,
+      "time": "2016-03-05T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "SO2",
+      "NO2",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.5296,
+        "p_value": 0.00048811639365938116,
+        "tau": 44.9
+      },
+      "SO2": {
+        "ks_stat": 0.6357,
+        "p_value": 5.744281731072028e-09,
+        "tau": 27.3
+      },
+      "NO2": {
+        "ks_stat": 0.4148,
+        "p_value": 0.0002946012815117601,
+        "tau": 26.0
+      },
+      "RAIN": {
+        "ks_stat": 0.354,
+        "p_value": 1.8315045789358204e-34,
+        "tau": 2.1
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Dingling"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-dingling:ks_harmonic_neff_k2:w0154",
+    "dataset": "Beijing-Dingling",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 154,
+      "start_idx": 25872,
+      "end_idx": 26592,
+      "start_time": "2016-02-12T00:00:00",
+      "end_time": "2016-03-12T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26592,
+      "time": "2016-03-12T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "SO2",
+      "NO2",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.5621,
+        "p_value": 0.00017011383183443936,
+        "tau": 44.9
+      },
+      "SO2": {
+        "ks_stat": 0.6637,
+        "p_value": 9.784349170289125e-10,
+        "tau": 27.3
+      },
+      "NO2": {
+        "ks_stat": 0.4245,
+        "p_value": 0.0001938729266494113,
+        "tau": 26.0
+      },
+      "RAIN": {
+        "ks_stat": 0.3664,
+        "p_value": 6.7866706856960826e-37,
+        "tau": 2.1
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Dingling"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-dingling:ks_harmonic_neff_k2:w0172",
+    "dataset": "Beijing-Dingling",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 172,
+      "start_idx": 28896,
+      "end_idx": 29616,
+      "start_time": "2016-06-17T00:00:00",
+      "end_time": "2016-07-16T23:00:00"
+    },
+    "detected_at": {
+      "idx": 29616,
+      "time": "2016-07-16T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "O3",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.3594,
+        "p_value": 0.0037203256995595032,
+        "tau": 27.3
+      },
+      "O3": {
+        "ks_stat": 0.4104,
+        "p_value": 0.0022532895573948875,
+        "tau": 33.0
+      },
+      "RAIN": {
+        "ks_stat": 0.5674,
+        "p_value": 7.180493396145309e-88,
+        "tau": 2.1
+      },
+      "WSPM": {
+        "ks_stat": 0.3343,
+        "p_value": 0.0002600106830728676,
+        "tau": 16.6
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 3,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Dingling"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-dingling:ks_harmonic_neff_k2:w0182",
+    "dataset": "Beijing-Dingling",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 182,
+      "start_idx": 30576,
+      "end_idx": 31296,
+      "start_time": "2016-08-26T00:00:00",
+      "end_time": "2016-09-24T23:00:00"
+    },
+    "detected_at": {
+      "idx": 31296,
+      "time": "2016-09-24T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "NO2",
+      "CO",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "NO2": {
+        "ks_stat": 0.4177,
+        "p_value": 0.00026081309563942925,
+        "tau": 26.0
+      },
+      "CO": {
+        "ks_stat": 0.5025,
+        "p_value": 0.0027792684018106847,
+        "tau": 51.1
+      },
+      "RAIN": {
+        "ks_stat": 0.3914,
+        "p_value": 4.8016606289954334e-42,
+        "tau": 2.1
+      },
+      "WSPM": {
+        "ks_stat": 0.3363,
+        "p_value": 0.00023332470368599484,
+        "tau": 16.6
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 4,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Dingling"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-dongsi:ks_harmonic_neff_k2:w0149",
+    "dataset": "Beijing-Dongsi",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 149,
+      "start_idx": 25032,
+      "end_idx": 25752,
+      "start_time": "2016-01-08T00:00:00",
+      "end_time": "2016-02-06T23:00:00"
+    },
+    "detected_at": {
+      "idx": 25752,
+      "time": "2016-02-06T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.4545,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "SO2",
+      "CO",
+      "DEWP",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4184,
+        "p_value": 0.003884001468167591,
+        "tau": 37.3
+      },
+      "SO2": {
+        "ks_stat": 0.6685,
+        "p_value": 2.693094695961722e-08,
+        "tau": 32.8
+      },
+      "CO": {
+        "ks_stat": 0.4716,
+        "p_value": 0.004283656171388472,
+        "tau": 48.1
+      },
+      "DEWP": {
+        "ks_stat": 0.4523,
+        "p_value": 0.004818823830829839,
+        "tau": 45.2
+      },
+      "RAIN": {
+        "ks_stat": 0.3305,
+        "p_value": 3.415922417549629e-23,
+        "tau": 2.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 1,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Dongsi"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-dongsi:ks_harmonic_neff_k2:w0151",
+    "dataset": "Beijing-Dongsi",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 151,
+      "start_idx": 25368,
+      "end_idx": 26088,
+      "start_time": "2016-01-22T00:00:00",
+      "end_time": "2016-02-20T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26088,
+      "time": "2016-02-20T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.4545,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.5424,
+        "p_value": 5.5300818500463054e-05,
+        "tau": 37.3
+      },
+      "PM10": {
+        "ks_stat": 0.4039,
+        "p_value": 0.0015103039115966007,
+        "tau": 30.2
+      },
+      "SO2": {
+        "ks_stat": 0.6987,
+        "p_value": 5.026848667517431e-09,
+        "tau": 32.8
+      },
+      "CO": {
+        "ks_stat": 0.5356,
+        "p_value": 0.0007216886593347885,
+        "tau": 48.1
+      },
+      "RAIN": {
+        "ks_stat": 0.345,
+        "p_value": 3.0665810254163195e-25,
+        "tau": 2.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "cooldown",
+      "cooldown_windows": 4
+    },
+    "station": "Dongsi"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-dongsi:ks_harmonic_neff_k2:w0152",
+    "dataset": "Beijing-Dongsi",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 152,
+      "start_idx": 25536,
+      "end_idx": 26256,
+      "start_time": "2016-01-29T00:00:00",
+      "end_time": "2016-02-27T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26256,
+      "time": "2016-02-27T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.4545,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.5486,
+        "p_value": 4.3439755153700336e-05,
+        "tau": 37.3
+      },
+      "PM10": {
+        "ks_stat": 0.4574,
+        "p_value": 0.00019838235362322566,
+        "tau": 30.2
+      },
+      "SO2": {
+        "ks_stat": 0.7253,
+        "p_value": 1.0853850368794309e-09,
+        "tau": 32.8
+      },
+      "CO": {
+        "ks_stat": 0.5195,
+        "p_value": 0.001152658771672626,
+        "tau": 48.1
+      },
+      "RAIN": {
+        "ks_stat": 0.3666,
+        "p_value": 1.932452928034174e-28,
+        "tau": 2.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Dongsi"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-guanyuan:ks_harmonic_neff_k2:w0151",
+    "dataset": "Beijing-Guanyuan",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 151,
+      "start_idx": 25368,
+      "end_idx": 26088,
+      "start_time": "2016-01-22T00:00:00",
+      "end_time": "2016-02-20T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26088,
+      "time": "2016-02-20T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.6364,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "DEWP",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.5319,
+        "p_value": 0.0001087330981021433,
+        "tau": 38.3
+      },
+      "PM10": {
+        "ks_stat": 0.4824,
+        "p_value": 6.704717933240853e-05,
+        "tau": 30.1
+      },
+      "SO2": {
+        "ks_stat": 0.7189,
+        "p_value": 9.962904935106767e-10,
+        "tau": 32.1
+      },
+      "NO2": {
+        "ks_stat": 0.4122,
+        "p_value": 0.0010533237517418824,
+        "tau": 30.0
+      },
+      "CO": {
+        "ks_stat": 0.517,
+        "p_value": 0.0008280679357395051,
+        "tau": 45.7
+      },
+      "DEWP": {
+        "ks_stat": 0.5173,
+        "p_value": 0.000759199959558714,
+        "tau": 45.2
+      },
+      "RAIN": {
+        "ks_stat": 0.3329,
+        "p_value": 1.9726421003927382e-38,
+        "tau": 1.7
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 1,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Guanyuan"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-guanyuan:ks_harmonic_neff_k2:w0152",
+    "dataset": "Beijing-Guanyuan",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 152,
+      "start_idx": 25536,
+      "end_idx": 26256,
+      "start_time": "2016-01-29T00:00:00",
+      "end_time": "2016-02-27T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26256,
+      "time": "2016-02-27T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.6364,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "DEWP",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.5375,
+        "p_value": 8.82208447917025e-05,
+        "tau": 38.3
+      },
+      "PM10": {
+        "ks_stat": 0.5059,
+        "p_value": 2.3938696086728714e-05,
+        "tau": 30.1
+      },
+      "SO2": {
+        "ks_stat": 0.7493,
+        "p_value": 1.5703100550227547e-10,
+        "tau": 32.1
+      },
+      "NO2": {
+        "ks_stat": 0.4344,
+        "p_value": 0.00045661876646052184,
+        "tau": 30.0
+      },
+      "CO": {
+        "ks_stat": 0.5198,
+        "p_value": 0.0007614086318181828,
+        "tau": 45.7
+      },
+      "DEWP": {
+        "ks_stat": 0.4776,
+        "p_value": 0.00242709357046926,
+        "tau": 45.2
+      },
+      "RAIN": {
+        "ks_stat": 0.3406,
+        "p_value": 3.208162851667506e-40,
+        "tau": 1.7
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 1,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Guanyuan"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-guanyuan:ks_harmonic_neff_k2:w0153",
+    "dataset": "Beijing-Guanyuan",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 153,
+      "start_idx": 25704,
+      "end_idx": 26424,
+      "start_time": "2016-02-05T00:00:00",
+      "end_time": "2016-03-05T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26424,
+      "time": "2016-03-05T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.5455,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4197,
+        "p_value": 0.0044240715751961545,
+        "tau": 38.3
+      },
+      "PM10": {
+        "ks_stat": 0.3687,
+        "p_value": 0.00486888988343956,
+        "tau": 30.1
+      },
+      "SO2": {
+        "ks_stat": 0.6666,
+        "p_value": 2.015936151582785e-08,
+        "tau": 32.1
+      },
+      "NO2": {
+        "ks_stat": 0.4122,
+        "p_value": 0.0010533237517418824,
+        "tau": 30.0
+      },
+      "CO": {
+        "ks_stat": 0.4548,
+        "p_value": 0.004826943129679553,
+        "tau": 45.7
+      },
+      "RAIN": {
+        "ks_stat": 0.356,
+        "p_value": 6.737648449381358e-44,
+        "tau": 1.7
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 1,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Guanyuan"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-guanyuan:ks_harmonic_neff_k2:w0154",
+    "dataset": "Beijing-Guanyuan",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 154,
+      "start_idx": 25872,
+      "end_idx": 26592,
+      "start_time": "2016-02-12T00:00:00",
+      "end_time": "2016-03-12T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26592,
+      "time": "2016-03-12T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.5455,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4692,
+        "p_value": 0.0009609887172252957,
+        "tau": 38.3
+      },
+      "PM10": {
+        "ks_stat": 0.3994,
+        "p_value": 0.001712406591201551,
+        "tau": 30.1
+      },
+      "SO2": {
+        "ks_stat": 0.6641,
+        "p_value": 2.310523003877901e-08,
+        "tau": 32.1
+      },
+      "NO2": {
+        "ks_stat": 0.4511,
+        "p_value": 0.00023702395469863517,
+        "tau": 30.0
+      },
+      "CO": {
+        "ks_stat": 0.5003,
+        "p_value": 0.0013594917930642536,
+        "tau": 45.7
+      },
+      "RAIN": {
+        "ks_stat": 0.3797,
+        "p_value": 7.098810532798155e-50,
+        "tau": 1.7
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 1,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Guanyuan"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-gucheng:ks_harmonic_neff_k2:w0149",
+    "dataset": "Beijing-Gucheng",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 149,
+      "start_idx": 25032,
+      "end_idx": 25752,
+      "start_time": "2016-01-08T00:00:00",
+      "end_time": "2016-02-06T23:00:00"
+    },
+    "detected_at": {
+      "idx": 25752,
+      "time": "2016-02-06T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "CO",
+      "DEWP",
+      "RAIN"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.6138,
+        "p_value": 1.4366541785454016e-07,
+        "tau": 30.5
+      },
+      "CO": {
+        "ks_stat": 0.5319,
+        "p_value": 0.0003467371735531708,
+        "tau": 43.5
+      },
+      "DEWP": {
+        "ks_stat": 0.5268,
+        "p_value": 0.000538464041170774,
+        "tau": 44.9
+      },
+      "RAIN": {
+        "ks_stat": 0.3521,
+        "p_value": 1.3961461668585956e-39,
+        "tau": 1.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 1,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Gucheng"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-gucheng:ks_harmonic_neff_k2:w0150",
+    "dataset": "Beijing-Gucheng",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 150,
+      "start_idx": 25200,
+      "end_idx": 25920,
+      "start_time": "2016-01-15T00:00:00",
+      "end_time": "2016-02-13T23:00:00"
+    },
+    "detected_at": {
+      "idx": 25920,
+      "time": "2016-02-13T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.5951,
+        "p_value": 3.840203142641454e-07,
+        "tau": 30.5
+      },
+      "NO2": {
+        "ks_stat": 0.3787,
+        "p_value": 0.0033852622056897196,
+        "tau": 29.9
+      },
+      "CO": {
+        "ks_stat": 0.5094,
+        "p_value": 0.0007104963897496259,
+        "tau": 43.5
+      },
+      "RAIN": {
+        "ks_stat": 0.3521,
+        "p_value": 1.3961461668585956e-39,
+        "tau": 1.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 1,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Gucheng"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-gucheng:ks_harmonic_neff_k2:w0151",
+    "dataset": "Beijing-Gucheng",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 151,
+      "start_idx": 25368,
+      "end_idx": 26088,
+      "start_time": "2016-01-22T00:00:00",
+      "end_time": "2016-02-20T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26088,
+      "time": "2016-02-20T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.7273,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "DEWP",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4966,
+        "p_value": 0.0006936783602549819,
+        "tau": 41.2
+      },
+      "PM10": {
+        "ks_stat": 0.4314,
+        "p_value": 0.0007174632740690306,
+        "tau": 31.2
+      },
+      "SO2": {
+        "ks_stat": 0.678,
+        "p_value": 3.836630961232643e-09,
+        "tau": 30.5
+      },
+      "NO2": {
+        "ks_stat": 0.5192,
+        "p_value": 1.2340854800036296e-05,
+        "tau": 29.9
+      },
+      "CO": {
+        "ks_stat": 0.6275,
+        "p_value": 1.1671103632603235e-05,
+        "tau": 43.5
+      },
+      "DEWP": {
+        "ks_stat": 0.458,
+        "p_value": 0.0040062311584410076,
+        "tau": 44.9
+      },
+      "RAIN": {
+        "ks_stat": 0.3521,
+        "p_value": 1.3961461668585956e-39,
+        "tau": 1.8
+      },
+      "WSPM": {
+        "ks_stat": 0.3685,
+        "p_value": 0.00014155631082624353,
+        "tau": 18.9
+      }
+    },
+    "severity": "medium",
+    "episode": {
+      "id": 1,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Gucheng"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-gucheng:ks_harmonic_neff_k2:w0152",
+    "dataset": "Beijing-Gucheng",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 152,
+      "start_idx": 25536,
+      "end_idx": 26256,
+      "start_time": "2016-01-29T00:00:00",
+      "end_time": "2016-02-27T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26256,
+      "time": "2016-02-27T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.6364,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.5229,
+        "p_value": 0.00029161260096523256,
+        "tau": 41.2
+      },
+      "PM10": {
+        "ks_stat": 0.4757,
+        "p_value": 0.0001295252100166616,
+        "tau": 31.2
+      },
+      "SO2": {
+        "ks_stat": 0.7015,
+        "p_value": 9.338888459922349e-10,
+        "tau": 30.5
+      },
+      "NO2": {
+        "ks_stat": 0.5599,
+        "p_value": 1.7498987726199563e-06,
+        "tau": 29.9
+      },
+      "CO": {
+        "ks_stat": 0.6263,
+        "p_value": 1.2220500587230606e-05,
+        "tau": 43.5
+      },
+      "RAIN": {
+        "ks_stat": 0.3533,
+        "p_value": 7.330086148134111e-40,
+        "tau": 1.8
+      },
+      "WSPM": {
+        "ks_stat": 0.3803,
+        "p_value": 7.579117560249131e-05,
+        "tau": 18.9
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 1,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Gucheng"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-gucheng:ks_harmonic_neff_k2:w0153",
+    "dataset": "Beijing-Gucheng",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 153,
+      "start_idx": 25704,
+      "end_idx": 26424,
+      "start_time": "2016-02-05T00:00:00",
+      "end_time": "2016-03-05T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26424,
+      "time": "2016-03-05T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.4545,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.6329,
+        "p_value": 5.0843641776136445e-08,
+        "tau": 30.5
+      },
+      "NO2": {
+        "ks_stat": 0.4907,
+        "p_value": 4.446182856330458e-05,
+        "tau": 29.9
+      },
+      "CO": {
+        "ks_stat": 0.5191,
+        "p_value": 0.0005234763395404097,
+        "tau": 43.5
+      },
+      "RAIN": {
+        "ks_stat": 0.3572,
+        "p_value": 9.86067038333585e-41,
+        "tau": 1.8
+      },
+      "WSPM": {
+        "ks_stat": 0.3709,
+        "p_value": 0.0001244585305380649,
+        "tau": 18.9
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 1,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Gucheng"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-gucheng:ks_harmonic_neff_k2:w0154",
+    "dataset": "Beijing-Gucheng",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 154,
+      "start_idx": 25872,
+      "end_idx": 26592,
+      "start_time": "2016-02-12T00:00:00",
+      "end_time": "2016-03-12T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26592,
+      "time": "2016-03-12T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.6364,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4719,
+        "p_value": 0.0015012580304915573,
+        "tau": 41.2
+      },
+      "PM10": {
+        "ks_stat": 0.4029,
+        "p_value": 0.001978229809438451,
+        "tau": 31.2
+      },
+      "SO2": {
+        "ks_stat": 0.6463,
+        "p_value": 2.403731175485027e-08,
+        "tau": 30.5
+      },
+      "NO2": {
+        "ks_stat": 0.4823,
+        "p_value": 6.378220671640787e-05,
+        "tau": 29.9
+      },
+      "CO": {
+        "ks_stat": 0.5163,
+        "p_value": 0.0005716514925400187,
+        "tau": 43.5
+      },
+      "RAIN": {
+        "ks_stat": 0.3695,
+        "p_value": 1.4869757216561703e-43,
+        "tau": 1.8
+      },
+      "WSPM": {
+        "ks_stat": 0.4279,
+        "p_value": 5.064037566094547e-06,
+        "tau": 18.9
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 1,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Gucheng"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-gucheng:ks_harmonic_neff_k2:w0158",
+    "dataset": "Beijing-Gucheng",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 158,
+      "start_idx": 26544,
+      "end_idx": 27264,
+      "start_time": "2016-03-11T00:00:00",
+      "end_time": "2016-04-09T23:00:00"
+    },
+    "detected_at": {
+      "idx": 27264,
+      "time": "2016-04-09T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "TEMP",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.5536,
+        "p_value": 3.0839897538051925e-06,
+        "tau": 30.5
+      },
+      "TEMP": {
+        "ks_stat": 0.482,
+        "p_value": 0.004658370335469414,
+        "tau": 51.0
+      },
+      "RAIN": {
+        "ks_stat": 0.3726,
+        "p_value": 2.816762776571019e-44,
+        "tau": 1.8
+      },
+      "WSPM": {
+        "ks_stat": 0.3249,
+        "p_value": 0.0011857902409934183,
+        "tau": 18.9
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Gucheng"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-gucheng:ks_harmonic_neff_k2:w0159",
+    "dataset": "Beijing-Gucheng",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 159,
+      "start_idx": 26712,
+      "end_idx": 27432,
+      "start_time": "2016-03-18T00:00:00",
+      "end_time": "2016-04-16T23:00:00"
+    },
+    "detected_at": {
+      "idx": 27432,
+      "time": "2016-04-16T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "TEMP",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.6799,
+        "p_value": 3.4196154217947715e-09,
+        "tau": 30.5
+      },
+      "TEMP": {
+        "ks_stat": 0.4867,
+        "p_value": 0.004144661131568008,
+        "tau": 51.0
+      },
+      "RAIN": {
+        "ks_stat": 0.3641,
+        "p_value": 2.578614896521714e-42,
+        "tau": 1.8
+      },
+      "WSPM": {
+        "ks_stat": 0.4009,
+        "p_value": 2.4487046828136296e-05,
+        "tau": 18.9
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Gucheng"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-gucheng:ks_harmonic_neff_k2:w0171",
+    "dataset": "Beijing-Gucheng",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 171,
+      "start_idx": 28728,
+      "end_idx": 29448,
+      "start_time": "2016-06-10T00:00:00",
+      "end_time": "2016-07-09T23:00:00"
+    },
+    "detected_at": {
+      "idx": 29448,
+      "time": "2016-07-09T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "O3",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.4084,
+        "p_value": 0.0013751575248171436,
+        "tau": 30.5
+      },
+      "O3": {
+        "ks_stat": 0.3781,
+        "p_value": 0.001976004979912661,
+        "tau": 27.5
+      },
+      "RAIN": {
+        "ks_stat": 0.6164,
+        "p_value": 1.880858436932752e-120,
+        "tau": 1.8
+      },
+      "WSPM": {
+        "ks_stat": 0.4874,
+        "p_value": 1.0934851289855056e-07,
+        "tau": 18.9
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 3,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Gucheng"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-gucheng:ks_harmonic_neff_k2:w0177",
+    "dataset": "Beijing-Gucheng",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 177,
+      "start_idx": 29736,
+      "end_idx": 30456,
+      "start_time": "2016-07-22T00:00:00",
+      "end_time": "2016-08-20T23:00:00"
+    },
+    "detected_at": {
+      "idx": 30456,
+      "time": "2016-08-20T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "NO2",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.3929,
+        "p_value": 0.002362610251171721,
+        "tau": 30.5
+      },
+      "NO2": {
+        "ks_stat": 0.3797,
+        "p_value": 0.0032677886003576037,
+        "tau": 29.9
+      },
+      "RAIN": {
+        "ks_stat": 0.6867,
+        "p_value": 2.0382743270839363e-149,
+        "tau": 1.8
+      },
+      "WSPM": {
+        "ks_stat": 0.5111,
+        "p_value": 2.074827461536797e-08,
+        "tau": 18.9
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 4,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Gucheng"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-huairou:ks_harmonic_neff_k2:w0144",
+    "dataset": "Beijing-Huairou",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 144,
+      "start_idx": 24192,
+      "end_idx": 24912,
+      "start_time": "2015-12-04T00:00:00",
+      "end_time": "2016-01-02T23:00:00"
+    },
+    "detected_at": {
+      "idx": 24912,
+      "time": "2016-01-02T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "DEWP",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.7438,
+        "p_value": 7.157649262658584e-13,
+        "tau": 25.7
+      },
+      "DEWP": {
+        "ks_stat": 0.5002,
+        "p_value": 0.0012634053835341899,
+        "tau": 45.2
+      },
+      "RAIN": {
+        "ks_stat": 0.3545,
+        "p_value": 6.910462691322288e-17,
+        "tau": 4.4
+      },
+      "WSPM": {
+        "ks_stat": 0.2709,
+        "p_value": 0.0005047096904907749,
+        "tau": 11.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 1,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Huairou"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-huairou:ks_harmonic_neff_k2:w0149",
+    "dataset": "Beijing-Huairou",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 149,
+      "start_idx": 25032,
+      "end_idx": 25752,
+      "start_time": "2016-01-08T00:00:00",
+      "end_time": "2016-02-06T23:00:00"
+    },
+    "detected_at": {
+      "idx": 25752,
+      "time": "2016-02-06T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.5455,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4761,
+        "p_value": 0.0009444603820365294,
+        "tau": 39.4
+      },
+      "SO2": {
+        "ks_stat": 0.7657,
+        "p_value": 1.2876229140745965e-13,
+        "tau": 25.7
+      },
+      "NO2": {
+        "ks_stat": 0.4482,
+        "p_value": 0.0005682050041163886,
+        "tau": 32.7
+      },
+      "CO": {
+        "ks_stat": 0.4692,
+        "p_value": 0.0002498827491093277,
+        "tau": 32.6
+      },
+      "RAIN": {
+        "ks_stat": 0.3174,
+        "p_value": 1.2782806330296532e-13,
+        "tau": 4.4
+      },
+      "WSPM": {
+        "ks_stat": 0.426,
+        "p_value": 2.5176161931863643e-09,
+        "tau": 11.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Huairou"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-huairou:ks_harmonic_neff_k2:w0150",
+    "dataset": "Beijing-Huairou",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 150,
+      "start_idx": 25200,
+      "end_idx": 25920,
+      "start_time": "2016-01-15T00:00:00",
+      "end_time": "2016-02-13T23:00:00"
+    },
+    "detected_at": {
+      "idx": 25920,
+      "time": "2016-02-13T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.5455,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4335,
+        "p_value": 0.0035008612132269145,
+        "tau": 39.4
+      },
+      "SO2": {
+        "ks_stat": 0.7149,
+        "p_value": 6.3470014418139286e-12,
+        "tau": 25.7
+      },
+      "NO2": {
+        "ks_stat": 0.4385,
+        "p_value": 0.0008066404407667416,
+        "tau": 32.7
+      },
+      "CO": {
+        "ks_stat": 0.4095,
+        "p_value": 0.0021291223660297974,
+        "tau": 32.6
+      },
+      "RAIN": {
+        "ks_stat": 0.3174,
+        "p_value": 1.2782806330296532e-13,
+        "tau": 4.4
+      },
+      "WSPM": {
+        "ks_stat": 0.3539,
+        "p_value": 1.4400294566903654e-06,
+        "tau": 11.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Huairou"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-huairou:ks_harmonic_neff_k2:w0151",
+    "dataset": "Beijing-Huairou",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 151,
+      "start_idx": 25368,
+      "end_idx": 26088,
+      "start_time": "2016-01-22T00:00:00",
+      "end_time": "2016-02-20T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26088,
+      "time": "2016-02-20T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.6364,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.5804,
+        "p_value": 2.284452157352391e-05,
+        "tau": 39.4
+      },
+      "PM10": {
+        "ks_stat": 0.4229,
+        "p_value": 0.003457141501165341,
+        "tau": 37.4
+      },
+      "SO2": {
+        "ks_stat": 0.7787,
+        "p_value": 4.552747189786151e-14,
+        "tau": 25.7
+      },
+      "NO2": {
+        "ks_stat": 0.5668,
+        "p_value": 4.274588341068625e-06,
+        "tau": 32.7
+      },
+      "CO": {
+        "ks_stat": 0.5447,
+        "p_value": 1.0987440119617658e-05,
+        "tau": 32.6
+      },
+      "RAIN": {
+        "ks_stat": 0.3186,
+        "p_value": 1.0046238525169655e-13,
+        "tau": 4.4
+      },
+      "WSPM": {
+        "ks_stat": 0.3668,
+        "p_value": 5.039817686020769e-07,
+        "tau": 11.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Huairou"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-huairou:ks_harmonic_neff_k2:w0152",
+    "dataset": "Beijing-Huairou",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 152,
+      "start_idx": 25536,
+      "end_idx": 26256,
+      "start_time": "2016-01-29T00:00:00",
+      "end_time": "2016-02-27T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26256,
+      "time": "2016-02-27T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.6364,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.6123,
+        "p_value": 6.306443890042647e-06,
+        "tau": 39.4
+      },
+      "PM10": {
+        "ks_stat": 0.4826,
+        "p_value": 0.0005048561448394741,
+        "tau": 37.4
+      },
+      "SO2": {
+        "ks_stat": 0.7941,
+        "p_value": 1.3031450077830744e-14,
+        "tau": 25.7
+      },
+      "NO2": {
+        "ks_stat": 0.5793,
+        "p_value": 2.3879966047851854e-06,
+        "tau": 32.7
+      },
+      "CO": {
+        "ks_stat": 0.565,
+        "p_value": 4.360799433771758e-06,
+        "tau": 32.6
+      },
+      "RAIN": {
+        "ks_stat": 0.3248,
+        "p_value": 3.048088268804786e-14,
+        "tau": 4.4
+      },
+      "WSPM": {
+        "ks_stat": 0.3223,
+        "p_value": 1.6062844184636613e-05,
+        "tau": 11.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Huairou"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-huairou:ks_harmonic_neff_k2:w0153",
+    "dataset": "Beijing-Huairou",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 153,
+      "start_idx": 25704,
+      "end_idx": 26424,
+      "start_time": "2016-02-05T00:00:00",
+      "end_time": "2016-03-05T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26424,
+      "time": "2016-03-05T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.5455,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.5119,
+        "p_value": 0.00028622393108092633,
+        "tau": 39.4
+      },
+      "SO2": {
+        "ks_stat": 0.7781,
+        "p_value": 4.789208408526531e-14,
+        "tau": 25.7
+      },
+      "NO2": {
+        "ks_stat": 0.5143,
+        "p_value": 4.280565260065132e-05,
+        "tau": 32.7
+      },
+      "CO": {
+        "ks_stat": 0.4789,
+        "p_value": 0.00017125658058746735,
+        "tau": 32.6
+      },
+      "RAIN": {
+        "ks_stat": 0.3434,
+        "p_value": 7.138615394346947e-16,
+        "tau": 4.4
+      },
+      "WSPM": {
+        "ks_stat": 0.285,
+        "p_value": 0.0002070500680052015,
+        "tau": 11.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Huairou"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-huairou:ks_harmonic_neff_k2:w0154",
+    "dataset": "Beijing-Huairou",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 154,
+      "start_idx": 25872,
+      "end_idx": 26592,
+      "start_time": "2016-02-12T00:00:00",
+      "end_time": "2016-03-12T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26592,
+      "time": "2016-03-12T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.6364,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.5647,
+        "p_value": 4.1986808791950914e-05,
+        "tau": 39.4
+      },
+      "PM10": {
+        "ks_stat": 0.4213,
+        "p_value": 0.003629133650576382,
+        "tau": 37.4
+      },
+      "SO2": {
+        "ks_stat": 0.7894,
+        "p_value": 1.9071058124124196e-14,
+        "tau": 25.7
+      },
+      "NO2": {
+        "ks_stat": 0.5021,
+        "p_value": 7.106604472788797e-05,
+        "tau": 32.7
+      },
+      "CO": {
+        "ks_stat": 0.5012,
+        "p_value": 7.037954205091713e-05,
+        "tau": 32.6
+      },
+      "RAIN": {
+        "ks_stat": 0.3738,
+        "p_value": 9.974598517764536e-19,
+        "tau": 4.4
+      },
+      "WSPM": {
+        "ks_stat": 0.2737,
+        "p_value": 0.0004224729401679637,
+        "tau": 11.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Huairou"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-huairou:ks_harmonic_neff_k2:w0157",
+    "dataset": "Beijing-Huairou",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 157,
+      "start_idx": 26376,
+      "end_idx": 27096,
+      "start_time": "2016-03-04T00:00:00",
+      "end_time": "2016-04-02T23:00:00"
+    },
+    "detected_at": {
+      "idx": 27096,
+      "time": "2016-04-02T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "SO2",
+      "NO2",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4501,
+        "p_value": 0.002132367814530717,
+        "tau": 39.4
+      },
+      "SO2": {
+        "ks_stat": 0.6858,
+        "p_value": 5.232480979111386e-11,
+        "tau": 25.7
+      },
+      "NO2": {
+        "ks_stat": 0.4057,
+        "p_value": 0.0024920420736618903,
+        "tau": 32.7
+      },
+      "RAIN": {
+        "ks_stat": 0.5423,
+        "p_value": 5.963815172871731e-39,
+        "tau": 4.4
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 3,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Huairou"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-huairou:ks_harmonic_neff_k2:w0159",
+    "dataset": "Beijing-Huairou",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 159,
+      "start_idx": 26712,
+      "end_idx": 27432,
+      "start_time": "2016-03-18T00:00:00",
+      "end_time": "2016-04-16T23:00:00"
+    },
+    "detected_at": {
+      "idx": 27432,
+      "time": "2016-04-16T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "NO2",
+      "TEMP",
+      "RAIN"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.6935,
+        "p_value": 3.037771405953516e-11,
+        "tau": 25.7
+      },
+      "NO2": {
+        "ks_stat": 0.4669,
+        "p_value": 0.0002840055383221164,
+        "tau": 32.7
+      },
+      "TEMP": {
+        "ks_stat": 0.4917,
+        "p_value": 0.0018543295589986033,
+        "tau": 46.1
+      },
+      "RAIN": {
+        "ks_stat": 0.4679,
+        "p_value": 4.1300308891433344e-29,
+        "tau": 4.4
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 4,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "cooldown",
+      "cooldown_windows": 4
+    },
+    "station": "Huairou"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-nongzhanguan:ks_harmonic_neff_k2:w0144",
+    "dataset": "Beijing-Nongzhanguan",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 144,
+      "start_idx": 24192,
+      "end_idx": 24912,
+      "start_time": "2015-12-04T00:00:00",
+      "end_time": "2016-01-02T23:00:00"
+    },
+    "detected_at": {
+      "idx": 24912,
+      "time": "2016-01-02T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.4545,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "NO2",
+      "CO",
+      "DEWP",
+      "RAIN"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.4806,
+        "p_value": 8.71763952595425e-05,
+        "tau": 30.6
+      },
+      "NO2": {
+        "ks_stat": 0.4137,
+        "p_value": 0.0008057582670052645,
+        "tau": 29.1
+      },
+      "CO": {
+        "ks_stat": 0.3905,
+        "p_value": 0.00411876136671374,
+        "tau": 32.8
+      },
+      "DEWP": {
+        "ks_stat": 0.4925,
+        "p_value": 0.0015744008994898638,
+        "tau": 45.2
+      },
+      "RAIN": {
+        "ks_stat": 0.3392,
+        "p_value": 2.0880148870277094e-24,
+        "tau": 2.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 1,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Nongzhanguan"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-nongzhanguan:ks_harmonic_neff_k2:w0149",
+    "dataset": "Beijing-Nongzhanguan",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 149,
+      "start_idx": 25032,
+      "end_idx": 25752,
+      "start_time": "2016-01-08T00:00:00",
+      "end_time": "2016-02-06T23:00:00"
+    },
+    "detected_at": {
+      "idx": 25752,
+      "time": "2016-02-06T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.5455,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "CO",
+      "DEWP",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4565,
+        "p_value": 0.0010272666027126979,
+        "tau": 36.6
+      },
+      "PM10": {
+        "ks_stat": 0.4475,
+        "p_value": 0.00033696184294250116,
+        "tau": 30.7
+      },
+      "SO2": {
+        "ks_stat": 0.6699,
+        "p_value": 6.731158550532804e-09,
+        "tau": 30.6
+      },
+      "CO": {
+        "ks_stat": 0.4473,
+        "p_value": 0.0005973433958507027,
+        "tau": 32.8
+      },
+      "DEWP": {
+        "ks_stat": 0.4523,
+        "p_value": 0.004818823830829839,
+        "tau": 45.2
+      },
+      "RAIN": {
+        "ks_stat": 0.3305,
+        "p_value": 3.415922417549629e-23,
+        "tau": 2.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Nongzhanguan"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-nongzhanguan:ks_harmonic_neff_k2:w0150",
+    "dataset": "Beijing-Nongzhanguan",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 150,
+      "start_idx": 25200,
+      "end_idx": 25920,
+      "start_time": "2016-01-15T00:00:00",
+      "end_time": "2016-02-13T23:00:00"
+    },
+    "detected_at": {
+      "idx": 25920,
+      "time": "2016-02-13T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.4545,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4157,
+        "p_value": 0.003741414245354707,
+        "tau": 36.6
+      },
+      "PM10": {
+        "ks_stat": 0.3927,
+        "p_value": 0.002486802075131237,
+        "tau": 30.7
+      },
+      "SO2": {
+        "ks_stat": 0.6307,
+        "p_value": 6.148441580073914e-08,
+        "tau": 30.6
+      },
+      "CO": {
+        "ks_stat": 0.3961,
+        "p_value": 0.0034391820821859276,
+        "tau": 32.8
+      },
+      "RAIN": {
+        "ks_stat": 0.3329,
+        "p_value": 1.5922233138622405e-23,
+        "tau": 2.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Nongzhanguan"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-nongzhanguan:ks_harmonic_neff_k2:w0151",
+    "dataset": "Beijing-Nongzhanguan",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 151,
+      "start_idx": 25368,
+      "end_idx": 26088,
+      "start_time": "2016-01-22T00:00:00",
+      "end_time": "2016-02-20T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26088,
+      "time": "2016-02-20T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.5455,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.5605,
+        "p_value": 2.1973219734682054e-05,
+        "tau": 36.6
+      },
+      "PM10": {
+        "ks_stat": 0.5464,
+        "p_value": 4.745214558514054e-06,
+        "tau": 30.7
+      },
+      "SO2": {
+        "ks_stat": 0.7127,
+        "p_value": 5.13504617051698e-10,
+        "tau": 30.6
+      },
+      "NO2": {
+        "ks_stat": 0.3653,
+        "p_value": 0.004503909322889841,
+        "tau": 29.1
+      },
+      "CO": {
+        "ks_stat": 0.5308,
+        "p_value": 2.168585317417435e-05,
+        "tau": 32.8
+      },
+      "RAIN": {
+        "ks_stat": 0.345,
+        "p_value": 3.0665810254163195e-25,
+        "tau": 2.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Nongzhanguan"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-nongzhanguan:ks_harmonic_neff_k2:w0152",
+    "dataset": "Beijing-Nongzhanguan",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 152,
+      "start_idx": 25536,
+      "end_idx": 26256,
+      "start_time": "2016-01-29T00:00:00",
+      "end_time": "2016-02-27T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26256,
+      "time": "2016-02-27T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.5455,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.5545,
+        "p_value": 2.8035645926072315e-05,
+        "tau": 36.6
+      },
+      "PM10": {
+        "ks_stat": 0.5688,
+        "p_value": 1.5999254209772901e-06,
+        "tau": 30.7
+      },
+      "SO2": {
+        "ks_stat": 0.7415,
+        "p_value": 8.279618553670304e-11,
+        "tau": 30.6
+      },
+      "NO2": {
+        "ks_stat": 0.37,
+        "p_value": 0.0038536876744765885,
+        "tau": 29.1
+      },
+      "CO": {
+        "ks_stat": 0.5144,
+        "p_value": 4.350711241670906e-05,
+        "tau": 32.8
+      },
+      "RAIN": {
+        "ks_stat": 0.3666,
+        "p_value": 1.932452928034174e-28,
+        "tau": 2.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Nongzhanguan"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-nongzhanguan:ks_harmonic_neff_k2:w0153",
+    "dataset": "Beijing-Nongzhanguan",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 153,
+      "start_idx": 25704,
+      "end_idx": 26424,
+      "start_time": "2016-02-05T00:00:00",
+      "end_time": "2016-03-05T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26424,
+      "time": "2016-03-05T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.4545,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4278,
+        "p_value": 0.002580221956124236,
+        "tau": 36.6
+      },
+      "PM10": {
+        "ks_stat": 0.4261,
+        "p_value": 0.0007573600582451109,
+        "tau": 30.7
+      },
+      "SO2": {
+        "ks_stat": 0.6544,
+        "p_value": 1.6401180057747315e-08,
+        "tau": 30.6
+      },
+      "CO": {
+        "ks_stat": 0.4353,
+        "p_value": 0.0009187421134178216,
+        "tau": 32.8
+      },
+      "RAIN": {
+        "ks_stat": 0.4005,
+        "p_value": 7.428832624266127e-34,
+        "tau": 2.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Nongzhanguan"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-nongzhanguan:ks_harmonic_neff_k2:w0154",
+    "dataset": "Beijing-Nongzhanguan",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 154,
+      "start_idx": 25872,
+      "end_idx": 26592,
+      "start_time": "2016-02-12T00:00:00",
+      "end_time": "2016-03-12T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26592,
+      "time": "2016-03-12T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.5455,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4782,
+        "p_value": 0.0004913499383635417,
+        "tau": 36.6
+      },
+      "PM10": {
+        "ks_stat": 0.4559,
+        "p_value": 0.00024234218665836424,
+        "tau": 30.7
+      },
+      "SO2": {
+        "ks_stat": 0.665,
+        "p_value": 8.93993646897773e-09,
+        "tau": 30.6
+      },
+      "NO2": {
+        "ks_stat": 0.3711,
+        "p_value": 0.003705225397306262,
+        "tau": 29.1
+      },
+      "CO": {
+        "ks_stat": 0.4647,
+        "p_value": 0.0003139179792141506,
+        "tau": 32.8
+      },
+      "RAIN": {
+        "ks_stat": 0.4474,
+        "p_value": 3.79002584546026e-42,
+        "tau": 2.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Nongzhanguan"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-shunyi:ks_harmonic_neff_k2:w0149",
+    "dataset": "Beijing-Shunyi",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 149,
+      "start_idx": 25032,
+      "end_idx": 25752,
+      "start_time": "2016-01-08T00:00:00",
+      "end_time": "2016-02-06T23:00:00"
+    },
+    "detected_at": {
+      "idx": 25752,
+      "time": "2016-02-06T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.4545,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "SO2",
+      "CO",
+      "DEWP",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4662,
+        "p_value": 0.0011304869373278102,
+        "tau": 38.7
+      },
+      "SO2": {
+        "ks_stat": 0.6477,
+        "p_value": 5.7242630008253906e-09,
+        "tau": 28.4
+      },
+      "CO": {
+        "ks_stat": 0.4731,
+        "p_value": 7.713003560709445e-05,
+        "tau": 29.3
+      },
+      "DEWP": {
+        "ks_stat": 0.489,
+        "p_value": 0.002444596270645356,
+        "tau": 47.4
+      },
+      "RAIN": {
+        "ks_stat": 0.3567,
+        "p_value": 3.041844430854552e-26,
+        "tau": 2.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 1,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Shunyi"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-shunyi:ks_harmonic_neff_k2:w0151",
+    "dataset": "Beijing-Shunyi",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 151,
+      "start_idx": 25368,
+      "end_idx": 26088,
+      "start_time": "2016-01-22T00:00:00",
+      "end_time": "2016-02-20T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26088,
+      "time": "2016-02-20T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.5455,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.5557,
+        "p_value": 4.870672536683714e-05,
+        "tau": 38.7
+      },
+      "PM10": {
+        "ks_stat": 0.4757,
+        "p_value": 0.0003256708356946366,
+        "tau": 34.5
+      },
+      "SO2": {
+        "ks_stat": 0.683,
+        "p_value": 6.335854701909116e-10,
+        "tau": 28.4
+      },
+      "NO2": {
+        "ks_stat": 0.456,
+        "p_value": 0.00016501777901844553,
+        "tau": 29.4
+      },
+      "CO": {
+        "ks_stat": 0.5412,
+        "p_value": 3.358486446116019e-06,
+        "tau": 29.3
+      },
+      "RAIN": {
+        "ks_stat": 0.3612,
+        "p_value": 6.834413367458652e-27,
+        "tau": 2.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "cooldown",
+      "cooldown_windows": 4
+    },
+    "station": "Shunyi"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-shunyi:ks_harmonic_neff_k2:w0152",
+    "dataset": "Beijing-Shunyi",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 152,
+      "start_idx": 25536,
+      "end_idx": 26256,
+      "start_time": "2016-01-29T00:00:00",
+      "end_time": "2016-02-27T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26256,
+      "time": "2016-02-27T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.5455,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.5685,
+        "p_value": 2.9617276180366772e-05,
+        "tau": 38.7
+      },
+      "PM10": {
+        "ks_stat": 0.5492,
+        "p_value": 1.788420577066182e-05,
+        "tau": 34.5
+      },
+      "SO2": {
+        "ks_stat": 0.6906,
+        "p_value": 3.86646988235971e-10,
+        "tau": 28.4
+      },
+      "NO2": {
+        "ks_stat": 0.4284,
+        "p_value": 0.0004977001562219957,
+        "tau": 29.4
+      },
+      "CO": {
+        "ks_stat": 0.5189,
+        "p_value": 9.813594165276881e-06,
+        "tau": 29.3
+      },
+      "RAIN": {
+        "ks_stat": 0.3748,
+        "p_value": 6.235327493357461e-29,
+        "tau": 2.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Shunyi"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-shunyi:ks_harmonic_neff_k2:w0153",
+    "dataset": "Beijing-Shunyi",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 153,
+      "start_idx": 25704,
+      "end_idx": 26424,
+      "start_time": "2016-02-05T00:00:00",
+      "end_time": "2016-03-05T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26424,
+      "time": "2016-03-05T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.4545,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4588,
+        "p_value": 0.0014324683796563694,
+        "tau": 38.7
+      },
+      "PM10": {
+        "ks_stat": 0.4346,
+        "p_value": 0.0013755742789926474,
+        "tau": 34.5
+      },
+      "SO2": {
+        "ks_stat": 0.6334,
+        "p_value": 1.3505458142158821e-08,
+        "tau": 28.4
+      },
+      "CO": {
+        "ks_stat": 0.43,
+        "p_value": 0.00045181163590282724,
+        "tau": 29.3
+      },
+      "RAIN": {
+        "ks_stat": 0.3958,
+        "p_value": 3.356973907429703e-32,
+        "tau": 2.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Shunyi"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-shunyi:ks_harmonic_neff_k2:w0154",
+    "dataset": "Beijing-Shunyi",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 154,
+      "start_idx": 25872,
+      "end_idx": 26592,
+      "start_time": "2016-02-12T00:00:00",
+      "end_time": "2016-03-12T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26592,
+      "time": "2016-03-12T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.4545,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.5102,
+        "p_value": 0.0002582660987942483,
+        "tau": 38.7
+      },
+      "PM10": {
+        "ks_stat": 0.4797,
+        "p_value": 0.00028111023032998804,
+        "tau": 34.5
+      },
+      "SO2": {
+        "ks_stat": 0.6435,
+        "p_value": 7.383895191477898e-09,
+        "tau": 28.4
+      },
+      "CO": {
+        "ks_stat": 0.4503,
+        "p_value": 0.000201028802077634,
+        "tau": 29.3
+      },
+      "RAIN": {
+        "ks_stat": 0.4366,
+        "p_value": 4.2464265074316814e-39,
+        "tau": 2.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Shunyi"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-tiantan:ks_harmonic_neff_k2:w0149",
+    "dataset": "Beijing-Tiantan",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 149,
+      "start_idx": 25032,
+      "end_idx": 25752,
+      "start_time": "2016-01-08T00:00:00",
+      "end_time": "2016-02-06T23:00:00"
+    },
+    "detected_at": {
+      "idx": 25752,
+      "time": "2016-02-06T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "CO",
+      "DEWP",
+      "RAIN"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.6561,
+        "p_value": 1.9292731092687656e-09,
+        "tau": 27.6
+      },
+      "CO": {
+        "ks_stat": 0.4213,
+        "p_value": 0.0013407923989440945,
+        "tau": 32.3
+      },
+      "DEWP": {
+        "ks_stat": 0.4523,
+        "p_value": 0.004818823830829839,
+        "tau": 45.2
+      },
+      "RAIN": {
+        "ks_stat": 0.3305,
+        "p_value": 3.415922417549629e-23,
+        "tau": 2.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 1,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Tiantan"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-tiantan:ks_harmonic_neff_k2:w0151",
+    "dataset": "Beijing-Tiantan",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 151,
+      "start_idx": 25368,
+      "end_idx": 26088,
+      "start_time": "2016-01-22T00:00:00",
+      "end_time": "2016-02-20T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26088,
+      "time": "2016-02-20T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.5455,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.5042,
+        "p_value": 0.0003118661879655092,
+        "tau": 38.6
+      },
+      "PM10": {
+        "ks_stat": 0.4014,
+        "p_value": 0.002390921107818482,
+        "tau": 31.9
+      },
+      "SO2": {
+        "ks_stat": 0.7281,
+        "p_value": 1.5786668999784588e-11,
+        "tau": 27.6
+      },
+      "NO2": {
+        "ks_stat": 0.3945,
+        "p_value": 0.001494350899022744,
+        "tau": 28.8
+      },
+      "CO": {
+        "ks_stat": 0.5199,
+        "p_value": 2.935488991267547e-05,
+        "tau": 32.3
+      },
+      "RAIN": {
+        "ks_stat": 0.345,
+        "p_value": 3.0665810254163195e-25,
+        "tau": 2.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "cooldown",
+      "cooldown_windows": 4
+    },
+    "station": "Tiantan"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-tiantan:ks_harmonic_neff_k2:w0152",
+    "dataset": "Beijing-Tiantan",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 152,
+      "start_idx": 25536,
+      "end_idx": 26256,
+      "start_time": "2016-01-29T00:00:00",
+      "end_time": "2016-02-27T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26256,
+      "time": "2016-02-27T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.5455,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.5222,
+        "p_value": 0.00016459404076720401,
+        "tau": 38.6
+      },
+      "PM10": {
+        "ks_stat": 0.4467,
+        "p_value": 0.00048079260342526057,
+        "tau": 31.9
+      },
+      "SO2": {
+        "ks_stat": 0.7781,
+        "p_value": 4.178712618071607e-13,
+        "tau": 27.6
+      },
+      "NO2": {
+        "ks_stat": 0.4243,
+        "p_value": 0.0004845899437718003,
+        "tau": 28.8
+      },
+      "CO": {
+        "ks_stat": 0.5013,
+        "p_value": 6.403982463304046e-05,
+        "tau": 32.3
+      },
+      "RAIN": {
+        "ks_stat": 0.3666,
+        "p_value": 1.932452928034174e-28,
+        "tau": 2.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Tiantan"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-tiantan:ks_harmonic_neff_k2:w0153",
+    "dataset": "Beijing-Tiantan",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 153,
+      "start_idx": 25704,
+      "end_idx": 26424,
+      "start_time": "2016-02-05T00:00:00",
+      "end_time": "2016-03-05T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26424,
+      "time": "2016-03-05T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.7385,
+        "p_value": 7.551589943924917e-12,
+        "tau": 27.6
+      },
+      "NO2": {
+        "ks_stat": 0.3895,
+        "p_value": 0.0017965817747733219,
+        "tau": 28.8
+      },
+      "CO": {
+        "ks_stat": 0.4202,
+        "p_value": 0.0013912157320488951,
+        "tau": 32.3
+      },
+      "RAIN": {
+        "ks_stat": 0.4005,
+        "p_value": 7.428832624266127e-34,
+        "tau": 2.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Tiantan"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-tiantan:ks_harmonic_neff_k2:w0154",
+    "dataset": "Beijing-Tiantan",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 154,
+      "start_idx": 25872,
+      "end_idx": 26592,
+      "start_time": "2016-02-12T00:00:00",
+      "end_time": "2016-03-12T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26592,
+      "time": "2016-03-12T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.4545,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4631,
+        "p_value": 0.001229027982014376,
+        "tau": 38.6
+      },
+      "SO2": {
+        "ks_stat": 0.7589,
+        "p_value": 1.7289771762999464e-12,
+        "tau": 27.6
+      },
+      "NO2": {
+        "ks_stat": 0.4239,
+        "p_value": 0.0004922445834441573,
+        "tau": 28.8
+      },
+      "CO": {
+        "ks_stat": 0.4633,
+        "p_value": 0.000290510086012216,
+        "tau": 32.3
+      },
+      "RAIN": {
+        "ks_stat": 0.4474,
+        "p_value": 3.79002584546026e-42,
+        "tau": 2.8
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Tiantan"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-wanliu:ks_harmonic_neff_k2:w0149",
+    "dataset": "Beijing-Wanliu",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 149,
+      "start_idx": 25032,
+      "end_idx": 25752,
+      "start_time": "2016-01-08T00:00:00",
+      "end_time": "2016-02-06T23:00:00"
+    },
+    "detected_at": {
+      "idx": 25752,
+      "time": "2016-02-06T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.6364,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "DEWP",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4596,
+        "p_value": 0.0015924760190231257,
+        "tau": 39.4
+      },
+      "PM10": {
+        "ks_stat": 0.4264,
+        "p_value": 0.0007698965963841616,
+        "tau": 30.8
+      },
+      "SO2": {
+        "ks_stat": 0.6533,
+        "p_value": 5.715665605483291e-06,
+        "tau": 44.5
+      },
+      "NO2": {
+        "ks_stat": 0.4558,
+        "p_value": 0.0021890609662604007,
+        "tau": 40.6
+      },
+      "CO": {
+        "ks_stat": 0.4697,
+        "p_value": 0.0007970236021063611,
+        "tau": 37.5
+      },
+      "DEWP": {
+        "ks_stat": 0.5433,
+        "p_value": 0.0003373025761109442,
+        "tau": 45.2
+      },
+      "RAIN": {
+        "ks_stat": 0.3323,
+        "p_value": 2.6623954940110136e-38,
+        "tau": 1.7
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 1,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Wanliu"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-wanliu:ks_harmonic_neff_k2:w0150",
+    "dataset": "Beijing-Wanliu",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 150,
+      "start_idx": 25200,
+      "end_idx": 25920,
+      "start_time": "2016-01-15T00:00:00",
+      "end_time": "2016-02-13T23:00:00"
+    },
+    "detected_at": {
+      "idx": 25920,
+      "time": "2016-02-13T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.5455,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4245,
+        "p_value": 0.004545703129530377,
+        "tau": 39.4
+      },
+      "PM10": {
+        "ks_stat": 0.4004,
+        "p_value": 0.0019508995963101522,
+        "tau": 30.8
+      },
+      "SO2": {
+        "ks_stat": 0.6257,
+        "p_value": 1.6398401888519118e-05,
+        "tau": 44.5
+      },
+      "NO2": {
+        "ks_stat": 0.4828,
+        "p_value": 0.0009525087429159367,
+        "tau": 40.6
+      },
+      "CO": {
+        "ks_stat": 0.485,
+        "p_value": 0.00047505684951575013,
+        "tau": 37.5
+      },
+      "RAIN": {
+        "ks_stat": 0.3323,
+        "p_value": 2.6623954940110136e-38,
+        "tau": 1.7
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 1,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Wanliu"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-wanliu:ks_harmonic_neff_k2:w0151",
+    "dataset": "Beijing-Wanliu",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 151,
+      "start_idx": 25368,
+      "end_idx": 26088,
+      "start_time": "2016-01-22T00:00:00",
+      "end_time": "2016-02-20T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26088,
+      "time": "2016-02-20T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.6364,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "DEWP",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.5668,
+        "p_value": 3.875444897598311e-05,
+        "tau": 39.4
+      },
+      "PM10": {
+        "ks_stat": 0.556,
+        "p_value": 3.1385046703265256e-06,
+        "tau": 30.8
+      },
+      "SO2": {
+        "ks_stat": 0.7062,
+        "p_value": 6.636636920411096e-07,
+        "tau": 44.5
+      },
+      "NO2": {
+        "ks_stat": 0.6109,
+        "p_value": 9.604498400178626e-06,
+        "tau": 40.6
+      },
+      "CO": {
+        "ks_stat": 0.6392,
+        "p_value": 1.0153430617426712e-06,
+        "tau": 37.5
+      },
+      "DEWP": {
+        "ks_stat": 0.4791,
+        "p_value": 0.0023252635387791924,
+        "tau": 45.2
+      },
+      "RAIN": {
+        "ks_stat": 0.3329,
+        "p_value": 1.9726421003927382e-38,
+        "tau": 1.7
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 1,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Wanliu"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-wanliu:ks_harmonic_neff_k2:w0152",
+    "dataset": "Beijing-Wanliu",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 152,
+      "start_idx": 25536,
+      "end_idx": 26256,
+      "start_time": "2016-01-29T00:00:00",
+      "end_time": "2016-02-27T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26256,
+      "time": "2016-02-27T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.5455,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.5798,
+        "p_value": 2.3376274803831154e-05,
+        "tau": 39.4
+      },
+      "PM10": {
+        "ks_stat": 0.5908,
+        "p_value": 5.584799567286776e-07,
+        "tau": 30.8
+      },
+      "SO2": {
+        "ks_stat": 0.7537,
+        "p_value": 8.364140661779487e-08,
+        "tau": 44.5
+      },
+      "NO2": {
+        "ks_stat": 0.6441,
+        "p_value": 2.445294663083848e-06,
+        "tau": 40.6
+      },
+      "CO": {
+        "ks_stat": 0.6782,
+        "p_value": 1.6391502419169235e-07,
+        "tau": 37.5
+      },
+      "RAIN": {
+        "ks_stat": 0.3406,
+        "p_value": 3.208162851667506e-40,
+        "tau": 1.7
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 1,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Wanliu"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-wanliu:ks_harmonic_neff_k2:w0153",
+    "dataset": "Beijing-Wanliu",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 153,
+      "start_idx": 25704,
+      "end_idx": 26424,
+      "start_time": "2016-02-05T00:00:00",
+      "end_time": "2016-03-05T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26424,
+      "time": "2016-03-05T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.5455,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4597,
+        "p_value": 0.0015877785408882272,
+        "tau": 39.4
+      },
+      "PM10": {
+        "ks_stat": 0.468,
+        "p_value": 0.00015461477725635638,
+        "tau": 30.8
+      },
+      "SO2": {
+        "ks_stat": 0.6828,
+        "p_value": 1.754785983211149e-06,
+        "tau": 44.5
+      },
+      "NO2": {
+        "ks_stat": 0.5316,
+        "p_value": 0.0001876500649215371,
+        "tau": 40.6
+      },
+      "CO": {
+        "ks_stat": 0.581,
+        "p_value": 1.2608792280563502e-05,
+        "tau": 37.5
+      },
+      "RAIN": {
+        "ks_stat": 0.356,
+        "p_value": 6.737648449381358e-44,
+        "tau": 1.7
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 1,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Wanliu"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-wanliu:ks_harmonic_neff_k2:w0154",
+    "dataset": "Beijing-Wanliu",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 154,
+      "start_idx": 25872,
+      "end_idx": 26592,
+      "start_time": "2016-02-12T00:00:00",
+      "end_time": "2016-03-12T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26592,
+      "time": "2016-03-12T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.6364,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "O3",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4901,
+        "p_value": 0.0005978626150824932,
+        "tau": 39.4
+      },
+      "PM10": {
+        "ks_stat": 0.4852,
+        "p_value": 7.611117120134645e-05,
+        "tau": 30.8
+      },
+      "SO2": {
+        "ks_stat": 0.6877,
+        "p_value": 1.437170575873977e-06,
+        "tau": 44.5
+      },
+      "NO2": {
+        "ks_stat": 0.5052,
+        "p_value": 0.00046055445459296604,
+        "tau": 40.6
+      },
+      "CO": {
+        "ks_stat": 0.5838,
+        "p_value": 1.1241594635981805e-05,
+        "tau": 37.5
+      },
+      "O3": {
+        "ks_stat": 0.3294,
+        "p_value": 0.0038980813334609553,
+        "tau": 23.1
+      },
+      "RAIN": {
+        "ks_stat": 0.3791,
+        "p_value": 1.0341569767527612e-49,
+        "tau": 1.7
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 1,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Wanliu"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-wanshouxigong:ks_harmonic_neff_k2:w0149",
+    "dataset": "Beijing-Wanshouxigong",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 149,
+      "start_idx": 25032,
+      "end_idx": 25752,
+      "start_time": "2016-01-08T00:00:00",
+      "end_time": "2016-02-06T23:00:00"
+    },
+    "detected_at": {
+      "idx": 25752,
+      "time": "2016-02-06T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.5455,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "CO",
+      "DEWP",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4311,
+        "p_value": 0.002383726249870605,
+        "tau": 36.7
+      },
+      "PM10": {
+        "ks_stat": 0.3756,
+        "p_value": 0.004000101735636465,
+        "tau": 30.2
+      },
+      "SO2": {
+        "ks_stat": 0.6687,
+        "p_value": 2.420155398427734e-08,
+        "tau": 32.6
+      },
+      "CO": {
+        "ks_stat": 0.4235,
+        "p_value": 0.0009960363288465336,
+        "tau": 31.4
+      },
+      "DEWP": {
+        "ks_stat": 0.5109,
+        "p_value": 0.0007945225461393683,
+        "tau": 44.4
+      },
+      "RAIN": {
+        "ks_stat": 0.3745,
+        "p_value": 1.6632672805487977e-30,
+        "tau": 2.7
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 1,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Wanshouxigong"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-wanshouxigong:ks_harmonic_neff_k2:w0151",
+    "dataset": "Beijing-Wanshouxigong",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 151,
+      "start_idx": 25368,
+      "end_idx": 26088,
+      "start_time": "2016-01-22T00:00:00",
+      "end_time": "2016-02-20T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26088,
+      "time": "2016-02-20T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.7273,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "DEWP",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.5517,
+        "p_value": 3.261277328909509e-05,
+        "tau": 36.7
+      },
+      "PM10": {
+        "ks_stat": 0.4983,
+        "p_value": 3.556361355790531e-05,
+        "tau": 30.2
+      },
+      "SO2": {
+        "ks_stat": 0.7319,
+        "p_value": 6.530099277957037e-10,
+        "tau": 32.6
+      },
+      "NO2": {
+        "ks_stat": 0.4105,
+        "p_value": 0.002740212312983046,
+        "tau": 34.0
+      },
+      "CO": {
+        "ks_stat": 0.5273,
+        "p_value": 1.5116363029765577e-05,
+        "tau": 31.4
+      },
+      "DEWP": {
+        "ks_stat": 0.4721,
+        "p_value": 0.0025009766287051767,
+        "tau": 44.4
+      },
+      "RAIN": {
+        "ks_stat": 0.3809,
+        "p_value": 1.5324560741886553e-31,
+        "tau": 2.7
+      },
+      "WSPM": {
+        "ks_stat": 0.2811,
+        "p_value": 0.0009236874243536708,
+        "tau": 13.7
+      }
+    },
+    "severity": "medium",
+    "episode": {
+      "id": 2,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "cooldown",
+      "cooldown_windows": 4
+    },
+    "station": "Wanshouxigong"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-wanshouxigong:ks_harmonic_neff_k2:w0152",
+    "dataset": "Beijing-Wanshouxigong",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 152,
+      "start_idx": 25536,
+      "end_idx": 26256,
+      "start_time": "2016-01-29T00:00:00",
+      "end_time": "2016-02-27T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26256,
+      "time": "2016-02-27T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.6364,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.568,
+        "p_value": 1.6861659198610997e-05,
+        "tau": 36.7
+      },
+      "PM10": {
+        "ks_stat": 0.5155,
+        "p_value": 1.6440664485034476e-05,
+        "tau": 30.2
+      },
+      "SO2": {
+        "ks_stat": 0.7699,
+        "p_value": 6.37526914847313e-11,
+        "tau": 32.6
+      },
+      "NO2": {
+        "ks_stat": 0.4383,
+        "p_value": 0.0010894161919387322,
+        "tau": 34.0
+      },
+      "CO": {
+        "ks_stat": 0.5461,
+        "p_value": 6.429555304929337e-06,
+        "tau": 31.4
+      },
+      "RAIN": {
+        "ks_stat": 0.3923,
+        "p_value": 1.9758753003895247e-33,
+        "tau": 2.7
+      },
+      "WSPM": {
+        "ks_stat": 0.2495,
+        "p_value": 0.00471039293977594,
+        "tau": 13.7
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Wanshouxigong"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-wanshouxigong:ks_harmonic_neff_k2:w0153",
+    "dataset": "Beijing-Wanshouxigong",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 153,
+      "start_idx": 25704,
+      "end_idx": 26424,
+      "start_time": "2016-02-05T00:00:00",
+      "end_time": "2016-03-05T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26424,
+      "time": "2016-03-05T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.4545,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "CO",
+      "RAIN"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4329,
+        "p_value": 0.0022553242700391473,
+        "tau": 36.7
+      },
+      "PM10": {
+        "ks_stat": 0.3739,
+        "p_value": 0.004232766001837431,
+        "tau": 30.2
+      },
+      "SO2": {
+        "ks_stat": 0.6824,
+        "p_value": 1.1367602082289964e-08,
+        "tau": 32.6
+      },
+      "CO": {
+        "ks_stat": 0.4652,
+        "p_value": 0.00020655647198587383,
+        "tau": 31.4
+      },
+      "RAIN": {
+        "ks_stat": 0.4069,
+        "p_value": 6.282746283297192e-36,
+        "tau": 2.7
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Wanshouxigong"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-wanshouxigong:ks_harmonic_neff_k2:w0154",
+    "dataset": "Beijing-Wanshouxigong",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 154,
+      "start_idx": 25872,
+      "end_idx": 26592,
+      "start_time": "2016-02-12T00:00:00",
+      "end_time": "2016-03-12T23:00:00"
+    },
+    "detected_at": {
+      "idx": 26592,
+      "time": "2016-03-12T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.6364,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "PM2.5",
+      "PM10",
+      "SO2",
+      "NO2",
+      "CO",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "PM2.5": {
+        "ks_stat": 0.4804,
+        "p_value": 0.00046914054047018087,
+        "tau": 36.7
+      },
+      "PM10": {
+        "ks_stat": 0.427,
+        "p_value": 0.0006505844967831574,
+        "tau": 30.2
+      },
+      "SO2": {
+        "ks_stat": 0.6852,
+        "p_value": 9.736510192228292e-09,
+        "tau": 32.6
+      },
+      "NO2": {
+        "ks_stat": 0.4177,
+        "p_value": 0.0021706262442780714,
+        "tau": 34.0
+      },
+      "CO": {
+        "ks_stat": 0.511,
+        "p_value": 3.096841527336888e-05,
+        "tau": 31.4
+      },
+      "RAIN": {
+        "ks_stat": 0.4305,
+        "p_value": 3.617742815669589e-40,
+        "tau": 2.7
+      },
+      "WSPM": {
+        "ks_stat": 0.2865,
+        "p_value": 0.0006848223792810021,
+        "tau": 13.7
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 2,
+      "is_start": false
+    },
+    "retrain": {
+      "trigger": false,
+      "suppressed_by": "same_episode",
+      "cooldown_windows": 4
+    },
+    "station": "Wanshouxigong"
+  },
+  {
+    "schema_version": "drift_event/1.0",
+    "event_id": "beijing-wanshouxigong:ks_harmonic_neff_k2:w0171",
+    "dataset": "Beijing-Wanshouxigong",
+    "detector": "ks_harmonic_neff_k2",
+    "window": {
+      "index": 171,
+      "start_idx": 28728,
+      "end_idx": 29448,
+      "start_time": "2016-06-10T00:00:00",
+      "end_time": "2016-07-09T23:00:00"
+    },
+    "detected_at": {
+      "idx": 29448,
+      "time": "2016-07-09T23:00:00"
+    },
+    "reference": {
+      "start_idx": 0,
+      "end_idx": 8760,
+      "kind": "harmonic_regression_residual",
+      "config": {
+        "annual_harmonics": 2,
+        "daily_harmonics": 2,
+        "cross_terms": true,
+        "n_params": 17
+      }
+    },
+    "signal": {
+      "name": "ks_fraction",
+      "value": 0.3636,
+      "threshold": 0.3,
+      "alpha_per_feature": 0.005,
+      "p_value_method": "ks_asymp"
+    },
+    "drifted_features": [
+      "SO2",
+      "O3",
+      "RAIN",
+      "WSPM"
+    ],
+    "feature_details": {
+      "SO2": {
+        "ks_stat": 0.3914,
+        "p_value": 0.0038710910894121163,
+        "tau": 32.6
+      },
+      "O3": {
+        "ks_stat": 0.3346,
+        "p_value": 0.0028186148947738927,
+        "tau": 22.7
+      },
+      "RAIN": {
+        "ks_stat": 0.6741,
+        "p_value": 7.37924214784184e-98,
+        "tau": 2.7
+      },
+      "WSPM": {
+        "ks_stat": 0.2649,
+        "p_value": 0.0021751460898147626,
+        "tau": 13.7
+      }
+    },
+    "severity": "low",
+    "episode": {
+      "id": 3,
+      "is_start": true
+    },
+    "retrain": {
+      "trigger": true,
+      "suppressed_by": null,
+      "cooldown_windows": 4
+    },
+    "station": "Wanshouxigong"
+  }
+]

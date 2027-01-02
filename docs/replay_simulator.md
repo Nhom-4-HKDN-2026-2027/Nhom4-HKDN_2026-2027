@@ -87,7 +87,7 @@ the actual label becomes available:
    docker compose up -d minio minio-init
    set -gx MINIO_ENDPOINT http://localhost:9000
    set -gx MINIO_ROOT_USER minioadmin
-   set -gx MINIO_ROOT_PASSWORD minioadmin123
+   set -gx MINIO_ROOT_PASSWORD '<private-minio-password>'
    .venv/bin/python -m ingest.historical_datasets --upload-minio
    ```
 
@@ -96,7 +96,7 @@ the actual label becomes available:
    docker compose up -d minio minio-init
    export MINIO_ENDPOINT=http://localhost:9000
    export MINIO_ROOT_USER=minioadmin
-   export MINIO_ROOT_PASSWORD=minioadmin123
+   export MINIO_ROOT_PASSWORD='<private-minio-password>'
    .venv/bin/python -m ingest.historical_datasets --upload-minio
    ```
 
@@ -105,7 +105,7 @@ the actual label becomes available:
    docker compose up -d minio minio-init
    $env:MINIO_ENDPOINT = "http://localhost:9000"
    $env:MINIO_ROOT_USER = "minioadmin"
-   $env:MINIO_ROOT_PASSWORD = "minioadmin123"
+   $env:MINIO_ROOT_PASSWORD = "<private-minio-password>"
    .\.venv\Scripts\python.exe -m ingest.historical_datasets --upload-minio
    ```
 
@@ -148,7 +148,7 @@ MinIO (observations are loaded once per window and reused across its three delay
 ```fish
 set -gx MINIO_ENDPOINT http://localhost:9000
 set -gx MINIO_ROOT_USER minioadmin
-set -gx MINIO_ROOT_PASSWORD minioadmin123
+set -gx MINIO_ROOT_PASSWORD '<private-minio-password>'
 
 # Run Q1 for 0h, 24h, and 72h -> data/raw/replay/beijing_2016_q1_delay{0,24,72}h
 .venv/bin/python -m ingest.replay_simulator --window q1 --all-delays
@@ -162,7 +162,7 @@ set -gx MINIO_ROOT_PASSWORD minioadmin123
 ```bash
 export MINIO_ENDPOINT=http://localhost:9000
 export MINIO_ROOT_USER=minioadmin
-export MINIO_ROOT_PASSWORD=minioadmin123
+export MINIO_ROOT_PASSWORD='<private-minio-password>'
 
 # Run Q1 for 0h, 24h, and 72h -> data/raw/replay/beijing_2016_q1_delay{0,24,72}h
 .venv/bin/python -m ingest.replay_simulator --window q1 --all-delays
@@ -176,7 +176,7 @@ export MINIO_ROOT_PASSWORD=minioadmin123
 ```powershell
 $env:MINIO_ENDPOINT = "http://localhost:9000"
 $env:MINIO_ROOT_USER = "minioadmin"
-$env:MINIO_ROOT_PASSWORD = "minioadmin123"
+$env:MINIO_ROOT_PASSWORD = "<private-minio-password>"
 
 # Run Q1 for 0h, 24h, and 72h -> data/raw/replay/beijing_2016_q1_delay{0,24,72}h
 .\.venv\Scripts\python.exe -m ingest.replay_simulator --window q1 --all-delays
@@ -195,7 +195,7 @@ $env:MINIO_ROOT_PASSWORD = "minioadmin123"
 ```fish
 set -gx MINIO_ENDPOINT http://localhost:9000
 set -gx MINIO_ROOT_USER minioadmin
-set -gx MINIO_ROOT_PASSWORD minioadmin123
+set -gx MINIO_ROOT_PASSWORD '<private-minio-password>'
 
 for delay in 0 24 72
     .venv/bin/python -m ingest.replay_simulator \
@@ -213,7 +213,7 @@ end
 ```bash
 export MINIO_ENDPOINT=http://localhost:9000
 export MINIO_ROOT_USER=minioadmin
-export MINIO_ROOT_PASSWORD=minioadmin123
+export MINIO_ROOT_PASSWORD='<private-minio-password>'
 
 for delay in 0 24 72; do
   .venv/bin/python -m ingest.replay_simulator \
@@ -231,7 +231,7 @@ done
 ```powershell
 $env:MINIO_ENDPOINT = "http://localhost:9000"
 $env:MINIO_ROOT_USER = "minioadmin"
-$env:MINIO_ROOT_PASSWORD = "minioadmin123"
+$env:MINIO_ROOT_PASSWORD = "<private-minio-password>"
 
 foreach ($delay in 0, 24, 72) {
     .\.venv\Scripts\python.exe -m ingest.replay_simulator `
@@ -429,3 +429,5 @@ slow-path rollback watchdog demo directly against the replay directories:
 ```powershell
 .\.venv\Scripts\python.exe scripts\demo_watchdog_replay.py --prefix beijing_2016_q1_delay
 ```
+
+The `<private-minio-password>` examples are placeholders. Load the real value privately from local `.env`; never commit the credential.

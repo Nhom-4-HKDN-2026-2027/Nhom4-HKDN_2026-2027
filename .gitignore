@@ -234,3 +234,14 @@ dbt/dbt_packages/
 
 # Local runtime logs and cooldown state
 logs/
+# Task 2: restore RC1/RC2 detail from R2; retain only portable summaries and entry points.
+/models/reports/update_policies/v1.1.0-rc.[12]/**
+!/models/reports/update_policies/v1.1.0-rc.[12]/**/
+!/models/reports/update_policies/v1.1.0-rc.[12]/**/metrics_summary.csv
+!/models/reports/update_policies/v1.1.0-rc.[12]/**/run_metadata.json
+!/models/reports/update_policies/v1.1.0-rc.[12]/**/SHA256SUMS
+!/models/reports/update_policies/v1.1.0-rc.[12]/**/reproduce.py
+
+# Task2 historical development artifacts: restore using sprint3-final metadata/R2.
+/models/reports/update_policies/beijing/**
+/models/reports/update_policies/elec2/**

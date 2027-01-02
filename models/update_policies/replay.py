@@ -44,8 +44,11 @@ class ReplayConfig:
     require_elec2_baseline: bool = True
     beijing_label_delay_hours: int = 0
     elec2_label_delay_hours: int | None = None
+    strict_initial_targets: bool = False
 
     def __post_init__(self) -> None:
+        if not isinstance(self.strict_initial_targets, bool):
+            raise ValueError("strict_initial_targets must be Boolean")
         for value in (
             self.training_window_days,
             self.validation_window_days,
@@ -176,6 +179,9 @@ def _validate_stream(
 
     first_time = stream[0].forecast_at
 
+    if config.strict_initial_targets and adapter.dataset != "beijing":
+        raise ValueError("Strict initial targets require Beijing")
+
     ids = set()
 
     extra = pending_history if adapter.dataset == "elec2" else ()
@@ -275,6 +281,11 @@ def run_replay(
     policy.reset()
 
     first_time = stream[0].forecast_at
+    initial_fit_history = (
+        tuple(s for s in initial_history if s.forecast_at + timedelta(hours=1) < first_time)
+        if config.strict_initial_targets
+        else initial_history
+    )
 
     if pending_history:
         if adapter.dataset != "beijing" and config.elec2_label_delay_hours is None:
@@ -332,7 +343,7 @@ def run_replay(
 
     if getattr(adapter, "requires_validation", False):
         initial_train, initial_validation = select_windows(
-            initial_history,
+            initial_fit_history,
             first_time,
             config,
             time_axis="label_available_at",
@@ -355,9 +366,13 @@ def run_replay(
 
         initial_training_ids = frozenset(sample.sample_id for sample in initial_train)
     else:
+        if config.strict_initial_targets:
+            initial_training = tuple(
+                to_training_example(s, first_time) for s in initial_fit_history
+            )
         estimator = adapter.fit(initial_training)
 
-        initial_training_ids = frozenset(sample.sample_id for sample in initial_history)
+        initial_training_ids = frozenset(sample.sample_id for sample in initial_fit_history)
 
     initial_cpu = process_time() - initial_start
     initial_fit_cpu = adapter.last_fit_cpu_seconds
@@ -489,7 +504,7 @@ def run_replay(
                     sample_ids=tuple(ids),
                     detector=getattr(policy, "detector_name", "unknown"),
                     model_version=context.model_version,
-                    error=float(error),
+                    error=float(error) if error is not None else None,
                     cooldown_active=(
                         decision.reason
                         in {
