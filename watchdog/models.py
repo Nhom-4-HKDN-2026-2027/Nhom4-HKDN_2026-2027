@@ -35,6 +35,7 @@ DEFAULT_SLOW_RMSE_THRESHOLD = 38.25
 DEFAULT_SLOW_BIAS_THRESHOLD = 8.00
 DEFAULT_SLOW_MAE_MULTIPLIER = 2.50
 DEFAULT_SLOW_RMSE_MULTIPLIER = 2.20
+DEFAULT_SLOW_PERSISTENCE_MARGIN_MULTIPLIER = 1.05
 DEFAULT_ROLLING_WINDOW_HOURS = 24
 DEFAULT_ROLLING_MIN_PERIODS = 12
 DEFAULT_SUSTAINED_HOURS = 3
@@ -138,6 +139,7 @@ class SlowPathConfig:
     dynamic_thresholds: bool = False
     mae_multiplier: float = DEFAULT_SLOW_MAE_MULTIPLIER
     rmse_multiplier: float = DEFAULT_SLOW_RMSE_MULTIPLIER
+    persistence_margin_multiplier: float = DEFAULT_SLOW_PERSISTENCE_MARGIN_MULTIPLIER
     rolling_window_hours: int = DEFAULT_ROLLING_WINDOW_HOURS
     min_periods: int = DEFAULT_ROLLING_MIN_PERIODS
     sustained_hours: int = DEFAULT_SUSTAINED_HOURS
@@ -156,6 +158,12 @@ class SlowPathConfig:
             ),
             abs_bias_threshold=float(
                 os.getenv("SLOW_PATH_BIAS_THRESHOLD", str(DEFAULT_SLOW_BIAS_THRESHOLD))
+            ),
+            persistence_margin_multiplier=float(
+                os.getenv(
+                    "SLOW_PATH_PERSISTENCE_MARGIN_MULTIPLIER",
+                    str(DEFAULT_SLOW_PERSISTENCE_MARGIN_MULTIPLIER),
+                )
             ),
             bake_window_hours=float(
                 os.getenv("ROLLBACK_BAKE_WINDOW_HOURS", str(DEFAULT_BAKE_WINDOW_HOURS))

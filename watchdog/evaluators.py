@@ -200,6 +200,37 @@ def resolve_slow_path_thresholds(
     }
 
 
+def _attach_persistence_error(work: pd.DataFrame, true_col: str | None = None) -> pd.DataFrame:
+    # Chỉ đọc các cột Persistence tường minh (không dùng 'pm25_lag_1h' vì trong Feature Table
+    # CONTRACTS.md §1.2 đó là mốc t-1h, tức trễ 2h so với target_time = t+1h).
+    if "error_persistence" in work.columns:
+        work["persistence_signed_error"] = pd.to_numeric(work["error_persistence"], errors="coerce")
+        return work
+
+    resolved_true = true_col
+    if resolved_true is None:
+        for candidate_true in ("y_true", "actual", "pm25_actual", "target_actual"):
+            if candidate_true in work.columns:
+                resolved_true = candidate_true
+                break
+
+    if resolved_true is None:
+        return work
+
+    for pers_col in (
+        "y_pred_persistence",
+        "persistence_prediction",
+        "baseline_prediction",
+    ):
+        if pers_col in work.columns:
+            work["persistence_signed_error"] = pd.to_numeric(
+                work[pers_col], errors="coerce"
+            ) - pd.to_numeric(work[resolved_true], errors="coerce")
+            return work
+
+    return work
+
+
 def _extract_error_columns(df: pd.DataFrame) -> pd.DataFrame:
     if "station_id" not in df.columns or "event_time" not in df.columns:
         raise ValueError("Dữ liệu Slow Path bắt buộc có cột 'station_id' và 'event_time'.")
@@ -217,7 +248,7 @@ def _extract_error_columns(df: pd.DataFrame) -> pd.DataFrame:
             if "squared_error_serving" in work.columns
             else work["signed_error"] ** 2
         )
-        return work
+        return _attach_persistence_error(work)
 
     for true_col, pred_col in (
         ("y_true", "y_pred"),
@@ -232,7 +263,7 @@ def _extract_error_columns(df: pd.DataFrame) -> pd.DataFrame:
             work["signed_error"] = signed
             work["abs_error"] = signed.abs()
             work["sq_error"] = signed**2
-            return work
+            return _attach_persistence_error(work, true_col=true_col)
 
     raise ValueError(
         "Thiếu cột sai số/dự báo: cần 'error_serving' hoặc cặp ('y_true', 'y_pred') / ('actual', 'prediction')."
@@ -275,11 +306,57 @@ def evaluate_slow_path_df(
         .abs()
         .reset_index(level=0, drop=True)
     )
+    has_persistence = (
+        "persistence_signed_error" in work.columns
+        and work["persistence_signed_error"].notna().any()
+    )
+    pers_mult = max(1.0, float(config.persistence_margin_multiplier))
+    if has_persistence:
+        work["persistence_abs_error"] = work["persistence_signed_error"].abs()
+        work["persistence_sq_error"] = work["persistence_signed_error"] ** 2
+        by_st_pers = work.groupby("station_id")
+        work["rolling_persistence_mae"] = (
+            by_st_pers["persistence_abs_error"]
+            .rolling(win, min_periods=min_p)
+            .mean()
+            .reset_index(level=0, drop=True)
+        )
+        work["rolling_persistence_rmse"] = np.sqrt(
+            by_st_pers["persistence_sq_error"]
+            .rolling(win, min_periods=min_p)
+            .mean()
+            .reset_index(level=0, drop=True)
+        )
+        work["rolling_persistence_abs_bias"] = (
+            by_st_pers["persistence_signed_error"]
+            .rolling(win, min_periods=min_p)
+            .mean()
+            .abs()
+            .reset_index(level=0, drop=True)
+        )
+        work["mae_limit"] = np.maximum(
+            thresholds["mae"],
+            work["rolling_persistence_mae"].fillna(0.0) * pers_mult,
+        )
+        work["rmse_limit"] = np.maximum(
+            thresholds["rmse"],
+            work["rolling_persistence_rmse"].fillna(0.0) * pers_mult,
+        )
+        work["bias_limit"] = (
+            work["rolling_persistence_abs_bias"].fillna(0.0) + thresholds["abs_bias"]
+        )
+    else:
+        work["rolling_persistence_mae"] = np.nan
+        work["rolling_persistence_rmse"] = np.nan
+        work["rolling_persistence_abs_bias"] = np.nan
+        work["mae_limit"] = thresholds["mae"]
+        work["rmse_limit"] = thresholds["rmse"]
+        work["bias_limit"] = thresholds["abs_bias"]
 
     tol = 1e-9
-    work["mae_breach"] = work["rolling_mae"] > thresholds["mae"] + tol
-    work["rmse_breach"] = work["rolling_rmse"] > thresholds["rmse"] + tol
-    work["bias_breach"] = work["rolling_abs_bias"] > thresholds["abs_bias"] + tol
+    work["mae_breach"] = work["rolling_mae"] > work["mae_limit"] + tol
+    work["rmse_breach"] = work["rolling_rmse"] > work["rmse_limit"] + tol
+    work["bias_breach"] = work["rolling_abs_bias"] > work["bias_limit"] + tol
     work["hour_breach"] = (work["mae_breach"] | work["rmse_breach"] | work["bias_breach"]).astype(
         int
     )
@@ -319,15 +396,57 @@ def evaluate_slow_path_df(
         )
 
     reasons: list[str] = []
-    for flag_col, val_col, thr_key, label in (
-        ("mae_breach", "rolling_mae", "mae", f"Rolling {win}h MAE"),
-        ("rmse_breach", "rolling_rmse", "rmse", f"Rolling {win}h RMSE"),
-        ("bias_breach", "rolling_abs_bias", "abs_bias", f"|Rolling {win}h Bias|"),
-    ):
-        if bool(breached_rows[flag_col].any()):
+    if bool(breached_rows["mae_breach"].any()):
+        mae_rows = breached_rows[breached_rows["mae_breach"]]
+        if has_persistence and mae_rows["rolling_persistence_mae"].notna().any():
+            excess = mae_rows["rolling_mae"] - mae_rows["mae_limit"]
+            worst_row = mae_rows.loc[excess.idxmax()]
+            pers_mae = float(worst_row["rolling_persistence_mae"])
             reasons.append(
-                f"{label}={float(breached_rows[val_col].max()):.2f} "
-                f"> {thresholds[thr_key]:.2f} µg/m³ (>={sus}h)"
+                f"Rolling {win}h MAE={float(worst_row['rolling_mae']):.2f} "
+                f"> max({thresholds['mae']:.2f}, {pers_mult:.2f}*MAE_persistence={pers_mae * pers_mult:.2f}) "
+                f"µg/m³ (>={sus}h)"
+            )
+        else:
+            reasons.append(
+                f"Rolling {win}h MAE={float(mae_rows['rolling_mae'].max()):.2f} "
+                f"> {thresholds['mae']:.2f} µg/m³ (>={sus}h)"
+            )
+
+    if bool(breached_rows["rmse_breach"].any()):
+        rmse_rows = breached_rows[breached_rows["rmse_breach"]]
+        if has_persistence and rmse_rows["rolling_persistence_rmse"].notna().any():
+            excess = rmse_rows["rolling_rmse"] - rmse_rows["rmse_limit"]
+            worst_row = rmse_rows.loc[excess.idxmax()]
+            pers_rmse = float(worst_row["rolling_persistence_rmse"])
+            reasons.append(
+                f"Rolling {win}h RMSE={float(worst_row['rolling_rmse']):.2f} "
+                f"> max({thresholds['rmse']:.2f}, {pers_mult:.2f}*RMSE_persistence={pers_rmse * pers_mult:.2f}) "
+                f"µg/m³ (>={sus}h)"
+            )
+        else:
+            reasons.append(
+                f"Rolling {win}h RMSE={float(rmse_rows['rolling_rmse'].max()):.2f} "
+                f"> {thresholds['rmse']:.2f} µg/m³ (>={sus}h)"
+            )
+
+    if bool(breached_rows["bias_breach"].any()):
+        bias_rows = breached_rows[breached_rows["bias_breach"]]
+        if has_persistence and bias_rows["rolling_persistence_abs_bias"].notna().any():
+            excess = bias_rows["rolling_abs_bias"] - bias_rows[
+                "rolling_persistence_abs_bias"
+            ].fillna(0.0)
+            worst_row = bias_rows.loc[excess.idxmax()]
+            pers_val = float(worst_row["rolling_persistence_abs_bias"])
+            reasons.append(
+                f"|Rolling {win}h Bias|={float(worst_row['rolling_abs_bias']):.2f} "
+                f"> |Bias_persistence| ({pers_val:.2f}) + {thresholds['abs_bias']:.2f} "
+                f"µg/m³ (>={sus}h)"
+            )
+        else:
+            reasons.append(
+                f"|Rolling {win}h Bias|={float(bias_rows['rolling_abs_bias'].max()):.2f} "
+                f"> {thresholds['abs_bias']:.2f} µg/m³ (>={sus}h)"
             )
 
     return SlowPathEvaluation(
