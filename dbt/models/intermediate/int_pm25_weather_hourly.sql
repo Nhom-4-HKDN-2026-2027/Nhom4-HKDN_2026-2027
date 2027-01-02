@@ -1,6 +1,20 @@
-{% set mode = var('source_mode', 'beijing_minio') %}
+{% set selected_keys = resolve_selected_city_keys() %}
+{% set mode = var('source_mode', 'beijing_minio') | string | trim %}
 
-{% if mode == 'replay_parquet' %}
+{% if selected_keys | length > 0 %}
+SELECT
+    city,
+    station_id,
+    event_time,
+    pm25_ug_m3,
+    temperature_c,
+    relative_humidity_pct,
+    wind_speed_m_s,
+    wind_direction_deg,
+    precipitation_mm
+FROM {{ ref('stg_city_pm25_weather') }}
+
+{% elif mode == 'replay_parquet' %}
 SELECT
     city,
     station_id,
@@ -12,19 +26,6 @@ SELECT
     wind_direction_deg,
     precipitation_mm
 FROM {{ ref('stg_replay_hourly_batches') }}
-
-{% elif mode == 'chiangmai_minio' %}
-SELECT
-    city,
-    station_id,
-    event_time,
-    pm25_ug_m3,
-    temperature_c,
-    relative_humidity_pct,
-    wind_speed_m_s,
-    wind_direction_deg,
-    precipitation_mm
-FROM {{ ref('stg_chiangmai_pm25_weather') }}
 
 {% elif mode == 'vietnam_sample' %}
 SELECT
@@ -56,7 +57,7 @@ SELECT
     wind_direction_deg,
     precipitation_mm
 
-FROM {{ ref('stg_beijing_pm25_weather') }}
+FROM {{ ref('stg_city_pm25_weather') }}
 
 {% if var('include_vietnam', false) %}
 UNION ALL
