@@ -9,7 +9,7 @@ on:
       lookback_hours:
         description: "Trailing whole UTC hours to pull idempotently"
         required: false
-        default: "6"
+        default: "24"
         type: string
 
 permissions:
@@ -49,7 +49,7 @@ jobs:
           SHARED_S3_REGION: ${{ secrets.SHARED_S3_REGION }}
           SHARED_S3_ACCESS_KEY: ${{ secrets.SHARED_S3_ACCESS_KEY }}
           SHARED_S3_SECRET_KEY: ${{ secrets.SHARED_S3_SECRET_KEY }}
-          LOOKBACK_HOURS: ${{ inputs.lookback_hours || '6' }}
+          LOOKBACK_HOURS: ${{ inputs.lookback_hours || '24' }}
         run: |
           python -m ingest.live_vietnam_ingest \
             --once \
