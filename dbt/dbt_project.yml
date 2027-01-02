@@ -68,3 +68,12 @@ seeds:
         holiday_date: DATE
         holiday_name: VARCHAR
         is_day_off: BOOLEAN
+    calendar_events:
+      +column_types:
+        date: DATE
+        city: VARCHAR
+        type: VARCHAR
+        name: VARCHAR
+        source: VARCHAR
+        source_url: VARCHAR
+        fetched_at_utc: VARCHAR

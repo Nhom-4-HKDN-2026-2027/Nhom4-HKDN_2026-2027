@@ -26,3 +26,8 @@ adapter = "beijing"
 bucket = "raw"
 prefix = "beijing_pm25"
 
+[sources.calendar]
+adapter = "calendar"
+seed_csv = "dbt/seeds/calendar_events.csv"
+extra_dir = "data/raw/calendar/news_agent"
+

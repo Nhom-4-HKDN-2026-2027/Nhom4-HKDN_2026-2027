@@ -406,3 +406,66 @@ an exception and the Python logger `ingest.sources` emits an ERROR containing
 appears on standard error with default logging and in the application's log
 handlers when configured. The six-column calculation is defined in
 [the data contract](CONTRACTS.md#13-data-rules).
+
+### Calendar source
+
+The `calendar` source is registered purely via `ingest/sources.toml` and loads
+the unified public holiday seed (`dbt/seeds/calendar_events.csv`) merged with
+optional news/event scan agent files placed under `extra_dir`:
+
+```toml
+[sources.calendar]
+adapter = "calendar"
+seed_csv = "dbt/seeds/calendar_events.csv"
+extra_dir = "data/raw/calendar/news_agent"
+```
+
+#### Schema (7 columns)
+
+| Column | Required | Format / Valid Values | Notes |
+|---|---|---|---|
+| `date` | Yes | Strict local ISO `YYYY-MM-DD` | Rejects slashes, unpadded dates, impossible dates, and time components |
+| `city` | Yes | `Beijing`, `Hanoi`, `HCMC`, `ChiangMai` | Canonical PascalCase city names shared with `dbt/dbt_project.yml` |
+| `type` | Yes | `holiday`, `event`, `weather_alert` | Validated by both Python and dbt `accepted_values` |
+| `name` | Yes | Non-empty string | Short holiday, event, or alert description |
+| `source` | Yes | Non-empty string | e.g., `seed:cn_holidays`, `seed:vn_holidays`, `seed:th_holidays`, `rss:vnexpress` |
+| `source_url` | Optional (Agent: Yes) | URL string or empty/null | Left empty for static seed rows |
+| `fetched_at_utc` | Optional (Agent: Yes) | Timezone-aware ISO-8601 UTC (`...Z`) | Normalized to UTC `Z`; left empty for static seed rows |
+
+#### Agent R2 layout & 3-tier deduplication
+
+Because `scripts/shared_data.py push` prevents overwriting existing R2 keys,
+agent outputs use immutable paths:
+
+- Single daily run: `raw/calendar/news_agent/dt=YYYY-MM-DD/events.parquet`
+- Multiple runs per day: `raw/calendar/news_agent/dt=YYYY-MM-DD/events_HHMMZ.parquet`
+- Preferred format: `.parquet` (UTF-8 `.csv` with the same 7-column header is also supported)
+
+Duplicate `(date, city)` rows are handled in three tiers:
+
+1. **Single file:** Each individual seed or agent file must contain at most one row per `(date, city)`; duplicates raise `ValueError` and emit `data_quality_alert`.
+2. **Across agent files in `extra_dir`:** `weather_alert` > `event` > `holiday`; ties break by latest `fetched_at_utc`, then later sorted file path.
+3. **Seed + agent merge:** Static `holiday` rows from `seed_csv` always take precedence over agent rows on the same `(date, city)`.
+
+#### Usage and offline verification
+
+```python
+from pathlib import Path
+from ingest.sources import load_calendar
+
+calendar_df = load_calendar("calendar", Path("ingest/sources.toml"))
+beijing_2016 = load_calendar(
+    "calendar",
+    Path("ingest/sources.toml"),
+    start_date="2016-01-01",
+    end_date="2016-12-31",
+    cities=["Beijing"],
+)
+```
+
+Verify locally with:
+
+```sh
+python -m pytest -q tests/test_calendar_source.py
+cd dbt && dbt seed --select calendar_events --profiles-dir . && dbt test --select calendar_events --profiles-dir .
+```
