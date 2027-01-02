@@ -1,0 +1,43 @@
+{
+  "timezone": {
+    "source_timezone": "Asia/Shanghai",
+    "source_offset": "+08:00 (không DST)",
+    "output_timezone": "UTC",
+    "format": "YYYY-MM-DDTHH:MM:SSZ",
+    "evidence": "TEMP đỉnh 15h, O3 đỉnh 16h (mùa hè 2016, 12 trạm) ⇒ giờ địa phương, không phải UTC"
+  },
+  "event_availability": {
+    "timestamp_meaning": "detected_at.time = nhãn giờ của mẫu CUỐI trong cửa sổ; mẫu đó phủ [t, t + sample_hours)",
+    "sample_hours": 1,
+    "ingest_lag_hours": 0.0,
+    "available_at": "detected_at_utc + sample_hours + ingest_lag_hours",
+    "retrain_not_before": "available_at",
+    "train_data_end": "available_at (chỉ dùng dữ liệu đã hoàn tất, không nhìn tương lai)",
+    "evaluation_grid": "cửa sổ 30 ngày, bước 7 ngày, chung cho mọi trạm ⇒ mỗi tick = một thời điểm quyết định global"
+  },
+  "global_aggregation": {
+    "unit": "tick = chỉ số cửa sổ (chung mọi trạm)",
+    "n_stations": 12,
+    "support": "số trạm có cửa sổ báo drift ở tick đó (cả trigger lẫn bị cooldown/same_episode)",
+    "quorum": {
+      "min_stations_abs": 3,
+      "min_stations_frac": 0.25,
+      "effective_min_stations": 3
+    },
+    "global_episode": "các tick liên tiếp đạt quorum",
+    "trigger_on": "tick đầu của episode global",
+    "global_cooldown_ticks": 4,
+    "station_trigger_mapping": [
+      "global_opportunity",
+      "absorbed_in_global_episode",
+      "local_only"
+    ]
+  },
+  "result_summary": {
+    "station_events": 93,
+    "station_triggers": 28,
+    "global_opportunities": 4,
+    "local_only_triggers": 8,
+    "absorbed_triggers": 1
+  }
+}
