@@ -1,0 +1,35 @@
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'vn_last_ingest_timestamp_seconds{source="openaq",environment="live"}'
+        values: '0+0x121 7320'
+      - series: 'vn_last_ingest_timestamp_seconds{source="openmeteo",environment="live"}'
+        values: '0+60x122'
+      - series: 'vn_last_ingest_timestamp_seconds{source="other",environment="demo"}'
+        values: '0+0x122'
+    alert_rule_test:
+      - eval_time: 120m
+        alertname: VietnamIngestStale
+        exp_alerts: []
+      - eval_time: 121m
+        alertname: VietnamIngestStale
+        exp_alerts:
+          - exp_labels: {source: openaq, environment: live, severity: warning}
+            exp_annotations:
+              summary: Vietnam ingest older than 2 hours for openaq
+      - eval_time: 122m
+        alertname: VietnamIngestStale
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'vn_last_ingest_timestamp_seconds{source="openmeteo",environment="live"}'
+        values: '0+60x4'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: VietnamIngestMissing
+        exp_alerts:
+          - exp_labels: {source: openaq, environment: live, severity: warning}
+            exp_annotations:
+              summary: No Vietnam ingest telemetry for openaq
